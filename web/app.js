@@ -1,0 +1,705 @@
+"use strict";
+
+const $ = id => document.getElementById(id);
+const call = (method, ...args) => window.mygo.call("Disk." + method, ...args);
+const selected = new Set();
+const chosenRows = new Set();
+const chosenFiles = new Set();
+let manifest = [];
+let onlyEligible = false;
+let matchingRows = [];
+let report, roots, breakdown;
+let pendingScan;
+let busy = false;
+let view = "cleanup";
+let folderPath = "";
+let byApp = false;
+let nextMode;
+const parents = [];
+const order = {
+  cleanup: {field: "bytes", descending: true},
+  analysis: {field: "bytes", descending: true}
+};
+const gib = 1024 ** 3;
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function format(bytes) {
+  if (bytes === 0) return "0 B";
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+  const order = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  const value = bytes / (1024 ** order);
+  return value.toFixed(order === 0 ? 0 : value < 10 ? 2 : 1) + " " + units[order];
+}
+
+function shorten(path) {
+  return path.replace(/^\/Users\/[^/]+\//, "~/");
+}
+
+function dateTime(ms, exact = false) {
+  if (!ms) return "—";
+  const d = new Date(ms);
+  const pad = n => String(n).padStart(2, "0");
+  const ymd = value => [value.getFullYear(), pad(value.getMonth() + 1), pad(value.getDate())].join("-");
+  const date = !exact && ymd(d) === ymd(new Date()) ? "今天" : ymd(d);
+  const time = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  return date + " " + time + (exact ? ":" + pad(d.getSeconds()) : "");
+}
+
+function updateCell(item) {
+  const cell = element("span", "updated", dateTime(item.modifiedAt));
+  let reason = "文件最近修改";
+  if (item.kind === "docker") reason = "闲置构建层最近使用或创建";
+  else if (item.kind) reason = "该组可识别缓存文件中最近一次修改";
+  else if (item.folder) reason = "目录自身的修改时间，不含子目录内的更新";
+  cell.title = item.modifiedAt ? reason + " · " + dateTime(item.modifiedAt, true) : "暂无可用时间";
+  return cell;
+}
+
+function sorted(items, section) {
+  const {field, descending} = order[section];
+  return [...items].sort((a, b) => {
+    if (field === "modifiedAt" && !!a[field] !== !!b[field]) return a[field] ? -1 : 1;
+    return (descending ? -1 : 1) * (a[field] - b[field]) || b.bytes - a.bytes;
+  });
+}
+
+function sortButtons(section) {
+  for (const button of $(section).querySelectorAll(".sort")) {
+    const state = order[section];
+    button.setAttribute("aria-pressed", String(state.field === button.dataset.field));
+    button.dataset.order = state.descending ? "desc" : "asc";
+    button.onclick = () => {
+      if (busy) return;
+      state.descending = state.field !== button.dataset.field || !state.descending;
+      state.field = button.dataset.field;
+      sortButtons(section);
+      if (section === "cleanup" && report) renderReport();
+      if (section === "analysis") renderDirectories();
+      $(section).querySelector(".scroll").scrollTop = 0;
+    };
+  }
+}
+
+function showError(error) {
+  $("feedback").textContent = error?.message || String(error);
+  $("feedback").hidden = false;
+}
+
+function showVolume(volume) {
+  const other = Math.max(0, volume.total - volume.available - volume.data);
+  $("capacity").textContent = format(volume.total);
+  $("free").textContent = (volume.available / gib).toFixed(1);
+  $("available").textContent = format(volume.available);
+  $("others").textContent = format(other);
+  $("data").textContent = format(volume.data);
+  const canvas = $("ring");
+  const pen = canvas.getContext("2d");
+  const palette = getComputedStyle(document.documentElement);
+  const color = property => palette.getPropertyValue(property).trim();
+  pen.setTransform(1, 0, 0, 1, 240, 240);
+  pen.clearRect(-240, -240, 480, 480);
+  pen.save();
+  for (let tick = 0; tick < 100; tick++) {
+    pen.fillStyle = color("--muted");
+    pen.globalAlpha = tick % 5 ? .28 : .65;
+    pen.fillRect(-1, -232, tick % 5 ? 1.6 : 3, tick % 5 ? 8 : 13);
+    pen.rotate(Math.PI / 50);
+  }
+  pen.restore();
+  let angle = -Math.PI / 2;
+  for (const [amount, variable] of [[volume.data, "--used"], [other, "--other"], [volume.available, "--free"]]) {
+    const next = angle + amount / volume.total * Math.PI * 2;
+    const gap = Math.min(.022, (next - angle) / 4);
+    if (next > angle) {
+      pen.beginPath();
+      pen.lineWidth = 40;
+      pen.strokeStyle = color(variable);
+      pen.arc(0, 0, 186, angle + gap, next - gap);
+      pen.stroke();
+    }
+    angle = next;
+  }
+}
+
+function setBusy(active, text = "") {
+  busy = active;
+  $("status").textContent = text;
+  $("progress").hidden = !active;
+  $("stop").hidden = !active || !pendingScan;
+  $("refresh").hidden = !$("stop").hidden;
+  for (const id of ["refresh", "space", "caches", "roots", "apps", "back", "eligibleOnly", "query"]) $(id).disabled = active;
+  for (const id of ["byFolder", "byApp"]) $(id).disabled = active && !pendingScan;
+  for (const input of document.querySelectorAll("#items input, #directories input")) {
+    input.disabled = active || input.dataset.locked === "true";
+  }
+  if (active) $("feedback").hidden = true;
+  updateSelection();
+  updateReview();
+}
+
+function placeholder(id, text) {
+  $(id).replaceChildren(element("div", "placeholder", text));
+}
+
+function revealButton(path) {
+  const button = element("button", "row-action");
+  button.title = "在访达中显示 " + path;
+  button.setAttribute("aria-label", button.title);
+  button.append(element("i", "i-finder"));
+  button.onclick = () => call("Reveal", path).catch(showError);
+  return button;
+}
+
+function canClean(item) {
+  return item.bytes > 0 && !item.blocked;
+}
+
+function updateSelection() {
+  const enabled = report?.items.filter(canClean) || [];
+  const chosen = enabled.filter(item => selected.has(item.id));
+  const bytes = chosen.reduce((total, item) => total + item.bytes, 0);
+  $("all").disabled = busy || !enabled.length;
+  $("all").checked = chosen.length > 0 && enabled.length === chosen.length;
+  $("all").indeterminate = chosen.length > 0 && chosen.length < enabled.length;
+  $("clean").disabled = busy || !chosen.length;
+  $("selection").textContent = chosen.length ? "已选 " + chosen.length + " 项" : "尚未选择";
+  if (chosen.length) $("selection").append(element("b", "", format(bytes)));
+}
+
+function renderReport() {
+  showVolume(report.volume);
+  $("lastCleaned").hidden = !report.lastCleanedAt;
+  $("lastCleaned").textContent = "上次清理 " + dateTime(report.lastCleanedAt);
+  $("lastCleaned").title = dateTime(report.lastCleanedAt, true);
+  const enabled = report.items.filter(canClean);
+  const total = enabled.reduce((sum, item) => sum + item.bytes, 0);
+  const [number, unit] = format(total).split(" ");
+  $("estimate").textContent = number;
+  $("estimateUnit").textContent = unit;
+  $("count").textContent = enabled.length ? enabled.length + " 项可清理" : "暂无可清理缓存";
+  $("strip").replaceChildren();
+  for (const item of enabled) {
+    const part = element("span");
+    part.style.flex = String(item.bytes / total);
+    part.dataset.kind = item.kind;
+    part.title = item.name + " · " + format(item.bytes);
+    $("strip").append(part);
+  }
+
+  $("items").replaceChildren();
+  for (const item of sorted(report.items, "cleanup")) {
+    const row = element("div", "row");
+    row.dataset.kind = item.kind;
+    const selectable = canClean(item);
+    const label = element("label", selectable ? "" : "muted");
+    const input = element("input");
+    input.type = "checkbox";
+    input.dataset.locked = String(!selectable);
+    input.disabled = !selectable || busy;
+    input.value = item.id;
+    input.checked = selected.has(item.id);
+    input.onchange = () => {
+      if (input.checked) selected.add(item.id);
+      else selected.delete(item.id);
+      updateSelection();
+    };
+    const icon = element("span", "icon");
+    icon.append(element("i", "i-" + item.kind));
+    const meta = element("span", "meta");
+    const name = element("span", "name", item.name);
+    const detail = item.kind === "docker" ? "本机 Docker 引擎 · 闲置构建层" : shorten(item.path);
+    const caption = element("span", item.blocked ? "path warning" : "path", item.blocked || detail);
+    meta.append(name, caption);
+    label.title = [item.path, item.impact, item.blocked].filter(Boolean).join("\n");
+    label.append(input, icon, meta);
+    row.append(label, updateCell(item));
+    const value = item.blocked && !item.bytes ? "未测量" : format(item.bytes);
+    row.append(element("span", item.bytes ? "value" : "value empty-size", value));
+    if (item.kind === "docker") {
+      const info = element("button", "row-action");
+      info.title = "查看 OrbStack 清理说明";
+      info.setAttribute("aria-label", info.title);
+      info.append(element("i", "i-info"));
+      info.onclick = () => {
+        $("resultTitle").textContent = item.name;
+        $("delta").textContent = item.impact;
+        $("results").replaceChildren(element("p", "", "本机套接字 " + shorten(item.path)),
+          element("p", "", "仅清理构建缓存，镜像和数据卷保留。虚拟磁盘释放空间可能会有延迟。"));
+        $("receipt").showModal();
+      };
+      row.append(info);
+    } else {
+      row.append(revealButton(item.path));
+    }
+    $("items").append(row);
+  }
+  updateSelection();
+}
+
+function scanStatus() {
+  if (!report) return "";
+  const time = new Date(report.scannedAt).toLocaleTimeString("zh-CN", {hour:"2-digit", minute:"2-digit", hour12:false});
+  const skipped = report.skipped ? " · 跳过 " + report.skipped + " 个目录" : "";
+  return time + " 已扫描" + skipped;
+}
+
+async function scan() {
+  selected.clear();
+  report = undefined;
+  pendingScan = new AbortController();
+  setBusy(true, "正在检查本机缓存…");
+  $("estimate").textContent = "—";
+  $("estimateUnit").textContent = "";
+  $("strip").replaceChildren();
+  $("count").textContent = "";
+  placeholder("items", "正在统计文件并检查占用…");
+  try {
+    report = await window.mygo.callWith("Disk.Scan", [], {signal: pendingScan.signal});
+    renderReport();
+  } catch (error) {
+    placeholder("items", "扫描已停止，点击右上角重新扫描。");
+    if (!pendingScan.signal.aborted) showError(error);
+  } finally {
+    pendingScan = undefined;
+    setBusy(false, scanStatus());
+  }
+}
+
+function renderAppUsage() {
+  const app = breakdown.app;
+  $("appSummary").hidden = false;
+  $("appSize").textContent = format(breakdown.bytes);
+  const usage = app.lastUsedAt ? "系统记录的最近使用 " + dateTime(app.lastUsedAt) : "暂无使用时间";
+  $("where").textContent = [app.bundleID || $("apps").value, usage].join("  ·  ");
+  $("where").title = $("apps").value + "\n" + usage;
+  $("appLegend").replaceChildren();
+  $("appBar").replaceChildren();
+  for (const [key, name] of [["binary", "程序"], ["data", "数据"], ["shared", "共享"]]) {
+    if (app[key]) {
+      const part = element("span");
+      part.style.flex = String(app[key] / breakdown.bytes);
+      part.dataset.part = key;
+      $("appBar").append(part);
+    }
+    const label = element("span", "", name + " " + format(app[key]));
+    label.dataset.part = key;
+    $("appLegend").append(label);
+  }
+  $("analysisNote").textContent = "仅统计已识别的位置。共享容器可能由多个应用使用。";
+}
+
+async function loadApps() {
+  const last = $("apps").value;
+  const apps = await call("Applications");
+  const rank = name => name === "企业微信" ? 0 : name === "WeChat" ? 1 : 2;
+  apps.sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, "zh-CN"));
+  $("apps").replaceChildren(new Option("选择要分析的应用", ""));
+  for (const app of apps) {
+    const name = app.name === "WeChat" ? "微信 (WeChat)" : app.name;
+    const suffix = app.path.startsWith("/Users/") ? " · 个人" : "";
+    $("apps").add(new Option(name + suffix, app.path));
+  }
+  if (apps.some(app => app.path === last)) $("apps").value = last;
+  if (!apps.length) throw new Error("未发现可分析的本机应用");
+}
+
+function updateReview() {
+  const choices = matchingRows.filter(item => item.advice.id);
+  const picked = choices.filter(item => chosenRows.has(item.advice.id));
+  const list = picked.length ? picked : choices;
+  const total = list.reduce((sum, item) => sum + item.advice.bytes, 0);
+  const count = list.reduce((sum, item) => sum + item.advice.count, 0);
+  $("review").disabled = busy || !picked.length;
+  $("reviewCount").textContent = !breakdown ? "" : !choices.length ? "当前列表未识别出可删文件" :
+    (picked.length ? "已选 " + picked.length + " 项" : "可选 " + choices.length + " 项") +
+    " · " + count + " 个文件 · " + format(total);
+  if (breakdown?.items.some(item => item.advice.id)) $("analysisNote").textContent = (breakdown.warnings ? "部分结果。 " : "") +
+    "点击标签查看理由。仅移动已确认的文件，保留目录。";
+}
+
+const verdicts = {ready: "可删除", partial: "部分可删", keep: "建议保留", busy: "使用中", unknown: "暂不确定"};
+
+function reviewControls(item) {
+  const advice = item.advice;
+  const verdict = element("button", "verdict");
+  verdict.dataset.level = advice.state;
+  verdict.title = advice.reason;
+  verdict.append(element("span", "", verdicts[advice.state]));
+  if (advice.id && item.folder) verdict.append(element("small", "", format(advice.bytes)));
+  verdict.onclick = () => {
+    if (busy) return;
+    $("resultTitle").textContent = verdicts[advice.state] + " · " + item.name;
+    $("delta").textContent = advice.reason;
+    $("results").replaceChildren(element("p", "", shorten(item.path)));
+    if (advice.id) $("results").append(element("p", "", "符合条件 " + advice.count + " 个文件 · " +
+      format(advice.bytes) + "。勾选后可在删除清单中逐个核对。"));
+    $("receipt").showModal();
+  };
+  const control = advice.id ? element("input") : element("i", "i-lock locked");
+  control.title = advice.reason;
+  if (advice.id) {
+    control.type = "checkbox";
+    control.disabled = busy;
+    control.checked = chosenRows.has(advice.id);
+    control.setAttribute("aria-label", "选择 " + item.name + " 中可删除的文件");
+    control.onchange = () => {
+      if (control.checked) chosenRows.add(advice.id);
+      else chosenRows.delete(advice.id);
+      updateReview();
+    };
+  }
+  return {control, verdict};
+}
+
+function updateManifest() {
+  const count = chosenFiles.size;
+  const total = manifest.reduce((sum, file) => sum + (chosenFiles.has(file.id) ? file.bytes : 0), 0);
+  $("manifestAll").checked = count === manifest.length;
+  $("manifestAll").indeterminate = count > 0 && count < manifest.length;
+  $("trash").disabled = !count;
+  $("fileTotal").textContent = "已选 " + count + " / " + manifest.length + " 个 · " + format(total);
+}
+
+async function previewSelection() {
+  if (busy || !chosenRows.size) return;
+  setBusy(true, "正在生成清单…");
+  try {
+    manifest = await call("PreviewTrash", Array.from(chosenRows));
+    chosenFiles.clear();
+    for (const file of manifest) chosenFiles.add(file.id);
+    const list = $("manifestFiles");
+    list.replaceChildren();
+    let cursor = 0;
+    function showMore() {
+      for (const file of manifest.slice(cursor, cursor + 100)) {
+        const label = element("label", "row");
+        const check = element("input");
+        check.type = "checkbox";
+        check.value = file.id;
+        check.checked = chosenFiles.has(file.id);
+        check.onchange = () => {
+          if (check.checked) chosenFiles.add(file.id);
+          else chosenFiles.delete(file.id);
+          updateManifest();
+        };
+        const meta = element("span", "meta");
+        const slash = file.path.lastIndexOf("/");
+        meta.append(element("span", "name", file.path.slice(slash+1)),
+          element("span", "path", shorten(file.path.slice(0,slash))),
+          element("span", "path", file.kind + " · " + dateTime(file.modifiedAt)));
+        label.title = file.path;
+        label.append(check, meta, element("span", "value", format(file.bytes)));
+        list.append(label);
+      }
+      cursor += 100;
+      if (cursor < manifest.length) {
+        const more = element("button", "subtle", "显示更多文件");
+        more.onclick = () => { more.remove(); showMore(); };
+        list.append(more);
+      }
+    }
+    showMore();
+    $("effects").textContent = [manifest.some(f => f.kind === "历史日志") && "旧日志移出后，会减少可供排障的记录。",
+      manifest.some(f => f.kind !== "历史日志") && "缓存可能需要重新下载或生成。"].filter(Boolean).join(" ");
+    updateManifest();
+    $("manifest").showModal();
+    list.scrollTop = 0;
+    $("cancelReview").focus();
+  } catch (error) {
+    showError(error);
+  } finally {
+    setBusy(false, "智能分析");
+  }
+}
+
+async function trashSelection() {
+  if (busy || !chosenFiles.size) return;
+  $("manifest").close();
+  setBusy(true, "正在核对文件…");
+  let receipt, failure;
+  try {
+    receipt = await call("TrashSelected", Array.from(chosenFiles));
+  } catch (error) {
+    failure = error;
+  }
+  if (receipt?.cancelled) {
+    setBusy(false, "智能分析");
+    $("manifest").showModal();
+    $("cancelReview").focus();
+    return;
+  }
+  chosenFiles.clear();
+  manifest = [];
+  for (const parent of parents) parent.breakdown = undefined;
+  report = undefined;
+  selected.clear();
+  if (receipt) {
+    $("resultTitle").textContent = receipt.moved ? "已移到废纸篓" : "未移动文件";
+    $("delta").textContent = receipt.moved + " 个文件 · " + format(receipt.bytes) + " · " + dateTime(receipt.completedAt, true);
+    const results = $("results");
+    results.replaceChildren();
+    if (receipt.moved) results.append(element("p", "", "文件保存在废纸篓的 " + receipt.folder + " 文件夹中，按原路径排列。清倒废纸篓后才会释放空间。"));
+    if (receipt.skipped) results.append(element("p", "warning", "已跳过 " + receipt.skipped + " 个被占用、已变化或无法安全移动的文件。"));
+    if (receipt.warning) results.append(element("p", "warning", receipt.warning));
+    $("receipt").showModal();
+  }
+  await analyze();
+  if (failure) showError(failure);
+}
+
+function renderDirectories(visible = 100) {
+  const query = $("query").value.trim().toLowerCase();
+  if (!breakdown) return;
+  const filtered = sorted(breakdown.items.filter(item => (!onlyEligible || item.advice.id) &&
+    (item.name.toLowerCase().includes(query) || (breakdown.app && item.path.toLowerCase().includes(query)))), "analysis");
+  matchingRows = filtered;
+  const shown = new Set(filtered.map(item => item.advice.id));
+  for (const id of chosenRows) if (!shown.has(id)) chosenRows.delete(id);
+  updateReview();
+  $("analyzed").textContent = breakdown.app ? filtered.length + " 个关联位置" + (breakdown.warnings ? " · 部分结果" : "") :
+    filtered.length + " 项 · 目录共 " + format(breakdown.bytes);
+  if (!filtered.length) {
+    placeholder("directories", query ? "没有匹配的名称" : onlyEligible ? "此处没有可删除文件，点「仅看可删」返回全部。" : "目录中没有可显示的项目");
+    return;
+  }
+  const list = $("directories");
+  list.replaceChildren();
+  const max = filtered.reduce((largest, item) => Math.max(largest, item.bytes), 1);
+  let cursor = 0;
+  function appendBatch(size = 100) {
+    const fragment = document.createDocumentFragment();
+    for (const item of filtered.slice(cursor, cursor + size)) {
+      const row = element("div", "row dir");
+      if (item.category) row.dataset.part = item.category;
+      const meta = element(item.folder ? "button" : "div", "meta");
+      const bar = element("span", "bar");
+      const fill = element("span");
+      fill.style.width = 100 * item.bytes / max + "%";
+      bar.append(fill);
+      meta.title = item.path;
+      const label = element("span", "name", item.name);
+      if (item.folder) {
+        label.append(element("i", "i-right"));
+        meta.title = "查看目录占用 · " + item.path;
+        meta.onclick = () => {
+          if (busy) return;
+          parents.push({folderPath, breakdown, query: $("query").value,
+            scroll: list.scrollTop, visible: list.querySelectorAll(".row").length});
+          folderPath = item.path;
+          analyze();
+        };
+      }
+      meta.append(label, bar);
+      const {control, verdict} = reviewControls(item);
+      row.append(control, element("i", item.folder ? "i-folder" : "i-file"), meta, verdict, updateCell(item),
+        element("span", "value", format(item.bytes)), revealButton(item.path));
+      fragment.append(row);
+    }
+    cursor += size;
+    if (cursor < filtered.length) {
+      const more = element("button", "subtle", "显示更多");
+      more.onclick = () => { more.remove(); appendBatch(); };
+      fragment.append(more);
+    }
+    list.append(fragment);
+  }
+  appendBatch(visible);
+}
+
+async function analyze(previous) {
+  const summary = byApp && !folderPath;
+  chosenRows.clear();
+  matchingRows = [];
+  onlyEligible = false;
+  renderFilter();
+  breakdown = undefined;
+  pendingScan = new AbortController();
+  setBusy(true, summary ? "正在统计应用…" : "正在分析目录…");
+  $("appSummary").hidden = true;
+  $("back").hidden = !folderPath;
+  $("showRoot").disabled = true;
+  $("where").textContent = "";
+  $("query").value = "";
+  $("analyzed").textContent = "正在统计…";
+  $("analysisNote").textContent = summary ? "macOS 可能请求访问其他应用的数据。拒绝后仅统计可访问的部分。" :
+    "按磁盘分配块统计，APFS 副本可能共享空间。";
+  placeholder("directories", summary ? "正在统计程序、应用数据和共享容器…" : "正在扫描所选目录，文件较多时需要稍等片刻。");
+  try {
+    if (!roots) {
+      roots = await call("Locations");
+      roots.forEach((root, index) => $("roots").add(new Option(root.name, index)));
+    }
+    if (summary && !previous?.breakdown) await loadApps();
+    if (summary && !$("apps").value) {
+      $("analyzed").textContent = "关联位置";
+      $("where").textContent = "仅在选择应用后扫描";
+      $("where").title = "";
+      placeholder("directories", "从上方选择应用，查看程序、应用数据和共享容器的占用。");
+      return;
+    }
+    const path = folderPath || (byApp ? $("apps").value : roots[$("roots").selectedIndex].path);
+    $("where").textContent = path;
+    $("where").title = path;
+    $("showRoot").onclick = () => call("Reveal", path).catch(showError);
+    $("showRoot").disabled = false;
+    const options = {signal: pendingScan.signal};
+    if (previous?.breakdown && !previous.breakdown.items.some(item => item.advice.id)) {
+      breakdown = previous.breakdown;
+    } else if (summary) {
+      breakdown = await window.mygo.callWith("Disk.AnalyzeApp", [path], options);
+    } else {
+      const index = roots.findIndex(root => path === root.path || path.startsWith(root.path + "/"));
+      if (index < 0) throw new Error("该位置不在本机分析范围内");
+      const relative = path.slice(roots[index].path.length + 1);
+      breakdown = await window.mygo.callWith("Disk.Analyze", [index, relative], options);
+    }
+    if (breakdown.app) renderAppUsage();
+    if (breakdown.warnings) {
+      $("analysisNote").textContent = breakdown.app ?
+        "统计可能不完整，部分位置或应用信息无法读取。共享数据可能由多个应用使用。" :
+        breakdown.warnings + " 条读取提示，仅统计可访问的内容。";
+    }
+    $("query").value = previous?.query || "";
+    renderDirectories(previous?.visible);
+    $("directories").scrollTop = previous?.scroll || 0;
+    showVolume(await call("Volume"));
+  } catch (error) {
+    $("analyzed").textContent = "统计未完成";
+    placeholder("directories", "请选择其他目录或重试。");
+    if (!pendingScan.signal.aborted) showError(error);
+  } finally {
+    pendingScan = undefined;
+    setBusy(false, breakdown ? "智能分析" : "");
+    if (nextMode !== undefined) changeMode(nextMode);
+  }
+}
+
+async function switchView(next) {
+  if (busy || view === next) return;
+  view = next;
+  $("feedback").hidden = true;
+  $("cleanup").hidden = next !== "cleanup";
+  $("analysis").hidden = next !== "analysis";
+  $("analysisMode").hidden = next !== "analysis";
+  $("caches").setAttribute("aria-pressed", String(next === "cleanup"));
+  $("space").setAttribute("aria-pressed", String(next === "analysis"));
+  $("heading").textContent = next === "cleanup" ? "缓存清理" : "空间分析";
+  if (next === "analysis") {
+    if (!breakdown) await analyze();
+    else $("status").textContent = "智能分析";
+  } else {
+    chosenRows.clear();
+    if (breakdown) renderDirectories();
+    if (!report) await scan();
+    else $("status").textContent = scanStatus();
+  }
+}
+
+async function clean() {
+  if (busy || !selected.size) return;
+  setBusy(true, "正在核对所选缓存…");
+  try {
+    const receipt = await call("Clean", Array.from(selected));
+    if (receipt.cancelled) return;
+    breakdown = undefined;
+    parents.length = 0;
+    folderPath = "";
+    const change = receipt.after.available - receipt.before.available;
+    $("resultTitle").textContent = "清理结果";
+    $("delta").textContent = receipt.warning || "内置盘可用空间" +
+      (change >= 0 ? "增加 " : "减少 ") + format(Math.abs(change));
+    $("results").replaceChildren(element("p", "note", "操作完成于 " + dateTime(receipt.completedAt, true)));
+    for (const row of receipt.results) {
+      $("results").append(element("p", row.incomplete ? "warning" : "", row.name + " · " + row.detail));
+    }
+    $("receipt").showModal();
+    await scan();
+  } catch (error) {
+    await scan();
+    showError(error);
+  } finally {
+    setBusy(false, scanStatus());
+  }
+}
+
+$("done").onclick = () => $("receipt").close();
+$("review").onclick = previewSelection;
+$("cancelReview").onclick = () => $("manifest").close();
+$("trash").onclick = trashSelection;
+$("manifestAll").onchange = () => {
+  chosenFiles.clear();
+  if ($("manifestAll").checked) for (const file of manifest) chosenFiles.add(file.id);
+  for (const check of $("manifestFiles").querySelectorAll("input")) check.checked = chosenFiles.has(check.value);
+  updateManifest();
+};
+function renderFilter() {
+  const button = $("eligibleOnly");
+  button.setAttribute("aria-pressed", String(onlyEligible));
+  button.title = onlyEligible ? "显示全部项目" : "仅显示含可删除文件的项目";
+  button.replaceChildren(onlyEligible ? "仅看可删" : "智能分析", element("i", "i-chevron"));
+}
+$("eligibleOnly").onclick = () => {
+  onlyEligible = !onlyEligible;
+  renderFilter();
+  renderDirectories();
+};
+$("clean").onclick = clean;
+$("all").onchange = () => {
+  const checked = $("all").checked;
+  selected.clear();
+  for (const input of $("items").querySelectorAll("input:not(:disabled)")) {
+    input.checked = checked;
+    if (checked) selected.add(input.value);
+  }
+  updateSelection();
+};
+$("caches").onclick = () => switchView("cleanup");
+$("space").onclick = () => switchView("analysis");
+$("refresh").onclick = () => {
+  if (view === "cleanup") return scan();
+  for (const parent of parents) parent.breakdown = undefined;
+  return analyze();
+};
+$("stop").onclick = () => pendingScan?.abort();
+function resetAnalysis() {
+  parents.length = 0;
+  folderPath = "";
+  analyze();
+}
+function changeMode(appMode) {
+  if (byApp === appMode && nextMode === undefined) return;
+  if (busy) {
+    nextMode = appMode;
+    pendingScan?.abort();
+    return;
+  }
+  nextMode = undefined;
+  if (byApp === appMode) return;
+  byApp = appMode;
+  $("byFolder").setAttribute("aria-pressed", String(!byApp));
+  $("byApp").setAttribute("aria-pressed", String(byApp));
+  $("roots").hidden = byApp;
+  $("apps").hidden = !byApp;
+  resetAnalysis();
+}
+$("byFolder").onclick = () => changeMode(false);
+$("byApp").onclick = () => changeMode(true);
+$("roots").onchange = resetAnalysis;
+$("apps").onchange = resetAnalysis;
+$("back").onclick = () => {
+  const previous = parents.pop();
+  folderPath = previous?.folderPath || "";
+  analyze(previous);
+};
+$("query").oninput = () => renderDirectories();
+sortButtons("cleanup");
+sortButtons("analysis");
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => call("Volume").then(showVolume).catch(showError));
+call("Volume").then(showVolume).catch(showError);
+scan();
