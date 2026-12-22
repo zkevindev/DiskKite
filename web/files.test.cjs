@@ -41,3 +41,25 @@ test("batch grouping uses identity rather than timestamps, including partial and
   assert.equal(context.recoveryBatches(items.slice(102))[2].items.length,1);
   assert.equal(context.recoveryBatches([]).length,0);
 });
+
+test("age is inclusive and uses time in recovery, combined with batch and search", () => {
+  const cutoff = now - 30 * day;
+  const items = [
+    {path:"Downloads/A.zip",kind:"大文件",batchId:"a",storedAt:cutoff,modifiedAt:now},
+    {path:"Downloads/B.zip",kind:"重复文件",batchId:"b",storedAt:cutoff-1},
+    {path:"Downloads/C.zip",kind:"大文件",batchId:"c",storedAt:cutoff+1,modifiedAt:1},
+    {path:"cache",kind:"缓存",storedAt:0}
+  ];
+  assert.deepEqual(context.filterManagedRows(items,"","",cutoff),items.slice(0,2));
+  assert.deepEqual(context.filterManagedRows(items,"大文件","a",cutoff),[items[0]]);
+  assert.deepEqual(context.filterManagedRows(items,"a.zip","b",cutoff),[]);
+  assert.deepEqual(context.filterManagedRows(items,"","",0),items);
+});
+
+test("storage breakdown shows untracked bytes separately, including unsupported batches", () => {
+  const stats = {sources:{large:{count:2,bytes:20}},tracked:{bytes:20},allocatedBytes:35};
+  const groups = context.storageGroups(stats);
+  assert.equal(groups.at(-1).bytes,15);
+  assert.equal(groups.reduce((sum,g)=>sum+g.bytes,0),35);
+  assert.equal(context.storageGroups({sources:{},tracked:{bytes:0},allocatedBytes:42}).at(-1).bytes,42);
+});

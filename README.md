@@ -24,7 +24,9 @@ DiskKite 是一款桌面磁盘空间分析与清理工具。你可以从应用�
 
 ## 下载安装
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.11.0**。安装发行包无需 Go、Xcode 或 Node.js。
+> **升级提醒**　v1.12.0 不兼容旧版回收区。需要找回旧文件时，请先用原版本恢复。新版不会迁移或删除旧文件。
+
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.12.0**。安装发行包无需 Go、Xcode 或 Node.js。
 
 | 系统 | Intel / AMD 64 位 | ARM 64 位 | 解压后如何启动 |
 | --- | --- | --- | --- |
@@ -83,6 +85,12 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 
 三个系统都支持这套流程。可移动范围限于个人目录下常用的下载、桌面、文档和媒体文件夹。其他位置仍可查重。[查看完整范围与保护规则](docs/guide.md#整理重复文件)
 
+### 回收区还占了多少空间？
+
+点击「回收区 → 占用明细」，查看大文件、重复文件和工具缓存各占多少空间。清单和无法核实的文件也计入总占用。勾选「存放满 30 天」可以集中检查较早移入的文件，DiskKite 不会自动清理。
+
+![回收区占用明细，示例中可管理的文件占 38 MiB，另有一个批次需要检查](docs/images/recovery-details.png)
+
 ### 找回刚才移走的文件
 
 在「回收区」点击「查看最近一批」，或按移入时间和来源选择更早的批次。点击「核对整批…」可以一次查看跨页的所有文件。只想找回一个文件时，勾选它再点「核对恢复…」。
@@ -117,10 +125,10 @@ Windows 和 Linux 的「空间分析」只读。macOS 仅在内置位置或应�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.11.0/DiskKite-1.11.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.11.0/DiskKite-1.11.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.11.0/DiskKite-1.11.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.11.0/DiskKite-1.11.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.11.0/DiskKite-1.11.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.11.0/DiskKite-1.11.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.11.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.12.0/DiskKite-1.12.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.12.0/DiskKite-1.12.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.12.0/DiskKite-1.12.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.12.0/DiskKite-1.12.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.12.0/DiskKite-1.12.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.12.0/DiskKite-1.12.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.12.0/SHA256SUMS.txt

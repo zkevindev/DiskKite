@@ -500,3 +500,17 @@ nav button {height:35px}
 @media (max-height:640px) {
   #batchBar {margin-block:8px;padding:8px 12px}
 }
+#binTools {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 var(--inset) 9px;font-size:12px;color:var(--muted)}
+#binTools label {gap:7px}
+#binDetails {height:26px;padding:0 7px;font-size:12px;color:var(--accent)}
+#binDetails:hover {background:var(--hover)}
+#binDetails.warning,#binWarnings {color:var(--warning);background:var(--warn-bg)}
+#binTitle,#binDialog form {display:flex;align-items:center;justify-content:space-between}
+#binDialog form .primary {margin-left:auto}
+#binTracked {margin-top:5px}
+#binMeter {display:flex;height:10px;overflow:hidden;border-radius:5px;background:var(--rail);margin:18px 0 8px}
+#binSources {margin-bottom:12px}
+#binSources div {display:grid;align-items:center;grid-template-columns:9px 1fr auto 100px;gap:10px;border-bottom:1px solid var(--line);padding:9px 0;font-size:13px}
+#binSources span:first-child {height:9px;border-radius:3px}
+#binSources strong {font-weight:550;text-align:right}
+#binWarnings {font-size:12px;margin-top:10px;padding:10px 12px;border-radius:8px;line-height:1.6}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -293,9 +294,7 @@ func TestBatchIdentityAndRestorePreview(t *testing.T) {
 	}
 	stamp := time.Now().Add(-time.Hour).Truncate(time.Second)
 	for _, id := range []string{a, b} {
-		if err := os.Chtimes(filepath.Join(d.recoveryRoot(), id, manifestName), stamp, stamp); err != nil {
-			t.Fatal(err)
-		}
+		setBatchTime(t, d, id, stamp)
 	}
 	d = &Disk{home: d.home, files: fileState{confirm: d.files.confirm}}
 	r, err := d.ReviewFiles(t.Context(), true)
@@ -369,5 +368,145 @@ func TestBatchIdentityAndRestorePreview(t *testing.T) {
 	r, err = d.ReviewFiles(t.Context(), true)
 	if err != nil || len(r.Items) != 1 || r.Items[0].BatchID != a {
 		t.Fatal(err, r)
+	}
+}
+
+func setBatchTime(t *testing.T, d *Disk, id string, stamp time.Time) {
+	t.Helper()
+	dir := filepath.Join(d.recoveryRoot(), id)
+	m, err := readManifest(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.StoredAt = stamp.UnixMilli()
+	data, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(dir, manifestName), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRecoveryInventoryReadOnly(t *testing.T) {
+	d := testDisk(t)
+	empty, err := d.readBatches(t.Context(), nil)
+	if err != nil || !empty.ReadOnly || empty.Tracked.Count != 0 || empty.AllocatedBytes != 0 {
+		t.Fatal(empty, err)
+	}
+	if _, err := os.Stat(d.recoveryRoot()); !os.IsNotExist(err) {
+		t.Fatal("empty scan wrote to disk")
+	}
+	for i := 0; i < 2; i++ {
+		sampleCache(t, d)
+		out, err := d.ApplyFiles(t.Context(), "store", []string{ticket(t, d, false)})
+		if err != nil || out.Completed != 1 {
+			t.Fatal(out, err)
+		}
+		if i == 0 {
+			setBatchTime(t, d, out.BatchID, time.Now().Add(-31*24*time.Hour))
+		}
+	}
+	r, err := d.ReviewFiles(t.Context(), true)
+	if err != nil || len(r.Items) != 2 {
+		t.Fatal(r, err)
+	}
+	stats := r.Recovery
+	if stats == nil || stats.Warnings != 0 || stats.Tracked.Count != 2 || stats.Batches != 2 ||
+		stats.Tracked.Bytes != r.Bytes || stats.AllocatedBytes < r.Bytes || stats.ThirtyDays.Count != 1 ||
+		stats.ThirtyDays.Bytes != r.Items[0].Bytes || stats.Sources["store"] == nil || *stats.Sources["store"] != stats.Tracked {
+		t.Fatal(stats)
+	}
+	before := r.Items[0].ID
+	data, err := json.Marshal(stats)
+	if err != nil || strings.Contains(string(data), d.home) || strings.Contains(string(data), r.Items[0].BatchID) || strings.Contains(string(data), before) {
+		t.Fatal(string(data), err)
+	}
+	if _, err := d.readBatches(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.PreviewRestore(t.Context(), []string{before}); err != nil {
+		t.Fatal("summary invalidated tickets", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := d.readBatches(ctx, nil); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+}
+
+func TestUnmanagedBatchesAreMeasuredButNeverActionable(t *testing.T) {
+	d := testDisk(t)
+	sampleCache(t, d)
+	out, err := d.ApplyFiles(t.Context(), "store", []string{ticket(t, d, false)})
+	if err != nil || out.Completed != 1 {
+		t.Fatal(out, err)
+	}
+	batch := filepath.Join(d.recoveryRoot(), out.BatchID)
+	path := filepath.Join(batch, manifestName)
+	m, err := readManifest(batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := json.Marshal(m.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, old, 0600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := d.ReviewFiles(t.Context(), true)
+	if err != nil || r.Count != 0 || r.Recovery.Problems["manifest"] != 1 || r.Recovery.AllocatedBytes < out.Bytes || len(d.files.tickets) != 0 {
+		t.Fatal(r, err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != string(old) {
+		t.Fatal("old manifest changed", err)
+	}
+	for _, field := range []string{"version", "source", "stamp", "batch", "path"} {
+		bad := m
+		bad.Files = append([]recoveryRecord(nil), m.Files...)
+		switch field {
+		case "version":
+			bad.Version++
+		case "source":
+			bad.Source = "invalid"
+		case "stamp":
+			bad.StoredAt = 0
+		case "batch":
+			bad.Batch = "batch-wrong"
+		case "path":
+			bad.Files[0].Relative = "../x"
+		}
+		data, err := json.Marshal(bad)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := d.ReviewFiles(t.Context(), true); err != nil || got.Count != 0 || got.Warnings == 0 || len(d.files.tickets) != 0 {
+			t.Fatal(field, got, err)
+		}
+	}
+	valid, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, valid, 0600); err != nil {
+		t.Fatal(err)
+	}
+	f := payload(batch, 0, m.Files[0])
+	if err = os.WriteFile(f, []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(batch, "unexpected"), []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := d.ReviewFiles(t.Context(), true)
+	if err != nil || got.Count != 0 || got.Recovery.Problems["changed"] != 1 || got.Recovery.Problems["unlisted"] != 1 {
+		t.Fatal(got, err)
+	}
+	if data, err := os.ReadFile(f); err != nil || string(data) != "changed" {
+		t.Fatal(err)
 	}
 }

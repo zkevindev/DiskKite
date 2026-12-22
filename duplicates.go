@@ -69,7 +69,7 @@ func (d *Disk) DuplicateFiles(ctx context.Context, minimum int) (scan.DuplicateR
 			if err != nil || !c.Matches(t.record.File) {
 				continue
 			}
-			t.record.Duplicate = true
+			t.source = "duplicate"
 			t.row.Kind = "重复文件"
 			eligible = append(eligible, c)
 			matches = append(matches, match{j, t})
@@ -129,7 +129,6 @@ func (d *Disk) StoreDuplicates(ctx context.Context, picks []CopySelection) (File
 func (d *Disk) verifyPair(ctx context.Context, source cacheTicket, keeper copyTicket, busy func(string) bool) bool {
 	check := func(t cacheTicket) bool {
 		current, err := d.personalFile(t.row.Path)
-		current.record.Duplicate = true
 		return err == nil && current.record == t.record
 	}
 	for _, t := range []cacheTicket{source, keeper.file} {

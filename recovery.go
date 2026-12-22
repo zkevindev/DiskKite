@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -35,13 +34,12 @@ type fileState struct {
 }
 
 type recoveryRecord struct {
-	Duplicate    bool `json:",omitempty"`
-	Large        bool `json:",omitempty"`
 	Relative     string
 	File, Parent scan.Stamp
 }
 
 type cacheTicket struct {
+	source string
 	record recoveryRecord
 	stored string
 	row    FileRow
@@ -158,7 +156,7 @@ func (d *Disk) candidate(item Item, path string, now time.Time, parents map[stri
 	if err != nil || !filepath.IsLocal(rel) {
 		return cacheTicket{}, staleFiles
 	}
-	return cacheTicket{record: recoveryRecord{Relative: rel, File: file, Parent: parent}, row: FileRow{Path: path, Kind: item.Name, ModifiedAt: file.Modified / 1e6, Bytes: file.Allocated}}, nil
+	return cacheTicket{source: "store", record: recoveryRecord{Relative: rel, File: file, Parent: parent}, row: FileRow{Path: path, Kind: item.Name, ModifiedAt: file.Modified / 1e6, Bytes: file.Allocated}}, nil
 }
 
 // A view has its own expiring set of tickets. Neither filenames supplied by
@@ -180,11 +178,12 @@ func (d *Disk) ReviewFiles(ctx context.Context, stored bool) (FileReport, error)
 		report.Items = append(report.Items, t.row)
 	}
 	if stored {
-		warnings, err := d.readBatches(ctx, accept)
+		stats, err := d.readBatches(ctx, accept)
 		if err != nil {
 			return FileReport{}, err
 		}
-		report.Warnings = warnings
+		report.Recovery = stats
+		report.Warnings = stats.Warnings
 	} else {
 		now := time.Now()
 		// Cache directory identities only for discovery. Every move checks
@@ -233,7 +232,7 @@ func payload(batch string, index int, r recoveryRecord) string {
 
 // Write the recovery map before moving anything. Missing payloads represent
 // interrupted moves or files already restored. No recursive removal is used.
-func (d *Disk) saveBatch(files []cacheTicket) (string, error) {
+func (d *Disk) saveBatch(files []cacheTicket, action string) (string, error) {
 	root := d.recoveryRoot()
 	if err := scan.CheckPath(d.home); err != nil {
 		return "", err
@@ -248,116 +247,12 @@ func (d *Disk) saveBatch(files []cacheTicket) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	records := make([]recoveryRecord, len(files))
-	for i, f := range files {
-		records[i] = f.record
-	}
-	file, err := os.OpenFile(filepath.Join(batch, manifestName), os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
-	if err != nil {
+	if err := writeManifest(batch, action, files); err != nil {
+		// No payload has been moved yet. Only remove our own empty batch.
+		_ = os.Remove(batch)
 		return "", err
 	}
-	data, err := json.Marshal(records)
-	if err == nil && len(data) > 4<<20 {
-		err = errors.New("恢复清单过大，请减少勾选数量")
-	}
-	if err == nil {
-		_, err = file.Write(data)
-	}
-	if err == nil {
-		err = file.Sync()
-	}
-	closeErr := file.Close()
-	return batch, errors.Join(err, closeErr)
-}
-
-func loadRecords(batch string) ([]recoveryRecord, int64, error) {
-	name := filepath.Join(batch, manifestName)
-	st, err := os.Lstat(name)
-	if err != nil || !st.Mode().IsRegular() || scan.CheckPath(name) != nil || st.Size() > 4<<20 {
-		return nil, 0, staleFiles
-	}
-	f, err := os.Open(name)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, (4<<20)+1))
-	var records []recoveryRecord
-	if err != nil || len(data) > 4<<20 || json.Unmarshal(data, &records) != nil || len(records) == 0 || len(records) > maxFiles {
-		return nil, 0, staleFiles
-	}
-	return records, st.ModTime().UnixMilli(), nil
-}
-
-func (d *Disk) readBatches(ctx context.Context, accept func(cacheTicket)) (int, error) {
-	root := d.recoveryRoot()
-	if _, err := os.Lstat(root); os.IsNotExist(err) {
-		return 0, nil
-	}
-	if _, err := d.checkedDir(root); err != nil {
-		return 0, err
-	}
-	batches, err := os.ReadDir(root)
-	if err != nil {
-		return 0, err
-	}
-	warnings := 0
-	for _, entry := range batches {
-		if err := ctx.Err(); err != nil {
-			return warnings, err
-		}
-		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "batch-") {
-			continue
-		}
-		batch := filepath.Join(root, entry.Name())
-		if _, err := d.checkedDir(batch); err != nil {
-			warnings++
-			continue
-		}
-		records, storedAt, err := loadRecords(batch)
-		if err != nil {
-			warnings++
-			continue
-		}
-		for i, r := range records {
-			if !filepath.IsLocal(r.Relative) || filepath.Clean(r.Relative) != r.Relative {
-				warnings++
-				continue
-			}
-			source := payload(batch, i, r)
-			st, err := scan.Identify(source, false)
-			if os.IsNotExist(err) {
-				continue
-			}
-			if err != nil || st != r.File {
-				warnings++
-				continue
-			}
-			original := filepath.Join(d.home, r.Relative)
-			var kind string
-			if r.Duplicate || r.Large {
-				if r.Duplicate != r.Large && personalLocation(r.Relative) {
-					kind = "重复文件"
-					if r.Large {
-						kind = "大文件"
-					}
-				}
-			} else {
-				for _, item := range d.safeCaches() {
-					if eligible(item, original) {
-						kind = item.Name
-						break
-					}
-				}
-			}
-			if kind == "" {
-				warnings++
-				continue
-			}
-			accept(cacheTicket{record: r, stored: source, row: FileRow{Path: original, Kind: kind, Bytes: st.Allocated, ModifiedAt: st.Modified / 1e6, StoredAt: storedAt, BatchID: entry.Name()}})
-		}
-	}
-	return warnings, nil
+	return batch, nil
 }
 
 func confirmFileAction(ctx context.Context, action string, rows []FileRow) (bool, error) {
@@ -391,16 +286,11 @@ func confirmFileAction(ctx context.Context, action string, rows []FileRow) (bool
 }
 
 func (t cacheTicket) allows(action string) bool {
-	switch {
-	case t.stored != "":
+	if t.stored != "" {
 		return action == "restore" || action == "trash"
-	case t.record.Duplicate:
-		return false // StoreDuplicates must also verify a keeper.
-	case t.record.Large:
-		return action == "large"
-	default:
-		return action == "store"
 	}
+	// StoreDuplicates must also verify a keeper.
+	return (action == "large" || action == "store") && t.source == action
 }
 
 // Resolve only current tickets. Batch IDs are display metadata, never paths
@@ -506,7 +396,7 @@ func (d *Disk) applyBatch(ctx context.Context, action string, files []cacheTicke
 	batch := ""
 	batches := map[string]bool{}
 	if action == "store" || action == "duplicate" || action == "large" {
-		batch, err = d.saveBatch(files)
+		batch, err = d.saveBatch(files, action)
 		if err != nil {
 			return result, err
 		}

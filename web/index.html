@@ -86,6 +86,10 @@
         <div><strong id="batchName"></strong><div class="note" id="batchDetail"></div></div>
         <button id="batchAction" class="subtle"></button>
       </div>
+      <div id="binTools" hidden>
+        <label><input id="binAged" type="checkbox"><span id="ageLabel"></span></label>
+        <button id="binDetails" aria-haspopup="dialog"></button>
+      </div>
       <div id="largeFilters" hidden>
         <div class="largeSelect"><select id="largeType" aria-label="文件类型"><option value="">全部类型</option></select><i class="i-chevron"></i></div>
         <div class="largeSelect"><select id="largeAge" aria-label="距上次修改的时间">
@@ -216,6 +220,18 @@
     <p class="note">名称匹配任意层级。含 / 的规则从所选目录开始匹配。* 和 ? 不跨目录。清空后保存可重置。</p>
     <p id="excludeError" role="alert"></p>
     <form method="dialog"><button class="subtle">取消</button><button type="button" class="primary" id="saveExclusions">保存并应用</button></form>
+  </dialog>
+  <dialog id="binDialog" aria-labelledby="binTitle">
+    <h2 id="binTitle">回收区总占用 <span id="binTotal"></span></h2>
+    <div class="note" id="binTracked"></div>
+    <div id="binMeter" aria-hidden="true"></div>
+    <div id="binSources"></div>
+    <div class="note">统计范围包含全部批次。移入回收区后仍占空间，文件不会自动清除。</div>
+    <div id="binWarnings" hidden></div>
+    <form method="dialog">
+      <button type="button" id="binReveal" class="subtle"></button>
+      <button class="primary" autofocus>完成</button>
+    </form>
   </dialog>
   <dialog id="restoreReview" aria-labelledby="restoreTitle">
     <h2 id="restoreTitle">核对恢复文件</h2>

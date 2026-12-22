@@ -25,11 +25,12 @@ type FileRow struct {
 }
 
 type FileReport struct {
-	Items    []FileRow `json:"items"`
-	Count    int       `json:"count"`
-	Bytes    int64     `json:"bytes"`
-	Warnings int       `json:"warnings"`
-	ReadOnly bool      `json:"readOnly"`
+	Recovery *RecoveryStats `json:"recovery,omitempty"`
+	Items    []FileRow      `json:"items"`
+	Count    int            `json:"count"`
+	Bytes    int64          `json:"bytes"`
+	Warnings int            `json:"warnings"`
+	ReadOnly bool           `json:"readOnly"`
 }
 
 type largest []FileRow
@@ -82,7 +83,7 @@ func (d *Disk) LargeFiles(ctx context.Context, index, minimum int) (FileReport, 
 		}
 		row.ID = fmt.Sprintf("large-%d-%d", s.generation, i)
 		t.row = *row
-		t.record.Large = true
+		t.source = "large"
 		tickets[row.ID] = t
 	}
 	if err := ctx.Err(); err != nil {
