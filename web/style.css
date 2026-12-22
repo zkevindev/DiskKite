@@ -177,8 +177,8 @@ footer {flex-shrink:0;padding:16px var(--inset);min-height:75px;border-top:1px s
 .primary:hover:not(:disabled) {background:#0e56c5}
 .primary i {width:15px;height:15px}
 .scope {padding:14px var(--inset) 0}
-.scope label,.search {height:34px;border-radius:8px;border:1px solid var(--line);display:flex;align-items:center;position:relative}
-.scope label {background:var(--control);flex:1;min-width:0}
+.scope > label,.search {height:34px;border-radius:8px;border:1px solid var(--line);display:flex;align-items:center;position:relative}
+.scope > label {background:var(--control);flex:1;min-width:0}
 #back i {width:11px;transform:rotate(180deg)}
 .scope .i-folder {color:var(--used);position:absolute;left:12px;pointer-events:none}
 .scope .i-chevron {width:12px;position:absolute;right:12px;pointer-events:none}
@@ -629,7 +629,7 @@ aside {overflow-y:auto;scrollbar-width:thin}
 #insightsView .scope {padding-top:10px}
 #insightsView .scope:not(:has(> :not([hidden]))) {display:none}
 .inlineTools {display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;flex-wrap:wrap}
-.inlineTools label {display:flex;align-items:center;gap:7px;cursor:pointer}
+.inlineTools label {display:inline-flex;align-items:center;gap:7px;cursor:pointer;height:auto;border:0;background:transparent;flex:none}
 #xcodeAges {display:flex;background:var(--rail);padding:3px;border-radius:9px;border:1px solid var(--line)}
 #xcodeAges button {height:24px;font-size:12px;color:var(--muted);padding-inline:11px;border-radius:6px}
 #xcodeAges button[aria-pressed=true] {background:var(--control);box-shadow:0 1px 3px #091b3d22;color:var(--ink);font-weight:600}
