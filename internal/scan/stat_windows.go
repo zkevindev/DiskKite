@@ -2,6 +2,7 @@ package scan
 
 import (
 	"io/fs"
+	"os"
 	"path/filepath"
 	"syscall"
 	"unsafe"
@@ -63,4 +64,14 @@ func measure(root, rel string, _ fs.FileInfo) (metadata, error) {
 
 func owned(info fs.FileInfo) bool {
 	return info.Sys().(*syscall.Win32FileAttributeData).FileAttributes&windows.FILE_ATTRIBUTE_SYSTEM == 0
+}
+
+func openCandidate(root *os.Root, path string) (*os.File, error) { return root.Open(path) }
+
+func fileIdentity(file *os.File, _ fs.FileInfo) (identity, error) {
+	var id windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(windows.Handle(file.Fd()), &id); err != nil {
+		return identity{}, err
+	}
+	return identity{uint64(id.VolumeSerialNumber), uint64(id.FileIndexHigh)<<32 | uint64(id.FileIndexLow)}, nil
 }

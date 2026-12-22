@@ -27,12 +27,20 @@ jobs:
           go-version-file: go.mod
       - run: node --check web/app.js
       - run: node --check web/files.js
+      - run: node --check web/insights.js
+      - run: cat web/app.js web/files.js web/insights.js | node --check
+        shell: bash
       - run: go vet ./...
       - run: go test -count=1 ./...
       - name: Smoke test the read-only CLI
         shell: bash
         run: |
           go build -trimpath -o build/check.exe .
+          node -e 'const fs=require("fs"); fs.mkdirSync("build/copies"); for (const f of ["a","b"]) fs.writeFileSync("build/copies/"+f,Buffer.alloc(1048576,42))'
+          ./build/check.exe --duplicates build/copies --min-mib 1 > build/duplicates.json
+          node -e 'const r=require("./build/duplicates.json"); if (!r.readOnly || r.count!==1 || r.extraBytes!==1048576 || r.groups[0].copies.length!==2) process.exit(1)'
+          ./build/check.exe --history > build/history.json
+          node -e 'if (!Array.isArray(require("./build/history.json"))) process.exit(1)'
           ./build/check.exe --large internal --min-mib 1 > build/large.json
           node -e 'const r=require("./build/large.json"); if (!r.readOnly || !Array.isArray(r.items)) process.exit(1)'
           ./build/check.exe --apps > build/catalog.json

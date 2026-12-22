@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/zkevindev/DiskKite/internal/scan"
 )
 
 //go:embed web/index.html
@@ -24,6 +25,9 @@ var script string
 
 //go:embed web/files.js
 var filesScript string
+
+//go:embed web/insights.js
+var insightsScript string
 
 //go:embed web/style.css
 var style string
@@ -60,15 +64,18 @@ func appReport(ctx context.Context, d *Disk, selection string) (Breakdown, error
 }
 
 func main() {
-	scan := flag.Bool("scan", false, "只读统计已识别的本机缓存，输出 JSON")
+	cacheScan := flag.Bool("scan", false, "只读统计已识别的本机缓存，输出 JSON")
 	analyze := flag.String("analyze", "", "只读统计指定目录，输出 JSON")
 	apps := flag.Bool("apps", false, "列出可分析的应用和数据目录，输出 JSON")
 	app := flag.String("app", "", "按 --apps 中的名称或完整路径只读分析应用，输出 JSON")
 	large := flag.String("large", "", "递归列出指定目录中占用最大的文件")
-	minimum := flag.Int("min-mib", 100, "大文件最低占用（MiB，配合 --large）")
+	duplicates := flag.String("duplicates", "", "按大小和 SHA-256 对指定目录查重")
+	residuals := flag.Bool("residuals", false, "只读列出疑似卸载残留")
+	history := flag.Bool("history", false, "只读列出本地空间记录")
+	minimum := flag.Int("min-mib", 100, "最低 MiB（--large 默认 100，--duplicates 默认 10）")
 	flag.Parse()
 	commands := 0
-	for _, enabled := range []bool{*scan, *apps, *analyze != "", *app != "", *large != ""} {
+	for _, enabled := range []bool{*cacheScan, *residuals, *history, *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
 		if enabled {
 			commands++
 		}
@@ -79,7 +86,7 @@ func main() {
 			usesMinimum = true
 		}
 	})
-	if flag.NArg() != 0 || flag.NFlag() > 0 && commands != 1 || usesMinimum && *large == "" {
+	if flag.NArg() != 0 || flag.NFlag() > 0 && commands != 1 || usesMinimum && *large == "" && *duplicates == "" {
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -88,7 +95,16 @@ func main() {
 		defer cancel()
 		var report any
 		var err error
-		if *large != "" {
+		if *duplicates != "" {
+			path, absErr := filepath.Abs(*duplicates)
+			if absErr != nil {
+				log.Fatal(absErr)
+			}
+			if !usesMinimum {
+				*minimum = 10
+			}
+			report, err = scan.Duplicates(ctx, path, *minimum)
+		} else if *large != "" {
 			path, absErr := filepath.Abs(*large)
 			if absErr != nil {
 				log.Fatal(absErr)
@@ -107,6 +123,10 @@ func main() {
 				log.Fatal(initErr)
 			}
 			switch {
+			case *residuals:
+				report, err = disk.Residuals(ctx)
+			case *history:
+				report, err = disk.SpaceHistory()
 			case *apps:
 				report = disk.Applications()
 			case *app != "":
@@ -150,7 +170,7 @@ func main() {
 			}
 		})
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
-		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript).Replace(page)
+		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript+"\n"+insightsScript).Replace(page)
 		win.Page().LoadHTML(html, "")
 	})
 	if err := mygo.App.Run(); err != nil {

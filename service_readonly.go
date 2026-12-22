@@ -17,12 +17,13 @@ import (
 
 // Directory and app analysis remain read-only. Cache recovery has separate tickets.
 type Disk struct {
-	files       fileState
-	largeChoice folderChoice
-	home        string
-	roots       []Location
-	choice      folderChoice
-	moving      atomic.Bool
+	duplicateChoice folderChoice
+	files           fileState
+	largeChoice     folderChoice
+	home            string
+	roots           []Location
+	choice          folderChoice
+	moving          atomic.Bool
 }
 
 func newDisk() (*Disk, error) {

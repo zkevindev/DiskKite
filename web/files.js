@@ -213,4 +213,3 @@ $("fileAll").onchange = () => {
 };
 $("fileAction").onclick = () => applyFiles(inBin() ? "restore" : "store");
 $("sendToTrash").onclick = () => applyFiles("trash");
-start().catch(showError);

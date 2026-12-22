@@ -1,4 +1,4 @@
-// Package scan measures a single volume without opening regular file contents.
+// Package scan measures a single volume. Only Duplicates reads regular file contents.
 package scan
 
 import (
@@ -20,10 +20,11 @@ type Entry struct {
 }
 
 type Result struct {
-	Items      []Entry
-	Bytes      int64
-	Warnings   int
-	ModifiedAt int64
+	LatestModifiedAt int64
+	Items            []Entry
+	Bytes            int64
+	Warnings         int
+	ModifiedAt       int64
 }
 
 type identity struct{ device, inode uint64 }
@@ -69,7 +70,8 @@ func Tree(ctx context.Context, path string, visit Visit) (Result, error) {
 // Session counts a physical file only once across the locations of one app.
 // Use it sequentially and discard it after the report.
 type Session struct {
-	seen map[identity]struct{}
+	seen   map[identity]struct{}
+	onFile func(string, fs.FileInfo, metadata)
 }
 
 func (s *Session) Tree(ctx context.Context, path string, visit Visit) (Result, error) {
@@ -141,6 +143,7 @@ func (s *Session) Tree(ctx context.Context, path string, visit Visit) (Result, e
 			}
 			s.seen[stat.identity] = struct{}{}
 		}
+		result.LatestModifiedAt = max(result.LatestModifiedAt, stat.modifiedAt)
 		result.Bytes += stat.allocated
 		if rel == "." {
 			return nil
@@ -151,6 +154,9 @@ func (s *Session) Tree(ctx context.Context, path string, visit Visit) (Result, e
 			result.Items = append(result.Items, Entry{Name: rel, ModifiedAt: modified, Folder: info.IsDir()})
 		}
 		result.Items[len(result.Items)-1].Bytes += stat.allocated
+		if s.onFile != nil && !info.IsDir() {
+			s.onFile(rel, info, stat)
+		}
 		if visit != nil && !info.IsDir() {
 			visit(rel, stat.allocated, modified, info.Mode())
 		}

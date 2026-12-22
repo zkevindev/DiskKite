@@ -90,9 +90,9 @@ header,footer,.summary,.table-head,.scope,.actions {display:flex;align-items:cen
 header {min-height:67px;padding:5px var(--inset) 0}
 h1,h2,p {margin:0}
 h1 {font-size:20px;letter-spacing:-.5px;font-weight:650}
-#analysisMode {display:flex;margin-right:auto;background:var(--rail);padding:3px;border-radius:9px;border:1px solid var(--line)}
-#analysisMode button {height:24px;font-size:12px;color:var(--muted);padding-inline:13px;border-radius:6px}
-#analysisMode button[aria-pressed=true] {background:var(--control);box-shadow:0 1px 3px #091b3d22;color:var(--ink);font-weight:600}
+:is(#analysisMode,#insightModes) {display:flex;margin-right:auto;background:var(--rail);padding:3px;border-radius:9px;border:1px solid var(--line)}
+:is(#analysisMode,#insightModes) button {height:24px;font-size:12px;color:var(--muted);padding-inline:13px;border-radius:6px}
+:is(#analysisMode,#insightModes) button[aria-pressed=true] {background:var(--control);box-shadow:0 1px 3px #091b3d22;color:var(--ink);font-weight:600}
 .actions {font-size:12px;color:var(--muted);gap:12px}
 .subtle {background:var(--control);border:1px solid var(--line);box-shadow:0 1px 2px #111c3510;color:var(--ink)}
 .subtle:hover:not(:disabled) {background:var(--hover);border-color:color-mix(in srgb,var(--ink) 18%,transparent)}
@@ -292,7 +292,7 @@ nav button {height:35px}
 #fileView .scope .search {margin-left:auto}
 #fileView.managed .search {width:100%;margin:0}
 #fileView.managed .search input {width:100%}
-#largeMinimum {width:auto;height:34px;padding:0 9px;appearance:auto;-webkit-appearance:auto;border:1px solid var(--line);border-radius:8px;background:var(--control);font-size:12px}
+:is(#largeMinimum,#duplicateMinimum) {width:auto;height:34px;padding:0 9px;appearance:auto;-webkit-appearance:auto;border:1px solid var(--line);border-radius:8px;background:var(--control);font-size:12px}
 #fileView .table-head {padding-right:var(--inset)}
 #fileView .table-head #pageSelect {flex:0 0 auto}
 #fileSummary {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -314,5 +314,28 @@ nav button {height:35px}
   #fileView .table-head,#fileRows .row {gap:7px}
   #fileView footer {gap:6px}
   #fileView footer button {font-size:12px;padding:0 8px}
-  #largeMinimum {padding-inline:2px}
+  :is(#largeMinimum,#duplicateMinimum) {padding-inline:2px}
 }
+
+#insightsView .table-head {padding-right:var(--inset)}
+#insightsView .row {min-height:58px;padding-block:9px}
+#insightsView footer {min-height:58px}
+#insightsView .name {font-size:13px}
+#insightsView .path {user-select:text;-webkit-user-select:text}
+#insightsView .row-action {flex-shrink:0}
+#insightRows .identity {flex:1;min-width:0}
+#insightRows summary {padding:12px 0;cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
+#insightRows details {border-bottom:1px solid var(--line)}
+#insightRows details .row {padding-left:14px}
+#insightRows details .note {padding:8px 14px}
+#insightRows .delta {text-align:right;min-width:106px;font-variant-numeric:tabular-nums}
+#insightRows .gain {color:var(--free)}
+#insightRows .loss {color:var(--warning)}
+#insightRows .trend {padding:15px 0 10px;display:grid;grid-template-columns:84px 1fr;align-items:center;gap:4px}
+.trend svg {height:90px;width:100%;grid-row:1/3;grid-column:2;color:var(--used);background:var(--hover);border-block:1px solid var(--line)}
+.trend .note:first-child {align-self:start}
+.trend .note:nth-child(2) {align-self:end}
+@media (max-width:900px) {
+  #insightModes button {padding-inline:8px}
+}
+#insightRows .sampleName {display:inline-block;max-width:40%;margin-left:16px;vertical-align:bottom;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-weight:500}

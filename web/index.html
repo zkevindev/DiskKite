@@ -14,6 +14,7 @@
       <button id="caches" aria-pressed="true"><i class="i-clean"></i>工具缓存</button>
       <button id="space" aria-pressed="false"><i class="i-storage"></i>空间分析</button>
       <button id="large" aria-pressed="false"><i class="i-file"></i>大文件</button>
+      <button id="insights" aria-pressed="false"><i class="i-search"></i>深度分析</button>
       <button id="safe" aria-pressed="false"><i class="i-check"></i>安全清理</button>
       <button id="bin" aria-pressed="false"><i class="i-trash"></i>回收区</button>
     </nav>
@@ -46,6 +47,25 @@
     </header>
     <div id="progress" hidden></div>
     <div id="feedback" role="alert" hidden></div>
+    <section id="insightsView" hidden>
+      <div class="scope">
+        <div id="insightModes" role="group" aria-label="分析内容">
+          <button id="duplicates" aria-pressed="true">重复文件</button>
+          <button id="residuals" aria-pressed="false">疑似残留</button>
+          <button id="history" aria-pressed="false">空间趋势</button>
+        </div>
+        <select id="duplicateMinimum" aria-label="查重最低文件大小">
+          <option value="1">≥ 1 MiB</option><option value="10" selected>≥ 10 MiB</option>
+          <option value="100">≥ 100 MiB</option><option value="1024">≥ 1 GiB</option>
+        </select>
+        <button id="chooseDuplicates" class="subtle">选择目录…</button>
+        <button id="recordSpace" class="primary" hidden>记录当前容量</button>
+      </div>
+      <div class="where" id="insightScope"></div>
+      <div class="table-head"><span id="insightSummary" aria-live="polite"></span><span id="insightDetail"></span></div>
+      <div class="scroll" id="insightRows"></div>
+      <footer><div class="note" id="insightNote"></div></footer>
+    </section>
     <section id="fileView" hidden>
       <div class="scope">
         <label id="largeLocation"><i class="i-folder"></i><select id="largeRoots" aria-label="扫描范围"><option value="">选择扫描范围</option></select><i class="i-chevron"></i></label>

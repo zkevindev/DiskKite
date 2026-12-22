@@ -151,6 +151,7 @@ function setBusy(active, text = "") {
   }
   if (active) $("feedback").hidden = true;
   setFileBusy(active);
+  setInsightBusy(active);
   updateSelection();
   updateReview();
 }
@@ -664,15 +665,22 @@ async function analyze(previous) {
 async function switchView(next) {
   if (busy || view === next) return;
   view = next;
+  $("refresh").hidden = false;
   $("feedback").hidden = true;
   $("cleanup").hidden = next !== "cleanup";
   $("analysis").hidden = next !== "analysis";
+  $("insightsView").hidden = next !== "insights";
+  $("insights").setAttribute("aria-pressed", String(next === "insights"));
   $("fileView").hidden = !fileViews[next];
   for (const id of Object.keys(fileViews)) $(id).setAttribute("aria-pressed", String(next === id));
   $("analysisMode").hidden = next !== "analysis";
   $("caches").setAttribute("aria-pressed", String(next === "cleanup"));
   $("space").setAttribute("aria-pressed", String(next === "analysis"));
   $("heading").textContent = fileViews[next] || (next === "cleanup" ? cacheTitle() : "空间分析");
+  if (next === "insights") {
+    $("heading").textContent = "深度分析";
+    return openInsight(insightMode);
+  }
   if (fileViews[next]) return enterFiles();
   if (next === "analysis") {
     if (!breakdown) await analyze();
@@ -746,6 +754,7 @@ $("all").onchange = () => {
 $("caches").onclick = () => switchView("cleanup");
 $("space").onclick = () => switchView("analysis");
 $("refresh").onclick = () => {
+  if (view === "insights") return loadInsight();
   if (fileViews[view]) return loadFiles();
   if (view === "cleanup") return scan();
   for (const parent of parents) parent.breakdown = undefined;

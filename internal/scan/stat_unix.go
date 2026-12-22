@@ -24,3 +24,12 @@ func owned(info fs.FileInfo) bool {
 	st := info.Sys().(*syscall.Stat_t)
 	return st.Uid == uint32(os.Getuid()) && info.Mode().Perm()&0002 == 0
 }
+
+func openCandidate(root *os.Root, path string) (*os.File, error) {
+	return root.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
+}
+
+func fileIdentity(_ *os.File, info fs.FileInfo) (identity, error) {
+	m, err := measure("", "", info)
+	return m.identity, err
+}

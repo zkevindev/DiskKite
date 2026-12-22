@@ -17,19 +17,20 @@ import (
 )
 
 type Disk struct {
-	files        fileState
-	largeChoice  folderChoice
-	choice       folderChoice
-	home, temp   string
-	device       int32
-	mu           sync.Mutex
-	generation   int
-	plans        map[string]*candidate
-	confirm      func(context.Context, []Item) (bool, error)
-	review       reviewState
-	moving       atomic.Bool
-	confirmTrash func(context.Context, []trashFile) (bool, error)
-	trash        func(string) error
+	duplicateChoice folderChoice
+	files           fileState
+	largeChoice     folderChoice
+	choice          folderChoice
+	home, temp      string
+	device          int32
+	mu              sync.Mutex
+	generation      int
+	plans           map[string]*candidate
+	confirm         func(context.Context, []Item) (bool, error)
+	review          reviewState
+	moving          atomic.Bool
+	confirmTrash    func(context.Context, []trashFile) (bool, error)
+	trash           func(string) error
 }
 
 type Outcome struct {

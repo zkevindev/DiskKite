@@ -124,6 +124,19 @@ func appParts(home, app, id string, groups []string) ([]appPart, int) {
 	return parts, warnings
 }
 
+func appIdentifier(ctx context.Context, app string) string {
+	info := filepath.Join(app, "Contents", "Info.plist")
+	if canonical, err := filepath.EvalSymlinks(info); err == nil && canonical == info {
+		if st, err := os.Lstat(info); err == nil && st.Mode().IsRegular() {
+			raw, err := exec.CommandContext(ctx, "/usr/bin/plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", info).Output()
+			if id := strings.TrimSpace(string(raw)); err == nil && bundleIdentifier.MatchString(id) {
+				return id
+			}
+		}
+	}
+	return ""
+}
+
 func (d *Disk) AnalyzeApp(ctx context.Context, app string) (Breakdown, error) {
 	version := d.beginReview()
 	var selected bool
@@ -140,15 +153,7 @@ func (d *Disk) AnalyzeApp(ctx context.Context, app string) (Breakdown, error) {
 	defer cancel()
 	usage := &AppUsage{}
 	result := Breakdown{App: usage, Items: []Directory{}}
-	info := filepath.Join(app, "Contents", "Info.plist")
-	if canonical, err := filepath.EvalSymlinks(info); err == nil && canonical == info {
-		if st, err := os.Lstat(info); err == nil && st.Mode().IsRegular() {
-			raw, err := exec.CommandContext(ctx, "/usr/bin/plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", info).Output()
-			if id := strings.TrimSpace(string(raw)); err == nil && bundleIdentifier.MatchString(id) {
-				usage.BundleID = id
-			}
-		}
-	}
+	usage.BundleID = appIdentifier(ctx, app)
 	if usage.BundleID == "" {
 		result.Warnings++
 	}
