@@ -17,6 +17,16 @@ import (
 
 func projectFixture(t *testing.T) (*Disk, string) {
 	t.Helper()
+	// Windows normally places t.TempDir under AppData, which the scanner
+	// deliberately excludes. Use the checkout for this test's temporary home.
+	if runtime.GOOS == "windows" {
+		cwd, err := os.Getwd()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("TMP", cwd)
+		t.Setenv("TEMP", cwd)
+	}
 	d := testDisk(t)
 	root := filepath.Join(d.home, "Work")
 	d.projects.root.path = root
@@ -216,5 +226,16 @@ func TestProjectBusyAndTrashFailure(t *testing.T) {
 	}
 	if _, err = os.Stat(filepath.Join(item.Path, "pkg", "lib.js")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestProjectProtectedScope(t *testing.T) {
+	_, root := projectFixture(t)
+	for _, name := range []string{"AppData", "Library", ".git", "node_modules", "Demo.app"} {
+		dir := filepath.Join(root, name, "nested")
+		projectNode(t, dir)
+		if _, err := scan.Projects(t.Context(), dir, 30); err == nil {
+			t.Fatal("accepted protected scope", dir)
+		}
 	}
 }
