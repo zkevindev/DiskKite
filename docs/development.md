@@ -1,0 +1,65 @@
+[返回 DiskKite 首页](../README.md) · [命令行参考](cli.md)
+
+# 从源码构建 DiskKite
+
+日常使用可以直接[下载发行包](https://github.com/zkevindev/DiskKite/releases/latest)。以下步骤用于本地开发、测试和打包。
+
+## 开发环境
+
+项目使用 Go 和 [MyGo](https://github.com/egoist/mygo)，界面由 Go 嵌入 HTML、CSS 和 JavaScript。请使用 Go 1.27.3 或更高版本。版本下限见 [go.mod](../go.mod) 和 [MyGo v0.9.2 的 go.mod](https://github.com/egoist/mygo/blob/v0.9.2/go.mod#L3)。
+
+在仓库根目录运行 `go version`，可以看到实际使用的工具链。启用 [Go 自动工具链选择](https://go.dev/doc/toolchain) 时，较旧的 Go 可按需下载兼容版本。首次构建可能需要联网下载依赖。
+
+| 平台 | 图形界面和打包依赖 |
+| --- | --- |
+| macOS 15 及以上 | 构建应用包时使用系统的 `codesign` 工具 |
+| Windows | 图形界面使用 WebView2 |
+| Linux | 图形界面使用 GTK 3 和 WebKitGTK 4.1 或 4.0 |
+
+## 测试与编译
+
+```sh
+go version
+go vet ./...
+go test -count=1 ./...
+go build .
+```
+
+默认构建当前系统的可执行文件。界面脚本无需单独打包。使用 Node.js 可检查嵌入前后的脚本语法。
+
+```sh
+node --check web/app.js
+node --check web/files.js
+node --check web/insights.js
+cat web/app.js web/files.js web/insights.js | node --check
+```
+
+在 macOS 上运行以下命令，生成当前架构的应用包并验证临时签名。
+
+```sh
+./build.sh
+open build/DiskKite.app
+```
+
+## 代码入口
+
+| 位置 | 负责的功能 |
+| --- | --- |
+| [main.go](../main.go) · [web](../web) | 命令行、MyGo 窗口、界面和本地方法调用 |
+| [internal/scan](../internal/scan) | 文件遍历、空间计量、排除规则和重复检测 |
+| [internal/rules](../internal/rules) · [internal/apps](../internal/apps) | 缓存规则和应用数据目录匹配 |
+| [duplicates.go](../duplicates.go) · [recovery.go](../recovery.go) | 保留项复核、批量移动与恢复 |
+| [packaging](../packaging) | 版本信息、应用图标、发布说明与打包脚本 |
+
+## 发行打包
+
+在 macOS 上运行 [打包脚本](../packaging/release.sh)，可以在 `build/v1.7.0/` 生成三平台、两种架构的压缩包及 SHA-256 校验清单。此命令仅写入本地文件。
+
+```sh
+./packaging/release.sh v1.7.0
+(cd build/v1.7.0 && shasum -a 256 -c SHA256SUMS.txt)
+```
+
+发布新版本时，同步更新 [应用版本](../packaging/Info.plist)、[发布说明](../packaging/notes.md) 和 [首页下载链接](../README.md#下载安装)。推送形如 `v1.7.0` 的标签会触发 [GitHub Actions 工作流](../.github/workflows/build.yml)。三平台测试和命令行检查通过后，工作流打包并创建 GitHub Release。带预发布后缀的版本会标记为预发布。
+
+发布后请核对标签对应的提交、六个压缩包和 `SHA256SUMS.txt`，确认首页各平台链接指向同一版本。
