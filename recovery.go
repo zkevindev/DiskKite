@@ -130,13 +130,21 @@ func (d *Disk) checkedDir(path string) (scan.Stamp, error) {
 	return first, nil
 }
 
-func (d *Disk) candidate(item Item, path string, now time.Time) (cacheTicket, error) {
+func (d *Disk) candidate(item Item, path string, now time.Time, parents map[string]scan.Stamp) (cacheTicket, error) {
 	if !eligible(item, path) {
 		return cacheTicket{}, staleFiles
 	}
-	parent, err := d.checkedDir(filepath.Dir(path))
-	if err != nil {
-		return cacheTicket{}, err
+	dir := filepath.Dir(path)
+	parent, cached := parents[dir]
+	if !cached {
+		var err error
+		parent, err = d.checkedDir(dir)
+		if err != nil {
+			return cacheTicket{}, err
+		}
+		if parents != nil {
+			parents[dir] = parent
+		}
 	}
 	file, err := scan.Identify(path, false)
 	if err != nil || file.Volume != parent.Volume || !rules.Expired(file.Modified/1e6, now, 7) {
@@ -174,6 +182,9 @@ func (d *Disk) ReviewFiles(ctx context.Context, stored bool) (FileReport, error)
 		report.Warnings = warnings
 	} else {
 		now := time.Now()
+		// Cache directory identities only for discovery. Every move checks
+		// its ancestors and the file again after native confirmation.
+		parents := make(map[string]scan.Stamp)
 		for _, item := range d.safeCaches() {
 			if _, err := os.Lstat(item.Path); os.IsNotExist(err) {
 				continue
@@ -190,7 +201,7 @@ func (d *Disk) ReviewFiles(ctx context.Context, stored bool) (FileReport, error)
 				if !eligible(item, path) {
 					return
 				}
-				ticket, err := d.candidate(item, path, now)
+				ticket, err := d.candidate(item, path, now, parents)
 				if err != nil {
 					report.Warnings++
 					return
@@ -259,8 +270,9 @@ func loadRecords(batch string) ([]recoveryRecord, int64, error) {
 		return nil, 0, err
 	}
 	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, (4<<20)+1))
 	var records []recoveryRecord
-	if err := json.NewDecoder(io.LimitReader(f, 4<<20)).Decode(&records); err != nil || len(records) > maxFiles {
+	if err != nil || len(data) > 4<<20 || json.Unmarshal(data, &records) != nil || len(records) == 0 || len(records) > maxFiles {
 		return nil, 0, staleFiles
 	}
 	return records, st.ModTime().UnixMilli(), nil
@@ -449,7 +461,7 @@ func (d *Disk) applyOne(action, batch string, index int, t cacheTicket, busy fun
 			if !eligible(item, from) {
 				continue
 			}
-			check, err := d.candidate(item, from, time.Now())
+			check, err := d.candidate(item, from, time.Now(), nil)
 			valid = err == nil && check.record == t.record && (item.Kind != "go" || goCacheMarker(item.Path))
 		}
 		if !valid {

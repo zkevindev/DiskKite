@@ -181,3 +181,93 @@ func TestLargeFilesReadOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDamagedBatchAndRecycle(t *testing.T) {
+	d := testDisk(t)
+	sampleCache(t, d)
+	if r, err := d.ApplyFiles(t.Context(), "store", []string{ticket(t, d, false)}); err != nil || r.Completed != 1 {
+		t.Fatal(r, err)
+	}
+	id := ticket(t, d, true)
+	stored := d.files.tickets[id].stored
+	manifest := filepath.Join(filepath.Dir(stored), manifestName)
+	orig, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{string(orig) + "truncated", "[{\"Relative\":\"../escape\"}]", "[]"} {
+		if err := os.WriteFile(manifest, []byte(bad), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if r, err := d.ReviewFiles(t.Context(), true); err != nil || r.Count != 0 || r.Warnings == 0 {
+			t.Fatal(r, err)
+		}
+		if _, err := os.Stat(stored); err != nil {
+			t.Fatal("payload lost", err)
+		}
+	}
+	if err := os.WriteFile(manifest, orig, 0600); err != nil {
+		t.Fatal(err)
+	}
+	d.files.recycle = func(path string) error {
+		if path != stored {
+			t.Fatal("unapproved file", path)
+		}
+		return os.Rename(path, filepath.Join(d.home, "mock-trash"))
+	}
+	if r, err := d.ApplyFiles(t.Context(), "trash", []string{ticket(t, d, true)}); err != nil || r.Completed != 1 {
+		t.Fatal(r, err)
+	}
+	if r, err := d.ReviewFiles(t.Context(), true); err != nil || r.Count != 0 || r.Warnings != 0 {
+		t.Fatal(r, err)
+	}
+}
+
+func TestOnlyOldRecognizedPackageContent(t *testing.T) {
+	d := testDisk(t)
+	root := d.safeCaches()[1].Path
+	content := "content-v2/sha512/aa/bb/" + strings.Repeat("a", 124)
+	for _, rel := range []string{content, "index-v5/aa/bb/" + strings.Repeat("b", 60), "unknown", "content-v2/notes.txt"} {
+		path := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, make([]byte, 8192), 0600); err != nil {
+			t.Fatal(err)
+		}
+		old := time.Now().Add(-8 * 24 * time.Hour)
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id := ticket(t, d, false)
+	if d.files.tickets[id].row.Path != filepath.Join(root, content) {
+		t.Fatal("wrong package path")
+	}
+	if err := os.Mkdir(filepath.Join(root, ".git"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := d.ApplyFiles(t.Context(), "store", []string{id}); err != nil || r.Skipped != 1 {
+		t.Fatal(r, err)
+	}
+}
+
+func TestRecoveryRejectsLinkedParent(t *testing.T) {
+	d := testDisk(t)
+	original := sampleCache(t, d)
+	dir := filepath.Dir(original)
+	originalDir := dir + "-original"
+	id := ticket(t, d, false)
+	if err := os.Rename(dir, originalDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(originalDir, dir); err != nil {
+		t.Skip(err)
+	}
+	if r, err := d.ApplyFiles(t.Context(), "store", []string{id}); err != nil || r.Skipped != 1 {
+		t.Fatal(r, err)
+	}
+	if _, err := os.Stat(original); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -184,7 +184,7 @@ function updateSelection() {
   $("all").checked = chosen.length > 0 && enabled.length === chosen.length;
   $("all").indeterminate = chosen.length > 0 && chosen.length < enabled.length;
   $("clean").disabled = busy || !chosen.length;
-  $("selection").textContent = chosen.length ? "已选 " + chosen.length + " 项" : "尚未选择";
+  $("selection").textContent = chosen.length ? "已选 " + chosen.length + " 项 · 不可恢复" : "直接删除，不进入回收区";
   if (chosen.length) $("selection").append(element("b", "", format(bytes)));
 }
 

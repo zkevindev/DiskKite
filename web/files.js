@@ -7,7 +7,7 @@ const inBin = () => view === "bin";
 
 function setFileBusy(active) {
   for (const id of [...Object.keys(fileViews), "largeChoose", "largeRoots", "largeMinimum",
-    "fileQuery", "prevPage", "nextPage", "timeOrder", "sizeOrder"]) $(id).disabled = active;
+    "fileQuery", "timeOrder", "sizeOrder"]) $(id).disabled = active;
   if (!fileViews[view]) return;
   for (const input of $("fileRows").querySelectorAll("input")) input.disabled = active;
   updateFileSelection();
@@ -193,8 +193,8 @@ $("largeChoose").onclick = async () => {
   await loadFiles();
 };
 $("fileQuery").oninput = () => {filePage=0;renderFiles();};
-$("prevPage").onclick = () => {filePage--;renderFiles();};
-$("nextPage").onclick = () => {filePage++;renderFiles();};
+$("prevPage").onclick = () => {if (!busy) {filePage--;renderFiles();}};
+$("nextPage").onclick = () => {if (!busy) {filePage++;renderFiles();}};
 for (const id of ["timeOrder","sizeOrder"]) $(id).onclick = () => {
   const key = id === "sizeOrder" ? "bytes" : inBin() ? "storedAt" : "modifiedAt";
   fileDescending = fileSort !== key || !fileDescending;
