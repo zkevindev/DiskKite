@@ -24,6 +24,10 @@ type Disk struct {
 	hidden           hiddenState
 	residuals        residualState
 	ideCaches        ideCacheState
+	toolchains       toolchainState
+	appCaches        appCacheState
+	installers       installerState
+	sysHealth        sysHealthState
 	volumes          volumeState
 	growthPaths      map[string]bool
 	growthChoice     folderChoice
@@ -44,6 +48,7 @@ type Disk struct {
 	verifySigner     func(context.Context, string, string) bool
 	confirmTrash     func(context.Context, []trashFile) (bool, error)
 	trash            func(string) error
+	dedupConfirm     func(context.Context, []cacheTicket) (bool, error)
 }
 
 type Receipt struct {
@@ -297,6 +302,13 @@ func (d *Disk) Clean(ctx context.Context, ids []string) (Receipt, error) {
 	}
 	if changed && recordCleanup(d.home, d.device) != nil {
 		receipt.Warning = strings.TrimSpace(receipt.Warning + " 未能保存上次清理时间")
+	}
+	if changed {
+		var freed int64
+		if receipt.After.Available > receipt.Before.Available {
+			freed = int64(receipt.After.Available - receipt.Before.Available)
+		}
+		d.recordLedger("caches", "cache", len(selected), freed, fmt.Sprintf("清理 %d 项工具缓存", len(selected)))
 	}
 	receipt.CompletedAt = time.Now().UnixMilli()
 	return receipt, nil

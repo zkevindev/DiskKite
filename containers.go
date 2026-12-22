@@ -146,5 +146,8 @@ func (d *Disk) CleanContainers(ctx context.Context, ids []string) (ContainerOutc
 		out.Reclaimed += reclaimed
 		out.Results = append(out.Results, Outcome{Name: ticket.item.Engine + " · " + ticket.item.Name, Detail: detail, Incomplete: incomplete})
 	}
+	if out.Reclaimed > 0 || len(out.Results) > 0 {
+		d.recordLedger("docker", "docker", len(out.Results), out.Reclaimed, fmt.Sprintf("清理 %d 项容器/镜像/缓存", len(out.Results)))
+	}
 	return out, nil
 }

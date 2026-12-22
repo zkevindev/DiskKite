@@ -191,6 +191,9 @@ func (d *Disk) TrashResiduals(ctx context.Context, ids []string) (ProjectResult,
 		out.Moved = append(out.Moved, p)
 		out.Bytes += ticket.row.Bytes
 	}
+	if len(out.Moved) > 0 {
+		d.recordLedger("residuals", "trash", len(out.Moved), out.Bytes, fmt.Sprintf("移入系统回收站 %d 个疑似残留目录", len(out.Moved)))
+	}
 	return out, nil
 }
 

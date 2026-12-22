@@ -12,6 +12,7 @@
     <div class="brand drag"><span class="brand-dot" aria-hidden="true"></span>DiskKite</div>
     <nav aria-label="工具">
       <button id="checkup" aria-pressed="true"><i class="i-radar"></i>空间体检</button>
+      <button id="health" aria-pressed="false"><i class="i-pulse"></i>系统状态</button>
       <div class="nav-group">分析与查找</div>
       <button id="space" aria-pressed="false"><i class="i-storage"></i>空间分析</button>
       <button id="large" aria-pressed="false"><i class="i-file"></i>大文件</button>
@@ -42,7 +43,7 @@
     <div class="privacy">
       <span><i class="i-lock"></i>仅在本机处理</span>
       <div class="privacy-actions">
-        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.21.0</button>
+        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.22.0</button>
         <button id="settingsBtn" class="settings-trigger" aria-pressed="false" title="偏好设置" aria-label="偏好设置"><i class="i-settings"></i></button>
       </div>
     </div>
@@ -84,6 +85,10 @@
       <div class="checkup-bar-wrap">
         <div id="checkupStrip" aria-hidden="true"></div>
       </div>
+      <div id="ledgerBanner" class="ledger-banner" hidden>
+        <span id="ledgerBannerText"></span>
+        <button id="openLedgerBtn" class="subtle">查看账单…</button>
+      </div>
       <div class="scroll" id="checkupBody">
         <div class="checkup-grid" id="checkupCards"></div>
       </div>
@@ -95,6 +100,47 @@
         <button id="exportCheckupMd" class="subtle">导出 Markdown…</button>
         <button id="exportCheckupJson" class="subtle">导出 JSON…</button>
         <button id="checkupSpace" class="subtle">进入空间分析 ›</button>
+      </footer>
+    </section>
+    <section id="healthView" hidden>
+      <div class="health-hero">
+        <div class="kpi">
+          <div class="kicker">CPU 负载</div>
+          <div class="kpi-value"><strong id="healthCpu">—</strong><span id="healthCpuUnit">%</span></div>
+          <div class="note" id="healthCpuSub">读取中…</div>
+        </div>
+        <div class="kpi">
+          <div class="kicker">内存占用</div>
+          <div class="kpi-value"><strong id="healthMem">—</strong><span id="healthMemUnit">%</span></div>
+          <div class="note" id="healthMemSub">读取中…</div>
+        </div>
+        <div class="kpi kpi-free">
+          <div class="kicker">内置卷可用</div>
+          <div class="kpi-value"><strong id="healthDisk">—</strong><span id="healthDiskUnit"></span></div>
+          <div class="note" id="healthDiskSub">读取中…</div>
+        </div>
+        <div class="kpi">
+          <div class="kicker">电池健康</div>
+          <div class="kpi-value"><strong id="healthBatt">—</strong><span id="healthBattUnit"></span></div>
+          <div class="note" id="healthBattSub">检测中…</div>
+        </div>
+      </div>
+      <div class="scroll health-scroll">
+        <div class="settings-section" style="max-width:none">
+          <h2 class="settings-heading">安全系统维护</h2>
+          <div class="health-grid" id="healthMaintenance"></div>
+        </div>
+        <div class="settings-section" style="max-width:none" id="healthAgentsSection">
+          <h2 class="settings-heading">用户级启动项（~/Library/LaunchAgents）</h2>
+          <div class="settings-card" id="healthAgents"></div>
+        </div>
+      </div>
+      <footer>
+        <div class="analysisStatus">
+          <div id="healthSummary">系统状态只读监控</div>
+          <div class="note">系统状态完全只读；需要管理员权限的维护命令仅提供核对复制，不会后台提权。</div>
+        </div>
+        <label class="inlineTools"><input id="healthAuto" type="checkbox">每 3 秒自动刷新</label>
       </footer>
     </section>
     <section id="settingsView" hidden>
@@ -202,6 +248,49 @@
           </div>
         </div>
 
+        <div class="settings-section" id="setGuardSection">
+          <h2 class="settings-heading">后台定时快照与低空间预警（macOS）</h2>
+          <div class="settings-card">
+            <div class="setting-row">
+              <div class="setting-info">
+                <strong>启用 LaunchAgent 定时守护</strong>
+                <span class="note">按计划静默记录一次容量快照，空间不足或异常暴涨时发送系统通知，不删除任何文件</span>
+              </div>
+              <label class="switch">
+                <input id="setGuardEnabled" type="checkbox">
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <strong>检查周期</strong>
+                <span class="note" id="setGuardLastRun">尚未运行</span>
+              </div>
+              <div class="setting-actions">
+                <div id="setGuardInterval" class="seg" role="group" aria-label="检查周期">
+                  <button data-value="daily" aria-pressed="true">每天</button>
+                  <button data-value="weekly" aria-pressed="false">每周</button>
+                </div>
+                <button id="setRunGuardNow" class="subtle">立即测试快照</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <strong>低空间提醒阈值（GiB）</strong>
+                <span class="note">可用空间低于该值时推送系统提醒（5–500）</span>
+              </div>
+              <input id="setGuardLow" class="guard-input" type="number" min="5" max="500" value="20" aria-label="低空间阈值">
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <strong>异常增长提醒阈值（GiB）</strong>
+                <span class="note">较上次快照额外消耗超过该值时提醒（1–200）</span>
+              </div>
+              <input id="setGuardSpike" class="guard-input" type="number" min="1" max="200" value="10" aria-label="增长提醒阈值">
+            </div>
+          </div>
+        </div>
+
         <div class="settings-section">
           <h2 class="settings-heading">隐私与网络</h2>
           <div class="settings-card">
@@ -243,6 +332,16 @@
             </div>
             <div class="setting-row">
               <div class="setting-info">
+                <strong>清理历史账单</strong>
+                <span class="note" id="setLedgerDetail">~/.diskkite/ledger.jsonl</span>
+              </div>
+              <div class="setting-actions">
+                <button id="setViewLedger" class="subtle">查看账单…</button>
+                <button id="setClearLedger" class="subtle">清空账单…</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
                 <strong>DiskKite 回收区</strong>
                 <span class="note" id="setRecoveryDetail">~/.diskkite-recovery</span>
               </div>
@@ -256,7 +355,7 @@
           <div class="settings-card">
             <div class="setting-row">
               <div class="setting-info">
-                <strong id="setAboutVersion">DiskKite v1.20.0</strong>
+                <strong id="setAboutVersion">DiskKite v1.22.0</strong>
                 <span class="note" id="setUpdateStatus">本机分析 · 无需登录 · 无需 API 密钥</span>
               </div>
               <div class="setting-actions">
@@ -284,7 +383,10 @@
           <button id="worktrees" aria-pressed="false">Git 工作树</button>
           <button id="aimodels" aria-pressed="false">AI 模型</button>
           <button id="docker" aria-pressed="false">容器镜像</button>
-          <button id="idecaches" aria-pressed="false">IDE 与测试</button>
+          <button id="idecaches" aria-pressed="false">IDE 与代理</button>
+          <button id="toolchains" aria-pressed="false">工具链</button>
+          <button id="appcaches" aria-pressed="false">浏览器与通讯</button>
+          <button id="installers" aria-pressed="false">安装包</button>
           <button id="xcode" aria-pressed="false" hidden>Xcode</button>
           <button id="residuals" aria-pressed="false">疑似残留</button>
           <button id="history" aria-pressed="false">空间趋势</button>
@@ -313,6 +415,16 @@
         <div id="ideTools" class="inlineTools" hidden>
           <label><input id="ideOnly" type="checkbox">仅看可核对</label>
         </div>
+        <div id="toolchainTools" class="inlineTools" hidden>
+          <label><input id="toolchainOnly" type="checkbox">仅看历史版本</label>
+        </div>
+        <select id="appCacheGroup" aria-label="缓存来源筛选" hidden>
+          <option value="all">全部来源</option>
+          <option value="browser">浏览器缓存</option>
+          <option value="messenger">通讯软件缓存</option>
+          <option value="logs">日志与崩溃报告</option>
+          <option value="icloud">iCloud 本地副本</option>
+        </select>
         <select id="trendMode" aria-label="空间趋势统计范围" hidden>
           <option value="volume">磁盘容量</option><option value="folders">目录变化</option>
           <option value="apps">应用变化</option><option value="projects">项目产物变化</option>
@@ -347,9 +459,14 @@
         <button id="reviewProjects" class="primary" hidden disabled>核对目录…</button>
         <button id="reviewAI" class="primary" hidden disabled>核对模型…</button>
         <button id="reviewIDE" class="primary" hidden disabled>核对缓存…</button>
+        <button id="reviewToolchains" class="primary" hidden disabled>核对版本…</button>
+        <button id="reviewAppCaches" class="primary" hidden disabled>核对缓存…</button>
+        <button id="evictICloud" class="subtle" hidden disabled>释放本地副本…</button>
+        <button id="reviewInstallers" class="primary" hidden disabled>核对安装包…</button>
         <button id="reviewXcode" class="primary" hidden disabled>核对目录…</button>
         <button id="reviewContainers" class="primary" hidden disabled>核对清理…</button>
         <button id="reviewResiduals" class="primary" hidden disabled>核对残留…</button>
+        <button id="cloneCopies" class="subtle" hidden disabled>APFS 无损去重…</button>
         <button id="reviewCopies" class="primary" hidden disabled>核对副本…</button>
       </footer>
     </section>
@@ -631,6 +748,15 @@
     <form method="dialog">
       <button type="button" id="addProtectedBtn" class="subtle">添加目录…</button>
       <button class="primary" id="closeProtectedBtn" autofocus>完成</button>
+    </form>
+  </dialog>
+  <dialog id="ledgerDialog" aria-labelledby="ledgerTitle">
+    <h2 id="ledgerTitle">清理历史账单</h2>
+    <p class="note" id="ledgerSummary"></p>
+    <div id="ledgerList"></div>
+    <form method="dialog">
+      <button type="button" id="clearLedgerDlgBtn" class="subtle">清空账单…</button>
+      <button class="primary" id="closeLedgerBtn" autofocus>完成</button>
     </form>
   </dialog>
   <dialog id="paletteDialog" aria-label="快速跳转">

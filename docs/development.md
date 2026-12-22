@@ -33,8 +33,9 @@ node --check web/files.js
 node --check web/space.js
 node --test web/space.test.cjs web/files.test.cjs web/growth.test.cjs
 node --check web/growth.js
+node --check web/i18n.js
 node --check web/insights.js
-cat web/app.js web/files.js web/space.js web/growth.js web/insights.js | node --check
+cat web/app.js web/files.js web/space.js web/growth.js web/i18n.js web/insights.js | node --check
 ```
 
 在 macOS 上运行以下命令，生成当前架构的应用包并验证临时签名。

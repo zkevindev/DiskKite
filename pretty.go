@@ -1,0 +1,145 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"strings"
+	"text/tabwriter"
+	"time"
+)
+
+func formatPrettyBytes(b int64) string {
+	if b < 0 {
+		return "-" + formatPrettyBytes(-b)
+	}
+	const unit = 1024.0
+	f := float64(b)
+	switch {
+	case f >= unit*unit*unit:
+		return fmt.Sprintf("%.2f GiB", f/(unit*unit*unit))
+	case f >= unit*unit:
+		return fmt.Sprintf("%.1f MiB", f/(unit*unit))
+	case f >= unit:
+		return fmt.Sprintf("%.1f KiB", f/unit)
+	default:
+		return fmt.Sprintf("%d B", b)
+	}
+}
+
+func formatPrettyUptime(sec int64) string {
+	if sec <= 0 {
+		return "-"
+	}
+	d := sec / 86400
+	h := (sec % 86400) / 3600
+	m := (sec % 3600) / 60
+	if d > 0 {
+		return fmt.Sprintf("%dd %dh %dm", d, h, m)
+	}
+	return fmt.Sprintf("%dh %dm", h, m)
+}
+
+func printPretty(w io.Writer, report any) bool {
+	tw := tabwriter.NewWriter(w, 0, 2, 2, ' ', 0)
+	defer tw.Flush()
+
+	switch r := report.(type) {
+	case CheckupReport:
+		fmt.Fprintf(tw, "DiskKite Space Checkup (read-only)\n")
+		fmt.Fprintf(tw, "Volume Free:\t%s / %s\n", formatPrettyBytes(int64(r.Volume.Available)), formatPrettyBytes(int64(r.Volume.Total)))
+		fmt.Fprintf(tw, "Reclaimable:\t%s\tHidden/Pending:\t%s\n", formatPrettyBytes(r.ActionableBytes), formatPrettyBytes(r.HiddenBytes))
+		if r.LedgerRuns > 0 {
+			fmt.Fprintf(tw, "Lifetime Freed:\t%s (%d runs)\n", formatPrettyBytes(r.LedgerBytes), r.LedgerRuns)
+		}
+		fmt.Fprintln(tw)
+		fmt.Fprintln(tw, "CATEGORY\tRECLAIMABLE\tTOTAL\tITEMS\tDETAIL")
+		for _, c := range r.Categories {
+			rec := formatPrettyBytes(c.ActionableBytes)
+			if c.InfoOnly {
+				rec = "(info)"
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%s\n", c.Title, rec, formatPrettyBytes(c.TotalBytes), c.Count, c.Subtitle)
+		}
+		return true
+
+	case SystemHealthReport:
+		fmt.Fprintf(tw, "DiskKite System Status (%s / %s)\n", r.OSVersion, r.Arch)
+		fmt.Fprintf(tw, "CPU:\t%s (%d cores)\tLoad: %.2f %.2f %.2f (%.0f%%)\n", r.CPU.Model, r.CPU.Cores, r.CPU.Load1, r.CPU.Load5, r.CPU.Load15, r.CPU.UsedPct)
+		fmt.Fprintf(tw, "Memory:\t%s / %s (%.1f%%, %s)\n", formatPrettyBytes(int64(r.Memory.UsedBytes)), formatPrettyBytes(int64(r.Memory.TotalBytes)), r.Memory.UsedPct, r.Memory.Pressure)
+		if r.Volume.Total > 0 {
+			fmt.Fprintf(tw, "Disk Free:\t%s / %s\n", formatPrettyBytes(int64(r.Volume.Available)), formatPrettyBytes(int64(r.Volume.Total)))
+		}
+		if r.Battery.Present {
+			fmt.Fprintf(tw, "Battery:\t%d%% (%s, health %d%%, %d cycles)\n", r.Battery.Percent, r.Battery.State, r.Battery.MaxCapacity, r.Battery.Cycles)
+		}
+		fmt.Fprintf(tw, "Uptime:\t%s\tUser LaunchAgents: %d\n", formatPrettyUptime(r.UptimeSeconds), len(r.LaunchAgents))
+		return true
+
+	case ToolchainReport:
+		fmt.Fprintf(tw, "DiskKite Toolchains (%d items, reclaimable %s / total %s)\n\n", len(r.Items), formatPrettyBytes(r.EligibleBytes), formatPrettyBytes(r.Bytes))
+		fmt.Fprintln(tw, "MANAGER\tRUNTIME\tVERSION\tSIZE\tSTATUS\tPATH")
+		for _, item := range r.Items {
+			state := "protected"
+			if item.Eligible {
+				state = "eligible"
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", item.Manager, item.Runtime, item.Version, formatPrettyBytes(item.Bytes), state, item.Path)
+		}
+		return true
+
+	case AppCacheReport:
+		fmt.Fprintf(tw, "DiskKite App, Browser, Logs & iCloud Caches (%d items, reclaimable %s / total %s)\n\n", len(r.Items), formatPrettyBytes(r.EligibleBytes), formatPrettyBytes(r.Bytes))
+		fmt.Fprintln(tw, "GROUP\tAPP\tNAME\tSIZE\tACTION\tPATH")
+		for _, item := range r.Items {
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", item.Group, item.App, item.Name, formatPrettyBytes(item.Bytes), item.Action, item.Path)
+		}
+		return true
+
+	case InstallerReport:
+		fmt.Fprintf(tw, "DiskKite Leftover Installers (%d items, reclaimable %s / total %s)\n\n", len(r.Items), formatPrettyBytes(r.EligibleBytes), formatPrettyBytes(r.Bytes))
+		fmt.Fprintln(tw, "SOURCE\tNAME\tSIZE\tSTATUS\tPATH")
+		for _, item := range r.Items {
+			state := "protected"
+			if item.Eligible {
+				state = "eligible"
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", item.Source, item.Name, formatPrettyBytes(item.Bytes), state, item.Path)
+		}
+		return true
+
+	case IDECacheReport:
+		fmt.Fprintf(tw, "DiskKite IDE & AI Agent Caches (%d items, reclaimable %s / total %s)\n\n", len(r.Items), formatPrettyBytes(r.EligibleBytes), formatPrettyBytes(r.Bytes))
+		fmt.Fprintln(tw, "CATEGORY\tNAME\tSIZE\tSTATUS\tPATH")
+		for _, item := range r.Items {
+			state := "readonly"
+			if item.Eligible {
+				state = "eligible"
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", item.Category, item.Name, formatPrettyBytes(item.Bytes), state, item.Path)
+		}
+		return true
+
+	case LedgerReport:
+		fmt.Fprintf(tw, "DiskKite Cleanup Ledger (total freed %s across %d runs / %d items)\n\n", formatPrettyBytes(r.TotalBytes), r.Runs, r.TotalCount)
+		fmt.Fprintln(tw, "TIME\tMODULE\tACTION\tITEMS\tFREED\tSUMMARY")
+		for _, e := range r.Entries {
+			ts := time.UnixMilli(e.Timestamp).Format("2006-01-02 15:04")
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%s\t%s\n", ts, e.Module, e.Action, e.Count, formatPrettyBytes(e.Bytes), e.Summary)
+		}
+		return true
+
+	case GuardStatus:
+		fmt.Fprintf(tw, "DiskKite Guard Check\n")
+		fmt.Fprintf(tw, "Free:\t%s\tThreshold: %d GiB\n", formatPrettyBytes(int64(r.LastFreeBytes)), r.Config.LowFreeGiB)
+		if r.LastAlert != "" {
+			fmt.Fprintf(tw, "Alert:\t%s\n", r.LastAlert)
+		} else {
+			fmt.Fprintf(tw, "Alert:\tOK (within thresholds)\n")
+		}
+		return true
+
+	default:
+		_ = strings.Builder{}
+		return false
+	}
+}

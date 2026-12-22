@@ -40,7 +40,15 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 | `--residuals` | 当前平台的疑似卸载残留，仅供核实 |
 | `--worktrees <目录>` | 只读列出单个仓库或整个工作区的 Git 工作树、忽略目录明细和保留原因 |
 | `--ai-models` | 只读列出本机 Ollama、Hugging Face Hub 和 LM Studio 模型占用 |
-| `--ide-caches` | 只读列出本机 JetBrains、Playwright/Puppeteer/Electron、编辑器与 Gradle/Android 缓存 |
+| `--ide-caches` | 只读列出本机 JetBrains、Playwright/Puppeteer/Electron、编辑器、AI 编程代理与 Gradle/Android 缓存 |
+| `--toolchains` | 只读列出 nvm/fnm/Volta、pyenv/uv/Conda、rustup、rbenv、Go SDK、mise/asdf 与 Homebrew 旧版本 |
+| `--app-caches` | 只读列出浏览器缓存、通讯软件缓存、用户日志/崩溃报告与 iCloud Drive 本地大副本 |
+| `--installers` | 只读列出下载、桌面与文稿目录中的遗留 `.dmg`/`.pkg`/`.iso`/`.xip` 等安装包 |
+| `--status` | 只读输出实时系统健康状态（CPU 负载、内存压力、磁盘、电池健康与用户 LaunchAgents） |
+| `--ledger` | 只读输出 `~/.diskkite/ledger.jsonl` 中的清理历史账单与累计释放空间 |
+| `--guard` | 记录一次轻量空间快照并检查低空间（`--low-gib`）与异常增长（`--spike-gib`）阈值 |
+| `--warn-below-gib <N>` | 检查主卷可用空间是否低于 `N` GiB，低于时返回退出码 `2`（可单独使用或搭配体检/状态） |
+| `--pretty` | 搭配上述命令使用，以终端友好的对齐表格输出代替 JSON |
 | `--xcode` | 只读列出 macOS Xcode 衍生数据、归档、设备符号和模拟器缓存 |
 | `--containers` | 只读列出本机容器引擎的构建缓存、容器和镜像占用 |
 | `--hidden-space` | 只读诊断 macOS APFS 可清除空间、本地快照、iOS 备份与废纸篓占用 |

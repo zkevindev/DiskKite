@@ -629,5 +629,8 @@ func (d *Disk) TrashAIModels(ctx context.Context, ids []string) (ProjectResult, 
 			out.Skipped = append(out.Skipped, ticket.item.Path)
 		}
 	}
+	if len(out.Moved) > 0 {
+		d.recordLedger("aimodels", "trash", len(out.Moved), out.Bytes, fmt.Sprintf("移入系统回收站 %d 个本地 AI 模型", len(out.Moved)))
+	}
 	return out, nil
 }

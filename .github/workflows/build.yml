@@ -57,6 +57,17 @@ jobs:
           node -e 'const r=require("./build/aimodels.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
           ./build/check.exe --ide-caches > build/ide.json
           node -e 'const r=require("./build/ide.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
+          ./build/check.exe --toolchains > build/toolchains.json
+          node -e 'const r=require("./build/toolchains.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
+          ./build/check.exe --app-caches > build/appcaches.json
+          node -e 'const r=require("./build/appcaches.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
+          ./build/check.exe --installers > build/installers.json
+          node -e 'const r=require("./build/installers.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
+          ./build/check.exe --status > build/status.json
+          node -e 'const r=require("./build/status.json"); if (!r.readOnly || !r.cpu || r.cpu.cores < 1) process.exit(1)'
+          ./build/check.exe --ledger > build/ledger.json
+          node -e 'const r=require("./build/ledger.json"); if (!r.readOnly || !Array.isArray(r.entries)) process.exit(1)'
+          ./build/check.exe --status --pretty > /dev/null
           ./build/check.exe --xcode > build/xcode.json
           node -e 'const r=require("./build/xcode.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
           ./build/check.exe --containers > build/containers.json

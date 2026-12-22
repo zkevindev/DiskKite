@@ -21,7 +21,7 @@ DiskKite is a cross-platform desktop disk space analyzer and safe cleanup utilit
 
 ## Download & Install
 
-Download the latest build from [GitHub Releases](https://github.com/zkevindev/DiskKite/releases/latest) (**v1.21.0**), or install on macOS via Homebrew:
+Download the latest build from [GitHub Releases](https://github.com/zkevindev/DiskKite/releases/latest) (**v1.22.0**), or install on macOS via Homebrew:
 
 ```sh
 brew tap zkevindev/diskkite https://github.com/zkevindev/DiskKite
@@ -38,14 +38,17 @@ Verify downloads against [SHA256SUMS.txt][checksums].
 
 ## Highlights
 
-- **One-Click Space Checkup & Sanitized Report Export**: Parallel read-only summary across 8 storage categories with Markdown / JSON report export (zero local file paths included).
+- **One-Click Space Checkup, Cleanup Ledger & Report Export**: Parallel read-only summary across 11 storage categories with lifetime reclaimed ledger (`~/.diskkite/ledger.jsonl`) and sanitized Markdown / JSON report export.
+- **System Status, Safe Maintenance & LaunchAgent Guard**: Real-time read-only CPU, memory pressure, disk, battery health, and user `LaunchAgents` inspection; safe Quick Look cache refresh plus copyable admin commands; optional macOS LaunchAgent scheduled snapshots with low-disk and growth-spike alerts.
 - **Multi-Volume Switcher**: Monitor built-in and external drives from the sidebar and jump directly into read-only Treemap and File Type ring analysis.
-- **Local AI Models**: Inspect Ollama (reference-counted shared vs. exclusive blobs plus orphan blobs), Hugging Face Hub, and LM Studio weights; move selected models to System Trash safely.
+- **Local AI Models & AI Coding Agents**: Inspect Ollama (reference-counted shared vs. exclusive blobs plus orphan blobs), Hugging Face Hub, and LM Studio weights; clean Claude Code, Codex, and Aider temporary logs/caches while keeping conversation histories read-only.
 - **Containers & Images**: Connects directly to local Unix sockets for OrbStack, Docker Desktop, Colima, Rancher Desktop, and Podman. Protects running containers, referenced images, and volumes.
+- **Toolchains, Browsers, Messengers, iCloud & Installers**: Clean inactive `nvm`/`fnm`/`pyenv`/`uv`/`Conda`/`rustup`/`rbenv`/`Go`/`mise`/`asdf` versions (active versions locked), browser & messenger caches (chat databases protected), user logs/crash reports, leftover `.dmg`/`.pkg`/`.iso`/`.xip` installers, and evict macOS iCloud Drive local copies (`brctl evict`) without deleting cloud files.
+- **APFS Lossless Deduplication & Quick Look**: Deduplicate verified identical copies on macOS APFS via Copy-on-Write (`clonefile`) — keeping every path intact while freeing duplicate blocks — and press `Space` for native Quick Look preview.
 - **IDE, Test Browsers & Modern Projects**: Clean old JetBrains version caches, Playwright/Puppeteer/Electron browser binaries, VS Code/Cursor/Windsurf caches & orphaned `workspaceStorage`, Gradle Wrapper dists, and stale project artifacts (`node_modules`, `.next`, `.nuxt`, `.turbo`, `.vite`, `dist`, `.venv`/`venv`, `.pytest_cache`, `.ruff_cache`, `Pods`, `.build`, `.dart_tool`, `target`, `build`, `obj`).
 - **Git Worktrees (Repo & Workspace)**: Scan a single repo or an entire multi-repo workspace, see ignored large folders blocking removal, prune missing worktree registrations, and safely remove clean remote-tracked worktrees.
 - **macOS Xcode & APFS Hidden Space Diagnostics**: Review `DerivedData`, `Archives`, `DeviceSupport`, and `CoreSimulator` caches; diagnose APFS Purgeable space, Time Machine local snapshots, and iOS backups.
-- **Settings, Shortcuts & Protected Paths**: Bilingual Chinese / English UI, Light / Dark / System theme, Binary (`GiB`) / Decimal (`GB`) units, offline mode toggle, permanent **Protected Paths** whitelist, and Command Palette (`⌘K` / `Ctrl+K`, `⌘,` for Settings, `⌘R` to rescan).
+- **Settings, Shortcuts, Protected Paths & Pretty CLI**: Full bilingual Chinese / English UI, Light / Dark / System theme, Binary (`GiB`) / Decimal (`GB`) units, offline mode toggle, permanent **Protected Paths** whitelist, Command Palette (`⌘K` / `Ctrl+K`), `--pretty` terminal tables, and `--warn-below-gib <N>` threshold checks.
 
 ![DiskKite Settings page with language, theme, units, default thresholds, protected paths, and offline toggle](docs/images/settings.png)
 
@@ -63,10 +66,10 @@ Verify downloads against [SHA256SUMS.txt][checksums].
 
 All scanning, hashing, and cleanup verification run locally. The only optional network request is checking GitHub Releases for a newer version, which can be disabled in **Settings → Privacy & Network** for 100% offline use. Preferences and baselines live in `~/.diskkite/` and `~/.diskkite-recovery/`.
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/SHA256SUMS.txt

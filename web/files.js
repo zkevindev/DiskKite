@@ -418,6 +418,10 @@ function renderFiles() {
     const time = element("span","updated",dateTime(item[timeKey]));
     time.title = dateTime(item[timeKey],true);
     row.append(time,element("span","value",format(item.bytes)));
+    if (view === "large" && typeof mac !== "undefined" && mac && typeof attachQuickLook === "function") {
+      attachQuickLook(row, item.path);
+      row.append(quickLookButton(item.path));
+    }
     list.append(row);
   }
   updateFileSelection();

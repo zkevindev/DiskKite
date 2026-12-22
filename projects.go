@@ -167,5 +167,8 @@ func (d *Disk) TrashProjects(ctx context.Context, ids []string) (ProjectResult, 
 		out.Moved = append(out.Moved, item.Path)
 		out.Bytes += item.Bytes
 	}
+	if len(out.Moved) > 0 {
+		d.recordLedger("projects", "trash", len(out.Moved), out.Bytes, fmt.Sprintf("移入系统回收站 %d 个项目依赖与构建产物", len(out.Moved)))
+	}
 	return out, nil
 }

@@ -100,7 +100,7 @@ func (d *Disk) AnalyzeChosen(ctx context.Context, relative string) (Breakdown, e
 	return readOnly(ctx, path, d.home)
 }
 
-func (d *Disk) Reveal(path string) error {
+func (d *Disk) isAllowedPath(path string) bool {
 	growthMu.Lock()
 	growthPath := d.growthPaths[path]
 	growthMu.Unlock()
@@ -122,14 +122,32 @@ func (d *Disk) Reveal(path string) error {
 	d.ideCaches.mu.Lock()
 	idePath := d.ideCaches.visible[path]
 	d.ideCaches.mu.Unlock()
-	allowed := growthPath || worktreePath || aiPath || xcodePath || hiddenPath || residualPath || idePath || d.volumeAllowed(path) || contains(d.projects.root.current(), path) || contains(d.choice.current(), path) || contains(d.largeChoice.current(), path) || contains(d.duplicateChoice.current(), path)
-	for _, loc := range d.Locations() {
-		if contains(loc.Path, path) {
-			allowed = true
-			break
+	d.toolchains.mu.Lock()
+	toolchainPath := d.toolchains.visible[path]
+	d.toolchains.mu.Unlock()
+	d.appCaches.mu.Lock()
+	appCachePath := d.appCaches.visible[path]
+	d.appCaches.mu.Unlock()
+	d.installers.mu.Lock()
+	installerPath := d.installers.visible[path]
+	d.installers.mu.Unlock()
+	d.sysHealth.mu.Lock()
+	agentPath := d.sysHealth.visible[path]
+	d.sysHealth.mu.Unlock()
+	allowed := growthPath || worktreePath || aiPath || xcodePath || hiddenPath || residualPath || idePath || toolchainPath || appCachePath || installerPath || agentPath || d.volumeAllowed(path) || contains(d.projects.root.current(), path) || contains(d.choice.current(), path) || contains(d.largeChoice.current(), path) || contains(d.duplicateChoice.current(), path)
+	if !allowed {
+		for _, loc := range d.Locations() {
+			if contains(loc.Path, path) {
+				allowed = true
+				break
+			}
 		}
 	}
-	if (!allowed && !d.cachePath(path)) || scan.CheckPath(path) != nil {
+	return allowed || d.cachePath(path)
+}
+
+func (d *Disk) Reveal(path string) error {
+	if !d.isAllowedPath(path) || scan.CheckPath(path) != nil {
 		return errors.New("该位置已变化或无法访问")
 	}
 	mygo.Shell.ShowItemInFolder(path)

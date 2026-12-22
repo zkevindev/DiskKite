@@ -24,6 +24,10 @@ type Disk struct {
 	hidden          hiddenState
 	residuals       residualState
 	ideCaches       ideCacheState
+	toolchains      toolchainState
+	appCaches       appCacheState
+	installers      installerState
+	sysHealth       sysHealthState
 	volumes         volumeState
 	growthPaths     map[string]bool
 	growthChoice    folderChoice

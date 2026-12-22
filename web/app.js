@@ -804,17 +804,20 @@ async function analyze(previous) {
 
 async function switchView(next) {
   if (busy || view === next) return;
+  if (typeof stopHealthTimer === "function") stopHealthTimer();
   view = next;
   $("excludeButton").hidden = next !== "large";
   resetCopies();
   $("refresh").hidden = next === "settings";
   $("feedback").hidden = true;
   $("checkupView").hidden = next !== "checkup";
+  $("healthView").hidden = next !== "health";
   $("settingsView").hidden = next !== "settings";
   $("cleanup").hidden = next !== "cleanup";
   $("analysis").hidden = next !== "analysis";
   $("insightsView").hidden = next !== "insights";
   $("checkup").setAttribute("aria-pressed", String(next === "checkup"));
+  $("health").setAttribute("aria-pressed", String(next === "health"));
   $("settingsBtn").setAttribute("aria-pressed", String(next === "settings"));
   $("insights").setAttribute("aria-pressed", String(next === "insights"));
   $("fileView").hidden = !fileViews[next];
@@ -822,9 +825,12 @@ async function switchView(next) {
   $("analysisMode").hidden = next !== "analysis";
   $("caches").setAttribute("aria-pressed", String(next === "cleanup"));
   $("space").setAttribute("aria-pressed", String(next === "analysis"));
-  $("heading").textContent = fileViews[next] || (next === "checkup" ? "空间体检" : next === "settings" ? "设置" : next === "cleanup" ? cacheTitle() : "空间分析");
+  $("heading").textContent = fileViews[next] || (next === "checkup" ? tr("空间体检", "Space Checkup") : next === "health" ? tr("系统状态", "System Status") : next === "settings" ? tr("设置", "Settings") : next === "cleanup" ? cacheTitle() : tr("空间分析", "Space Analysis"));
+  if (next === "health") {
+    return loadHealthView();
+  }
   if (next === "settings") {
-    $("status").textContent = "本机偏好";
+    $("status").textContent = tr("本机偏好", "Preferences");
     return loadSettingsView();
   }
   if (next === "checkup") {
@@ -848,7 +854,7 @@ async function switchView(next) {
   }
 }
 
-const checkupIcons = {safe:"i-check", docker:"i-docker", aimodels:"i-ai", idecaches:"i-ide", xcode:"i-xcode", residuals:"i-warn", bin:"i-trash", hidden:"i-radar"};
+const checkupIcons = {safe:"i-check", docker:"i-docker", aimodels:"i-ai", idecaches:"i-ide", toolchains:"i-cpu", appcaches:"i-globe", installers:"i-pkg", xcode:"i-xcode", residuals:"i-warn", bin:"i-trash", hidden:"i-radar"};
 
 function renderCheckup(data) {
   checkupReport = data;
@@ -857,18 +863,22 @@ function renderCheckup(data) {
   $("checkupActionable").textContent = aNum;
   $("checkupActionableUnit").textContent = aUnit;
   const activeCount = data.categories.filter(c => !c.infoOnly && c.actionableBytes > 0).length;
-  $("checkupActionableSub").textContent = activeCount ? activeCount + " 类项目有可核对空间" : "各类可清理项目已较为整洁";
+  $("checkupActionableSub").textContent = activeCount
+    ? tr(activeCount + " 类项目有可核对空间", activeCount + " categories with reviewable space")
+    : tr("各类可清理项目已较为整洁", "All reclaimable categories look clean");
 
   const [hNum, hUnit] = format(data.hiddenBytes).split(" ");
   $("checkupHidden").textContent = hNum;
   $("checkupHiddenUnit").textContent = hUnit;
-  $("checkupHiddenSub").textContent = mac ? "APFS 可清除、本地备份与回收区" : "DiskKite 回收区待清空占用";
+  $("checkupHiddenSub").textContent = mac
+    ? tr("APFS 可清除、本地备份与回收区", "APFS purgeable, local backups & recovery")
+    : tr("DiskKite 回收区待清空占用", "DiskKite Recovery Zone pending items");
 
   const [fNum, fUnit] = format(data.volume.available).split(" ");
   $("checkupFree").textContent = fNum;
   $("checkupFreeUnit").textContent = fUnit;
   const pct = data.volume.total ? Math.round(100 * data.volume.available / data.volume.total) : 0;
-  $("checkupFreeSub").textContent = "总容量 " + format(data.volume.total) + " · 剩余 " + pct + "%";
+  $("checkupFreeSub").textContent = tr("总容量 " + format(data.volume.total) + " · 剩余 " + pct + "%", "Total " + format(data.volume.total) + " · " + pct + "% free");
 
   const strip = $("checkupStrip");
   strip.replaceChildren();
@@ -876,39 +886,52 @@ function renderCheckup(data) {
   const barSum = barItems.reduce((sum, c) => sum + (c.infoOnly ? c.totalBytes : c.actionableBytes), 0);
   for (const c of barItems) {
     const val = c.infoOnly ? c.totalBytes : c.actionableBytes;
+    const loc = localizeCheckupCard(c);
     const seg = element("span");
     seg.dataset.key = c.key;
     seg.style.flex = String(val / barSum);
-    seg.title = c.title + " · " + format(val);
+    seg.title = loc.title + " · " + format(val);
     strip.append(seg);
+  }
+
+  const banner = $("ledgerBanner");
+  if (data.ledgerRuns > 0) {
+    banner.hidden = false;
+    $("ledgerBannerText").textContent = tr(
+      "累计已通过 DiskKite 安全释放 " + format(data.ledgerBytes) + " · 共 " + data.ledgerRuns + " 次核对清理",
+      "Lifetime safely reclaimed with DiskKite: " + format(data.ledgerBytes) + " across " + data.ledgerRuns + " confirmed runs"
+    );
+  } else {
+    banner.hidden = true;
   }
 
   const grid = $("checkupCards");
   grid.replaceChildren();
   for (const cat of data.categories) {
     const val = cat.infoOnly ? cat.totalBytes : cat.actionableBytes;
+    const loc = localizeCheckupCard(cat);
     const card = element("button", "checkup-card");
     card.dataset.key = cat.key;
     const top = element("div", "checkup-card-top");
     const icon = element("span", "icon");
     icon.append(element("i", checkupIcons[cat.key] || "i-storage"));
     const titleBox = element("div", "checkup-card-title");
-    titleBox.append(element("b", "", cat.title));
+    titleBox.append(element("b", "", loc.title));
     const badge = element("span", "checkup-card-badge" + (cat.infoOnly ? " info" : ""),
-      cat.infoOnly ? "诊断 / 暂存" : val > 0 ? "可核对" : "整洁");
+      cat.infoOnly ? tr("诊断 / 暂存", "Info") : val > 0 ? tr("可核对", "Review") : tr("整洁", "Clean"));
     top.append(icon, titleBox, badge);
 
-    const sizeEl = element("div", "checkup-card-size" + (val === 0 ? " zero" : ""), val > 0 ? format(val) : "暂无可释放项");
-    const subEl = element("div", "checkup-card-sub", cat.subtitle);
+    const sizeEl = element("div", "checkup-card-size" + (val === 0 ? " zero" : ""), val > 0 ? format(val) : tr("暂无可释放项", "Nothing to reclaim"));
+    const subEl = element("div", "checkup-card-sub", loc.subtitle);
     const foot = element("div", "checkup-card-foot");
-    const extra = !cat.infoOnly && cat.totalBytes > cat.actionableBytes ? "总占用 " + format(cat.totalBytes) : "";
-    foot.append(element("span", "note", extra), element("span", "", cat.actionLabel + " ›"));
+    const extra = !cat.infoOnly && cat.totalBytes > cat.actionableBytes ? tr("总占用 ", "Total ") + format(cat.totalBytes) : "";
+    foot.append(element("span", "note", extra), element("span", "", loc.actionLabel + " ›"));
 
     card.append(top, sizeEl, subEl, foot);
     card.onclick = () => jumpFromCheckup(cat);
     grid.append(card);
   }
-  $("checkupSummary").textContent = "上次体检 " + dateTime(data.scannedAt, true) + (data.warnings ? " · " + data.warnings + " 处跳过" : "");
+  $("checkupSummary").textContent = tr("上次体检 ", "Last checkup ") + dateTime(data.scannedAt, true) + (data.warnings ? " · " + data.warnings + tr(" 处跳过", " skipped") : "");
 }
 
 async function jumpFromCheckup(cat) {
@@ -1029,8 +1052,198 @@ async function checkUpdates(manual = false) {
 
 $("versionBadge").onclick = () => checkUpdates(true);
 $("checkup").onclick = () => switchView("checkup");
+$("health").onclick = () => switchView("health");
 $("checkupSpace").onclick = () => switchView("analysis");
 $("settingsBtn").onclick = () => switchView("settings");
+
+// --- System Health & Safe Maintenance ---
+let healthTimer = null;
+
+function stopHealthTimer() {
+  if (healthTimer) {
+    clearInterval(healthTimer);
+    healthTimer = null;
+  }
+}
+
+function formatUptime(sec) {
+  if (!sec) return "—";
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return d > 0 ? d + "d " + h + "h " + m + "m" : h + "h " + m + "m";
+}
+
+function renderHealth(r) {
+  $("healthCpu").textContent = Math.round(r.cpu.usedPct || 0);
+  $("healthCpuSub").textContent = (r.cpu.model || r.arch) + " · " + r.cpu.cores + " cores · Load " + (r.cpu.load1 || 0).toFixed(2);
+
+  $("healthMem").textContent = Math.round(r.memory.usedPct || 0);
+  const pressureLabel = r.memory.pressure === "high" ? tr("高压力", "High") : r.memory.pressure === "elevated" ? tr("偏高", "Elevated") : tr("正常", "Normal");
+  $("healthMemSub").textContent = r.memory.totalBytes
+    ? format(r.memory.usedBytes) + " / " + format(r.memory.totalBytes) + " · " + pressureLabel
+    : pressureLabel;
+
+  if (r.volume && r.volume.total > 0) {
+    const [dNum, dUnit] = format(r.volume.available).split(" ");
+    $("healthDisk").textContent = dNum;
+    $("healthDiskUnit").textContent = dUnit;
+    $("healthDiskSub").textContent = tr("总容量 ", "Total ") + format(r.volume.total);
+  }
+
+  if (r.battery && r.battery.present) {
+    $("healthBatt").textContent = String(r.battery.percent);
+    $("healthBattUnit").textContent = "%";
+    $("healthBattSub").textContent = (r.battery.maxCapacity ? tr("健康度 ", "Health ") + r.battery.maxCapacity + "%" : "") +
+      (r.battery.cycles ? " · " + r.battery.cycles + tr(" 次循环", " cycles") : "") + " · " + r.battery.state;
+  } else {
+    $("healthBatt").textContent = "AC";
+    $("healthBattUnit").textContent = "";
+    $("healthBattSub").textContent = tr("无内置电池 / 台式电源", "No internal battery / AC power");
+  }
+
+  const maintBox = $("healthMaintenance");
+  maintBox.replaceChildren();
+  if (!r.maintenance || !r.maintenance.length) {
+    maintBox.append(element("div", "placeholder", tr("当前平台暂无额外维护动作。", "No maintenance actions on this platform.")));
+  } else {
+    for (const m of r.maintenance) {
+      const card = element("div", "maint-card");
+      const top = element("div", "maint-card-top");
+      top.append(element("strong", "", m.title), element("span", "status-pill " + (m.canRun ? "ok" : ""), m.canRun ? tr("用户级安全执行", "Safe user action") : tr("需终端管理员", "Terminal sudo")));
+      const desc = element("div", "note", m.detail);
+      const cmd = element("div", "maint-cmd", m.command);
+      const actions = element("div", "maint-actions");
+      const copyBtn = element("button", "subtle cmdCopy", tr("复制命令", "Copy Command"));
+      copyBtn.onclick = () => {
+        navigator.clipboard?.writeText(m.command);
+        copyBtn.textContent = tr("已复制", "Copied");
+        setTimeout(() => { copyBtn.textContent = tr("复制命令", "Copy Command"); }, 1600);
+      };
+      actions.append(copyBtn);
+      if (m.canRun) {
+        const runBtn = element("button", "primary", tr("立即执行", "Run Now"));
+        runBtn.onclick = async () => {
+          runBtn.disabled = true;
+          try {
+            const res = await call("RunMaintenance", m.key);
+            $("status").textContent = res.message;
+          } catch (error) { showError(error); }
+          finally { runBtn.disabled = false; }
+        };
+        actions.append(runBtn);
+      }
+      card.append(top, desc, cmd, actions);
+      maintBox.append(card);
+    }
+  }
+
+  const agentsBox = $("healthAgents");
+  agentsBox.replaceChildren();
+  $("healthAgentsSection").hidden = !mac;
+  if (mac) {
+    if (!r.launchAgents || !r.launchAgents.length) {
+      agentsBox.append(element("div", "setting-row", tr("未发现用户级 LaunchAgents。", "No user LaunchAgents found.")));
+    } else {
+      for (const a of r.launchAgents) {
+        const row = element("div", "setting-row");
+        const info = element("div", "setting-info");
+        info.append(element("strong", "", a.label), element("span", "note", a.program || shorten(a.path)));
+        const right = element("div", "setting-actions");
+        right.append(element("span", "status-pill " + (a.disabled ? "" : a.runAtLoad ? "ok" : ""), a.disabled ? tr("已禁用", "Disabled") : a.runAtLoad ? tr("登录自启", "RunAtLoad") : tr("按需触发", "On Demand")));
+        right.append(revealButton(a.path));
+        row.append(info, right);
+        agentsBox.append(row);
+      }
+    }
+  }
+  $("healthSummary").textContent = r.osVersion + " (" + r.arch + ") · " + tr("已运行 ", "Uptime ") + formatUptime(r.uptimeSeconds) + " · " + dateTime(r.collectedAt, true);
+}
+
+async function loadHealthView(silent = false) {
+  if (!silent) setBusy(true, tr("读取系统状态…", "Reading system status…"));
+  try {
+    const r = await call("SystemHealth");
+    renderHealth(r);
+  } catch (error) {
+    if (!silent) showError(error);
+  } finally {
+    if (!silent) setBusy(false, tr("实时只读监控", "Live read-only"));
+  }
+  if ($("healthAuto")?.checked && view === "health" && !healthTimer) {
+    healthTimer = setInterval(() => { if (view === "health" && !busy) loadHealthView(true); }, 3000);
+  }
+}
+$("healthAuto").onchange = () => {
+  stopHealthTimer();
+  if ($("healthAuto").checked && view === "health") {
+    healthTimer = setInterval(() => { if (view === "health" && !busy) loadHealthView(true); }, 3000);
+  }
+};
+
+// --- Cleanup History Ledger ---
+function renderLedgerDialog(r) {
+  $("ledgerSummary").textContent = r.runs
+    ? tr("累计安全释放 " + format(r.totalBytes) + " · 共 " + r.runs + " 次操作 / " + r.totalCount + " 项", "Lifetime freed " + format(r.totalBytes) + " across " + r.runs + " runs (" + r.totalCount + " items)")
+    : tr("尚无清理记录。所有经确认执行的清理批次都会记录在本机 ~/.diskkite/ledger.jsonl。", "No cleanup records yet. Confirmed cleanups are logged locally to ~/.diskkite/ledger.jsonl.");
+  const list = $("ledgerList");
+  list.replaceChildren();
+  $("clearLedgerDlgBtn").disabled = !r.runs;
+  if (!r.entries || !r.entries.length) {
+    list.append(element("div", "placeholder", tr("暂无清理流水记录。", "No ledger entries yet.")));
+    return;
+  }
+  for (const e of r.entries) {
+    const row = element("div", "row");
+    const info = element("div", "identity");
+    const nameLine = element("span", "name");
+    nameLine.append(element("span", "tagPill", e.module + " · " + e.action), e.summary);
+    info.append(nameLine, element("span", "path", dateTime(e.timestamp, true) + " · " + e.count + tr(" 项", " items")));
+    row.append(info, element("span", "value", format(e.bytes)));
+    list.append(row);
+  }
+}
+
+async function openLedgerDialog() {
+  try {
+    renderLedgerDialog(await call("CleanupLedger"));
+    $("ledgerDialog").showModal();
+  } catch (error) { showError(error); }
+}
+async function clearLedgerAction() {
+  try {
+    const cleared = await call("ClearLedger");
+    if (cleared) {
+      if ($("ledgerDialog").open) renderLedgerDialog(await call("CleanupLedger"));
+      if (view === "settings") loadSettingsView();
+      if (checkupReport) { checkupReport.ledgerBytes = 0; checkupReport.ledgerRuns = 0; if (view === "checkup") renderCheckup(checkupReport); }
+    }
+  } catch (error) { showError(error); }
+}
+$("openLedgerBtn").onclick = openLedgerDialog;
+$("setViewLedger").onclick = openLedgerDialog;
+$("setClearLedger").onclick = clearLedgerAction;
+$("clearLedgerDlgBtn").onclick = clearLedgerAction;
+
+// --- Quick Look Helper (macOS) ---
+let hoveredQuickLookPath = "";
+function quickLookButton(path) {
+  const btn = element("button", "ql-btn");
+  btn.append(element("i", "i-eye"));
+  btn.title = tr("快速预览（空格键）", "Quick Look (Space)");
+  btn.setAttribute("aria-label", tr("快速预览 ", "Quick Look ") + path);
+  btn.onclick = e => {
+    e.stopPropagation();
+    call("QuickLook", path).catch(showError);
+  };
+  return btn;
+}
+function attachQuickLook(row, path) {
+  if (!mac || !path) return;
+  row.dataset.qlPath = path;
+  row.addEventListener("mouseenter", () => { hoveredQuickLookPath = path; });
+  row.addEventListener("mouseleave", () => { if (hoveredQuickLookPath === path) hoveredQuickLookPath = ""; });
+}
 
 function applySettings(s, rerender = false) {
   appSettings = {...appSettings, ...s};
@@ -1098,18 +1311,26 @@ async function saveSettingsPatch(patch) {
 async function loadSettingsView() {
   renderSettingsControls();
   $("setFdaRow").hidden = !mac;
+  $("setGuardSection").hidden = !mac;
   $("setRevealConfig").textContent = "在" + fileManager + "中显示";
   try {
     const status = await call("LocalData");
     const protectedList = await call("ProtectedPaths").catch(() => []);
+    const ledger = await call("CleanupLedger").catch(() => ({totalBytes: 0, runs: 0}));
     $("setAboutVersion").textContent = "DiskKite v" + status.version;
     $("setExclusionsSummary").textContent = "用于「大文件」和「重复文件」，当前 " + status.exclusionCount + " 条规则";
-    $("setProtectedSummary").textContent = "在项目清理、AI 模型、IDE 缓存、Xcode 和疑似残留中锁定保护，当前 " + protectedList.length + " 条路径";
+    $("setProtectedSummary").textContent = "在项目清理、AI 模型、IDE 缓存、工具链、应用缓存、安装包、Xcode 和疑似残留中锁定保护，当前 " + protectedList.length + " 条路径";
     $("setConfigDetail").textContent = shorten(status.configDir) + " · 占用 " + format(status.configBytes) +
       " · 容量历史 " + status.historyCount + " 条 · 趋势基准 " + status.growthCount + " 份";
     $("setClearHistory").disabled = status.historyCount === 0;
+    $("setLedgerDetail").textContent = ledger.runs
+      ? tr("累计安全释放 " + format(ledger.totalBytes) + " · 共 " + ledger.runs + " 次记录", "Reclaimed " + format(ledger.totalBytes) + " across " + ledger.runs + " runs")
+      : "~/.diskkite/ledger.jsonl · " + tr("暂无记录", "No records yet");
+    $("setClearLedger").disabled = ledger.runs === 0;
     $("setRecoveryDetail").textContent = shorten(status.recoveryDir) + " · 当前占用 " + format(status.recoveryBytes);
     if (mac) {
+      const guard = await call("GuardStatus").catch(() => null);
+      if (guard) renderGuardControls(guard);
       const ok = status.fullDiskAccess === "granted";
       $("setFdaBadge").textContent = ok ? "已授权" : "部分受限";
       $("setFdaBadge").className = "status-pill " + (ok ? "ok" : "warn");
@@ -1121,6 +1342,52 @@ async function loadSettingsView() {
     showError(error);
   }
 }
+
+function renderGuardControls(guard) {
+  $("setGuardEnabled").checked = !!guard.config.enabled;
+  for (const btn of $("setGuardInterval").children) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.value === guard.config.interval));
+  }
+  $("setGuardLow").value = String(guard.config.lowFreeGiB || 20);
+  $("setGuardSpike").value = String(guard.config.spikeWarnGiB || 10);
+  $("setGuardLastRun").textContent = guard.lastRunAt
+    ? tr("上次守护快照 ", "Last snapshot ") + dateTime(guard.lastRunAt, true) + (guard.lastAlert ? " · " + guard.lastAlert : tr(" · 状态正常", " · OK"))
+    : tr("尚未运行（开启后按周期静默记录空间快照）", "Not yet run");
+}
+
+async function saveGuardConfig(patch = {}) {
+  const activeInterval = Array.from($("setGuardInterval").children).find(b => b.getAttribute("aria-pressed") === "true")?.dataset.value || "daily";
+  const cfg = {
+    enabled: $("setGuardEnabled").checked,
+    interval: activeInterval,
+    lowFreeGiB: Number($("setGuardLow").value) || 20,
+    spikeWarnGiB: Number($("setGuardSpike").value) || 10,
+    ...patch
+  };
+  try {
+    const st = await call("ConfigureGuard", cfg);
+    renderGuardControls(st);
+    $("settingsSaved").textContent = st.config.enabled ? tr("已启用 LaunchAgent 后台守护", "LaunchAgent guard enabled") : tr("已停用 LaunchAgent 后台守护", "LaunchAgent guard disabled");
+  } catch (error) {
+    showError(error);
+    loadSettingsView();
+  }
+}
+$("setGuardEnabled").onchange = () => saveGuardConfig();
+for (const btn of $("setGuardInterval").children) {
+  btn.onclick = () => saveGuardConfig({interval: btn.dataset.value});
+}
+$("setGuardLow").onchange = () => saveGuardConfig();
+$("setGuardSpike").onchange = () => saveGuardConfig();
+$("setRunGuardNow").onclick = async () => {
+  $("setRunGuardNow").disabled = true;
+  try {
+    const st = await call("RunGuardCheck", Number($("setGuardLow").value) || 20, Number($("setGuardSpike").value) || 10, true);
+    renderGuardControls(st);
+    $("settingsSaved").textContent = tr("已完成一次空间守护快照", "Guard snapshot recorded");
+  } catch (error) { showError(error); }
+  finally { $("setRunGuardNow").disabled = false; }
+};
 
 for (const button of $("setLang").children) {
   button.onclick = () => saveSettingsPatch({language: button.dataset.value});
@@ -1238,19 +1505,24 @@ function buildPaletteEntries() {
   const en = appSettings.language === "en";
   const list = [
     {title: en ? "Space Checkup" : "空间体检", hint: "Overview", run: () => switchView("checkup")},
+    {title: en ? "System Status & Maintenance" : "系统状态与安全维护", hint: "CPU / RAM / Battery / LaunchAgents", run: () => switchView("health")},
     {title: en ? "Space Analysis" : "空间分析", hint: "Treemap & File Types", run: () => switchView("analysis")},
     {title: en ? "Large Files" : "大文件", hint: "Filter & Recovery", run: () => switchView("large")},
     {title: en ? "Safe Cleanup (Dev Caches)" : "安全清理 · 开发工具缓存", hint: "Go / npm / pnpm / Bun / uv / Cargo", run: () => switchView("safe")},
     {title: en ? "Tool Caches" : cacheTitle(), hint: "Direct / Read-only", run: () => switchView("cleanup")},
     {title: en ? "Recovery Zone" : "回收区", hint: "Batch Restore", run: () => switchView("bin")},
-    {title: en ? "Deep Analysis → Duplicates" : "深度分析 → 重复文件", hint: "SHA-256", run: () => { insightMode = "duplicates"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → Duplicates" : "深度分析 → 重复文件", hint: "SHA-256 & APFS Dedup", run: () => { insightMode = "duplicates"; return switchView("insights"); }},
     {title: en ? "Deep Analysis → Projects" : "深度分析 → 项目清理", hint: "node_modules / .next / target / Pods", run: () => { insightMode = "projects"; return switchView("insights"); }},
     {title: en ? "Deep Analysis → Git Worktrees" : "深度分析 → Git 工作树", hint: "Repo & Workspace", run: () => { insightMode = "worktrees"; return switchView("insights"); }},
     {title: en ? "Deep Analysis → AI Models" : "深度分析 → AI 模型", hint: "Ollama / Hugging Face / LM Studio", run: () => { insightMode = "aimodels"; return switchView("insights"); }},
     {title: en ? "Deep Analysis → Containers" : "深度分析 → 容器镜像", hint: "OrbStack / Docker / Colima / Podman", run: () => { insightMode = "docker"; return switchView("insights"); }},
-    {title: en ? "Deep Analysis → IDE & Browsers" : "深度分析 → IDE 与测试浏览器", hint: "JetBrains / Playwright / VS Code / Android", run: () => { insightMode = "idecaches"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → IDE & AI Agents" : "深度分析 → IDE 与 AI 编程代理缓存", hint: "JetBrains / Playwright / Claude Code / Codex / Android", run: () => { insightMode = "idecaches"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → Runtime Toolchains" : "深度分析 → 工具链历史版本", hint: "nvm / fnm / pyenv / uv / rustup / Go / Homebrew", run: () => { insightMode = "toolchains"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → Browser, Messenger & iCloud" : "深度分析 → 浏览器、通讯与 iCloud 缓存", hint: "Chrome / Arc / WeChat / Slack / Logs / iCloud", run: () => { insightMode = "appcaches"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → Leftover Installers" : "深度分析 → 遗留安装包", hint: ".dmg / .pkg / .iso / .xip", run: () => { insightMode = "installers"; return switchView("insights"); }},
     {title: en ? "Deep Analysis → Leftovers" : "深度分析 → 疑似残留", hint: "Uninstalled Apps", run: () => { insightMode = "residuals"; return switchView("insights"); }},
     {title: en ? "Deep Analysis → Space Trends" : "深度分析 → 空间趋势", hint: "Growth & History", run: () => { insightMode = "history"; return switchView("insights"); }},
+    {title: en ? "Cleanup History Ledger" : "查看清理历史账单", hint: "Lifetime Reclaimed", run: () => openLedgerDialog()},
     {title: en ? "Settings" : "偏好设置", hint: "⌘,", run: () => switchView("settings")},
     {title: en ? "Export Checkup Report (Markdown)" : "导出空间体检报告 (Markdown)", hint: "Sanitized", run: () => exportCheckup("markdown")},
     {title: en ? "Toggle Light / Dark Theme" : "切换浅色 / 深色主题", hint: "Appearance", run: () => saveSettingsPatch({theme: appSettings.theme === "dark" ? "light" : "dark"})},
@@ -1340,6 +1612,9 @@ document.addEventListener("keydown", e => {
     if (!busy && !$("refresh").hidden) $("refresh").click();
   } else if (e.key === "Escape" && pendingScan && !document.querySelector("dialog[open]")) {
     pendingScan.abort();
+  } else if (e.key === " " && mac && hoveredQuickLookPath && !document.querySelector("dialog[open]") && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement?.tagName || "")) {
+    e.preventDefault();
+    call("QuickLook", hoveredQuickLookPath).catch(showError);
   }
 });
 
@@ -1405,6 +1680,7 @@ $("caches").onclick = () => switchView("cleanup");
 $("space").onclick = () => switchView("analysis");
 $("refresh").onclick = () => {
   if (view === "checkup") return runCheckup();
+  if (view === "health") return loadHealthView();
   if (view === "insights") return loadInsight();
   if (fileViews[view]) return loadFiles();
   if (view === "cleanup") return scan();

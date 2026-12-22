@@ -29,6 +29,8 @@ type CheckupReport struct {
 	Volume          Volume            `json:"volume"`
 	ActionableBytes int64             `json:"actionableBytes"`
 	HiddenBytes     int64             `json:"hiddenBytes"`
+	LedgerBytes     int64             `json:"ledgerBytes"`
+	LedgerRuns      int               `json:"ledgerRuns"`
 	Categories      []CheckupCategory `json:"categories"`
 	Warnings        int               `json:"warnings"`
 }
@@ -52,7 +54,7 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		cat      CheckupCategory
 		warnings int
 	}
-	slots := make([]slot, 8)
+	slots := make([]slot, 11)
 	var wg sync.WaitGroup
 
 	// 0: Developer caches (7-day actionable)
@@ -255,7 +257,7 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		}()
 	}
 
-	// 7: IDE, test browsers & Android caches
+	// 7: IDE, test browsers, AI agents & Android caches
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -270,17 +272,107 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 				ready++
 			}
 		}
-		sub := "未发现 JetBrains、Playwright、编辑器或 Gradle Wrapper 缓存"
+		sub := "未发现 JetBrains、Playwright、AI 代理或 Gradle 缓存"
 		if len(r.Items) > 0 {
 			sub = fmt.Sprintf("共 %d 项 · 其中 %d 项可核对移到系统回收站", len(r.Items), ready)
 		}
 		slots[7] = slot{
 			ok: true, warnings: r.Warnings,
 			cat: CheckupCategory{
-				Key: "idecaches", Title: "IDE 与测试工具缓存", Subtitle: sub,
+				Key: "idecaches", Title: "IDE 与 AI 代理缓存", Subtitle: sub,
 				TargetView: "insights", TargetMode: "idecaches",
 				ActionableBytes: r.EligibleBytes, TotalBytes: r.Bytes,
 				Count: ready, ActionLabel: "去核对缓存",
+			},
+		}
+	}()
+
+	// 8: Toolchain & runtime version managers
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		r, _, err := scanToolchains(ctx, d.home, d.protectedChecker())
+		if err != nil {
+			slots[8].warnings = 1
+			return
+		}
+		ready := 0
+		for _, item := range r.Items {
+			if item.Eligible {
+				ready++
+			}
+		}
+		sub := "未发现可清理的历史 Node / Python / Rust / Go 工具链版本"
+		if len(r.Items) > 0 {
+			sub = fmt.Sprintf("共 %d 个版本 · 其中 %d 个历史版本可核对移除", len(r.Items), ready)
+		}
+		slots[8] = slot{
+			ok: true, warnings: r.Warnings,
+			cat: CheckupCategory{
+				Key: "toolchains", Title: "历史工具链版本", Subtitle: sub,
+				TargetView: "insights", TargetMode: "toolchains",
+				ActionableBytes: r.EligibleBytes, TotalBytes: r.Bytes,
+				Count: ready, ActionLabel: "去核对版本",
+			},
+		}
+	}()
+
+	// 9: App, browser, messenger, logs & iCloud local caches
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		r, _, err := scanAppCaches(ctx, d.home, d.protectedChecker())
+		if err != nil {
+			slots[9].warnings = 1
+			return
+		}
+		ready := 0
+		for _, item := range r.Items {
+			if item.Eligible {
+				ready++
+			}
+		}
+		sub := "未发现显著浏览器、通讯缓存、日志或 iCloud 大副本"
+		if len(r.Items) > 0 {
+			sub = fmt.Sprintf("共 %d 项 · 其中 %d 项可核对释放", len(r.Items), ready)
+		}
+		slots[9] = slot{
+			ok: true, warnings: r.Warnings,
+			cat: CheckupCategory{
+				Key: "appcaches", Title: "浏览器、通讯与云盘缓存", Subtitle: sub,
+				TargetView: "insights", TargetMode: "appcaches",
+				ActionableBytes: r.EligibleBytes, TotalBytes: r.Bytes,
+				Count: ready, ActionLabel: "去核对缓存",
+			},
+		}
+	}()
+
+	// 10: Leftover installers (.dmg / .pkg / .iso / .xip)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		r, _, err := scanInstallers(ctx, d.home, d.protectedChecker())
+		if err != nil {
+			slots[10].warnings = 1
+			return
+		}
+		ready := 0
+		for _, item := range r.Items {
+			if item.Eligible {
+				ready++
+			}
+		}
+		sub := "下载、桌面与文稿目录暂未发现遗留安装包"
+		if len(r.Items) > 0 {
+			sub = fmt.Sprintf("发现 %d 个 .dmg/.pkg 等安装包 · 其中 %d 个可移入回收站", len(r.Items), ready)
+		}
+		slots[10] = slot{
+			ok: true, warnings: r.Warnings,
+			cat: CheckupCategory{
+				Key: "installers", Title: "遗留安装包", Subtitle: sub,
+				TargetView: "insights", TargetMode: "installers",
+				ActionableBytes: r.EligibleBytes, TotalBytes: r.Bytes,
+				Count: ready, ActionLabel: "去核对安装包",
 			},
 		}
 	}()
@@ -290,11 +382,14 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		return CheckupReport{}, err
 	}
 
+	ledger, _ := readLedgerFile(d.home)
 	report := CheckupReport{
-		ReadOnly:   true,
-		ScannedAt:  time.Now().UnixMilli(),
-		Volume:     vol,
-		Categories: make([]CheckupCategory, 0, len(slots)),
+		ReadOnly:    true,
+		ScannedAt:   time.Now().UnixMilli(),
+		Volume:      vol,
+		LedgerBytes: ledger.TotalBytes,
+		LedgerRuns:  ledger.Runs,
+		Categories:  make([]CheckupCategory, 0, len(slots)),
 	}
 	for _, s := range slots {
 		report.Warnings += s.warnings

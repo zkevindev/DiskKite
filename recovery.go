@@ -402,6 +402,24 @@ func (d *Disk) applyBatch(ctx context.Context, action string, files []cacheTicke
 			}
 		}
 	}
+	if result.Completed > 0 && action != "restore" {
+		mod := "safe"
+		act := "recovery"
+		summary := fmt.Sprintf("移入回收区 %d 个文件", result.Completed)
+		switch action {
+		case "large":
+			mod = "large"
+			summary = fmt.Sprintf("移入回收区 %d 个大文件", result.Completed)
+		case "duplicate":
+			mod = "duplicates"
+			summary = fmt.Sprintf("移入回收区 %d 个重复副本", result.Completed)
+		case "trash":
+			mod = "recovery"
+			act = "trash"
+			summary = fmt.Sprintf("从回收区移至系统回收站 %d 个文件", result.Completed)
+		}
+		d.recordLedger(mod, act, result.Completed, result.Bytes, summary)
+	}
 	return result, nil
 }
 

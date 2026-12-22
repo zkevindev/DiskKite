@@ -27,7 +27,7 @@ DiskKite 是一款面向日常用户与开发者的跨平台桌面磁盘空间�
 
 ## 下载安装
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)，或直接下载 **v1.21.0**。安装发行包无需 Go、Xcode 或 Node.js。
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)，或直接下载 **v1.22.0**。安装发行包无需 Go、Xcode 或 Node.js。
 
 macOS 也支持通过 Homebrew Cask 安装与升级：
 
@@ -53,7 +53,8 @@ brew install --cask zkevindev/diskkite/diskkite
 
 | 想解决的问题 | 打开哪里 | 可以做什么 |
 | --- | --- | --- |
-| 快速看清全盘最值得先清理哪里？ | 空间体检 | 一键并行汇总开发缓存、容器镜像、AI 模型、Xcode、残留与隐形空间，点击卡片直达核对 |
+| 快速看清全盘最值得先清理哪里？ | 空间体检 | 一键并行汇总开发缓存、容器镜像、AI 模型、工具链、浏览器/通讯缓存、安装包、Xcode、残留与隐形空间，展示累计释放账单 |
+| 查看实时 CPU、内存、电池与用户启动项？ | 系统状态 | 只读监控 CPU 负载、内存压力、电池健康/循环与用户级 LaunchAgents；提供安全系统维护与可复制维护命令 |
 | 哪个目录或外接硬盘占用最多？ | 空间分析 / 侧栏磁盘卷切换 | 支持切换内置盘与外接卷，用「空间图」和「文件类型」逐层定位大占用目录 |
 | 微信、浏览器等应用本身和数据各占多少？ | 空间分析 → 按应用 | 搜索应用，查看程序、数据、共享容器与日志占用，区分聊天数据与旧日志 |
 | 删了文件为什么可用空间没涨？ | 深度分析 → 空间趋势 → 隐形空间诊断 | 在 macOS 上只读排查 APFS 可清除空间、Time Machine 本地快照、iOS 备份与废纸篓 |
@@ -65,7 +66,10 @@ brew install --cask zkevindev/diskkite/diskkite
 | --- | --- | --- |
 | 本地大模型权重占了多少空间？ | 深度分析 → AI 模型 | 识别 Ollama（区分共用/独占权重块与孤立块）、Hugging Face 与 LM Studio，移到系统回收站 |
 | Docker / OrbStack 镜像和构建层占了多少？ | 深度分析 → 容器镜像 | 连接本机容器引擎套接字，清理闲置构建层、已停止容器与未使用镜像，保护运行中容器与数据卷 |
-| JetBrains、Playwright 或编辑器缓存占了多少？ | 深度分析 → IDE 与测试 | 识别 JetBrains 旧版本缓存、Playwright/Puppeteer/Electron 浏览器、VS Code/Cursor 孤立工作区与 Gradle Wrapper |
+| JetBrains、Playwright 或 AI 编程代理缓存？ | 深度分析 → IDE 与代理 | 识别 JetBrains 旧版缓存、Playwright/Puppeteer、VS Code/Cursor 孤立工作区、Claude Code/Codex/Aider 缓存与 Android |
+| 历史 Node / Python / Rust / Go 版本占了多少？ | 深度分析 → 工具链 | 扫描 nvm/fnm/Volta、pyenv/uv/Conda、rustup、rbenv、Go SDK、mise/asdf 与 Homebrew 旧版本，自动保护当前激活版本 |
+| 浏览器、微信/Slack、日志或 iCloud 本地大文件？ | 深度分析 → 浏览器与通讯 | 分类清理浏览器与通讯软件缓存、崩溃日志，并支持 macOS iCloud 本地大副本仅释放本地块（保留云端） |
+| 下载目录里有哪些用完忘删的 .dmg / .pkg？ | 深度分析 → 安装包 | 扫描下载、桌面与文稿中的遗留安装包，自动保护已挂载镜像，支持空格键 Quick Look 预览 |
 | Xcode 衍生数据、归档和设备符号占了多少？ | 深度分析 → Xcode（macOS） | 按全部 / 30 / 90 天筛选 DerivedData、Archives、DeviceSupport 和模拟器缓存，移到废纸篓 |
 | 哪些 Git 工作树还占着空间？ | 深度分析 → Git 工作树 | 支持单仓库或整个代码工作区扫描，展示忽略目录明细，移除干净工作树或失效登记 |
 | 旧项目的依赖和构建产物占了多少？ | 深度分析 → 项目清理 | 筛选 `node_modules`、`.next`、`.turbo`、`.venv`/`venv`、`Pods`、`.build`、`target`、`build` 等现代产物 |
@@ -78,7 +82,7 @@ brew install --cask zkevindev/diskkite/diskkite
 | 怎样卸载应用并保留设置？ | 空间分析 → 按应用 → 卸载应用 | 在 macOS 上勾选应用本体，按需另选缓存、日志或偏好设置，保留聊天与应用支持数据 |
 | 卸载应用后还留下了什么？ | 深度分析 → 疑似残留 | 列出 30 天未修改且未匹配安装记录的缓存/日志目录，核实后可移到系统回收站 |
 | 下载目录里有哪些陈年大文件？ | 大文件 | 组合筛选类型、大小和修改时间，手动核对后移入 DiskKite 回收区 |
-| 哪些文件内容完全重复？ | 深度分析 → 重复文件 | 按大小与 SHA-256 精确查重，自主指定保留项，批量移走副本 |
+| 哪些文件内容完全重复？ | 深度分析 → 重复文件 | 按大小与 SHA-256 精确查重；macOS APFS 卷支持「APFS 无损去重」（保留全部路径，仅共享底层数据块），支持 Quick Look 预览 |
 | 刚才移走的文件怎么找回？ | 回收区 → 查看最近一批 | 查看回收区占用明细，按批次整批恢复或挑选单个文件恢复原位 |
 
 ## 核心功能一览
@@ -187,10 +191,10 @@ Windows 和 Linux 的「空间分析」以及三平台的自选目录、外接�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/SHA256SUMS.txt

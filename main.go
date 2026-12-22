@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -83,7 +84,17 @@ func main() {
 	residuals := flag.Bool("residuals", false, "只读列出疑似卸载残留")
 	worktrees := flag.String("worktrees", "", "只读列出本机 Git 仓库或工作区的工作树和保留原因")
 	aiModels := flag.Bool("ai-models", false, "只读列出本机 Ollama、Hugging Face 和 LM Studio 模型占用")
-	ideCaches := flag.Bool("ide-caches", false, "只读列出本机 JetBrains、Playwright、编辑器与 Android/Gradle 缓存")
+	ideCaches := flag.Bool("ide-caches", false, "只读列出本机 JetBrains、Playwright、AI 编程代理与 Android/Gradle 缓存")
+	toolchains := flag.Bool("toolchains", false, "只读列出本机 nvm/fnm/pyenv/uv/rustup/Go/Homebrew 历史工具链版本")
+	appCaches := flag.Bool("app-caches", false, "只读列出浏览器、通讯软件缓存、用户日志与 iCloud 本地大副本")
+	installers := flag.Bool("installers", false, "只读列出下载、桌面与文稿目录中的遗留安装包（.dmg/.pkg/.iso 等）")
+	statusFlag := flag.Bool("status", false, "只读输出实时系统健康状态（CPU、内存、磁盘、电池与用户启动项）")
+	ledgerFlag := flag.Bool("ledger", false, "只读输出本机清理历史账单与累计释放空间")
+	guardFlag := flag.Bool("guard", false, "记录一次轻量空间快照并检查低空间/异常增长阈值（供 LaunchAgent 调用）")
+	lowGiB := flag.Int("low-gib", 20, "搭配 --guard 使用的低空间预警阈值（GiB）")
+	spikeGiB := flag.Int("spike-gib", 10, "搭配 --guard 使用的增长暴涨提醒阈值（GiB）")
+	warnBelowGiB := flag.Float64("warn-below-gib", 0, "检查主卷可用空间是否低于指定 GiB，低于时返回退出码 2")
+	pretty := flag.Bool("pretty", false, "以终端友好的表格摘要格式输出结果（默认 JSON）")
 	xcode := flag.Bool("xcode", false, "只读列出 macOS Xcode 衍生数据、归档、设备符号和模拟器缓存")
 	containers := flag.Bool("containers", false, "只读列出本机 Docker/OrbStack/Colima/Podman 镜像、容器和构建缓存")
 	hiddenSpace := flag.Bool("hidden-space", false, "只读诊断 macOS APFS 可清除空间、本地快照和 iOS 备份")
@@ -97,24 +108,56 @@ func main() {
 	flag.Func("exclude", "排除名称或相对路径（--large、--duplicates，可重复）", func(s string) error { excludes = append(excludes, s); return nil })
 	flag.Parse()
 	commands := 0
-	for _, enabled := range []bool{*cacheScan, *checkup, *worktrees != "", *aiModels, *ideCaches, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
+	for _, enabled := range []bool{*cacheScan, *checkup, *worktrees != "", *aiModels, *ideCaches, *toolchains, *appCaches, *installers, *statusFlag, *ledgerFlag, *guardFlag, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
 		if enabled {
 			commands++
 		}
 	}
 	usesMinimum := false
+	usesGuardOpts := false
 	flag.Visit(func(f *flag.Flag) {
 		if f.Name == "min-mib" {
 			usesMinimum = true
 		}
+		if f.Name == "low-gib" || f.Name == "spike-gib" {
+			usesGuardOpts = true
+		}
 	})
-	if flag.NArg() != 0 || flag.NFlag() > 0 && commands != 1 || (usesMinimum || len(excludes) > 0) && *large == "" && *duplicates == "" {
+	standaloneWarn := *warnBelowGiB > 0 && commands == 0
+	if flag.NArg() != 0 || (flag.NFlag() > 0 && !standaloneWarn && commands != 1) || (usesMinimum || len(excludes) > 0) && *large == "" && *duplicates == "" || (usesGuardOpts && !*guardFlag) {
 		flag.Usage()
 		os.Exit(2)
 	}
 	if flag.NFlag() > 0 {
 		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer cancel()
+		if standaloneWarn {
+			disk, initErr := newDisk()
+			if initErr != nil {
+				log.Fatal(initErr)
+			}
+			vol, err := disk.Volume()
+			if err != nil {
+				log.Fatal(err)
+			}
+			freeGiB := float64(vol.Available) / float64(1<<30)
+			if *pretty {
+				fmt.Printf("Volume Free: %.2f GiB (threshold: %.2f GiB)\n", freeGiB, *warnBelowGiB)
+			} else {
+				printJSON(map[string]any{
+					"readOnly":     true,
+					"available":    vol.Available,
+					"total":        vol.Total,
+					"freeGiB":      freeGiB,
+					"thresholdGiB": *warnBelowGiB,
+					"below":        freeGiB < *warnBelowGiB,
+				})
+			}
+			if freeGiB < *warnBelowGiB {
+				os.Exit(2)
+			}
+			return
+		}
 		var report any
 		var err error
 		if *worktrees != "" {
@@ -156,6 +199,24 @@ func main() {
 				log.Fatal(homeErr)
 			}
 			report, _, err = scanIDECaches(ctx, home, nil)
+		} else if *toolchains {
+			home, homeErr := os.UserHomeDir()
+			if homeErr != nil {
+				log.Fatal(homeErr)
+			}
+			report, _, err = scanToolchains(ctx, home, nil)
+		} else if *appCaches {
+			home, homeErr := os.UserHomeDir()
+			if homeErr != nil {
+				log.Fatal(homeErr)
+			}
+			report, _, err = scanAppCaches(ctx, home, nil)
+		} else if *installers {
+			home, homeErr := os.UserHomeDir()
+			if homeErr != nil {
+				log.Fatal(homeErr)
+			}
+			report, _, err = scanInstallers(ctx, home, nil)
 		} else if *xcode {
 			home, homeErr := os.UserHomeDir()
 			if homeErr != nil {
@@ -189,6 +250,12 @@ func main() {
 			switch {
 			case *checkup:
 				report, err = disk.SpaceCheckup(ctx)
+			case *statusFlag:
+				report, err = disk.SystemHealth(ctx)
+			case *ledgerFlag:
+				report, err = disk.CleanupLedger()
+			case *guardFlag:
+				report, err = disk.RunGuardCheck(ctx, *lowGiB, *spikeGiB, true)
 			case *residuals:
 				report, err = disk.Residuals(ctx)
 			case *developer:
@@ -210,7 +277,18 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		printJSON(report)
+		if !*pretty || !printPretty(os.Stdout, report) {
+			printJSON(report)
+		}
+		if *warnBelowGiB > 0 {
+			if disk, initErr := newDisk(); initErr == nil {
+				if vol, vErr := disk.Volume(); vErr == nil {
+					if float64(vol.Available)/float64(1<<30) < *warnBelowGiB {
+						os.Exit(2)
+					}
+				}
+			}
+		}
 		return
 	}
 	disk, err := newDisk()

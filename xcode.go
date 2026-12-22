@@ -173,5 +173,8 @@ func (d *Disk) TrashXcode(ctx context.Context, ids []string) (ProjectResult, err
 		out.Moved = append(out.Moved, p)
 		out.Bytes += ticket.item.Bytes
 	}
+	if len(out.Moved) > 0 {
+		d.recordLedger("xcode", "trash", len(out.Moved), out.Bytes, fmt.Sprintf("移入系统回收站 %d 项 Xcode 开发缓存", len(out.Moved)))
+	}
 	return out, nil
 }
