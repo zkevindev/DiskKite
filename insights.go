@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -10,16 +9,6 @@ import (
 
 	"github.com/zkevindev/DiskKite/internal/scan"
 )
-
-func (d *Disk) ChooseDuplicateFolder() (Location, error) { return d.duplicateChoice.pick() }
-
-func (d *Disk) DuplicateFiles(ctx context.Context, minimum int) (scan.DuplicateReport, error) {
-	path := d.duplicateChoice.current()
-	if path == "" {
-		return scan.DuplicateReport{}, errors.New("请先选择查重目录")
-	}
-	return scan.Duplicates(ctx, path, minimum)
-}
 
 type residueSource struct {
 	root, kind string

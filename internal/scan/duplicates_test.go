@@ -80,3 +80,19 @@ func TestDigestRejectsReplacement(t *testing.T) {
 		t.Fatal("replacement was hashed")
 	}
 }
+
+func TestPreferredCopy(t *testing.T) {
+	cases := []struct {
+		copies []Copy
+		want   int
+	}{
+		{[]Copy{{Path: "a (1).pdf", ModifiedAt: 9}, {Path: "a.pdf", ModifiedAt: 1}}, 1},
+		{[]Copy{{Path: "x", ModifiedAt: 1}, {Path: "folder/y", ModifiedAt: 2}}, 1},
+		{[]Copy{{Path: "older/x", ModifiedAt: 2}, {Path: "x", ModifiedAt: 2}}, 1},
+	}
+	for _, tc := range cases {
+		if got := Preferred(tc.copies); got != tc.want {
+			t.Fatal(got, tc)
+		}
+	}
+}

@@ -39,6 +39,11 @@ jobs:
           node -e 'const fs=require("fs"); fs.mkdirSync("build/copies"); for (const f of ["a","b"]) fs.writeFileSync("build/copies/"+f,Buffer.alloc(1048576,42))'
           ./build/check.exe --duplicates build/copies --min-mib 1 > build/duplicates.json
           node -e 'const r=require("./build/duplicates.json"); if (!r.readOnly || r.count!==1 || r.extraBytes!==1048576 || r.groups[0].copies.length!==2) process.exit(1)'
+          node -e 'const r=require("./build/duplicates.json"); if (r.groups[0].copies.some(c=>c.id) || r.groups[0].copies.filter(c=>c.recommended).length!==1) process.exit(1)'
+          ./build/check.exe --duplicates build/copies --min-mib 1 --exclude b > build/filtered.json
+          node -e 'const r=require("./build/filtered.json"); if (!r.readOnly || r.count!==0) process.exit(1)'
+          ./build/check.exe --large build/copies --min-mib 1 --exclude a --exclude b > build/excluded.json
+          node -e 'const r=require("./build/excluded.json"); if (!r.readOnly || r.count!==0) process.exit(1)'
           ./build/check.exe --history > build/history.json
           node -e 'if (!Array.isArray(require("./build/history.json"))) process.exit(1)'
           ./build/check.exe --large internal --min-mib 1 > build/large.json

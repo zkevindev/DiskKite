@@ -70,8 +70,9 @@ func Tree(ctx context.Context, path string, visit Visit) (Result, error) {
 // Session counts a physical file only once across the locations of one app.
 // Use it sequentially and discard it after the report.
 type Session struct {
-	seen   map[identity]struct{}
-	onFile func(string, fs.FileInfo, metadata)
+	Exclude Exclusions
+	seen    map[identity]struct{}
+	onFile  func(string, fs.FileInfo, metadata)
 }
 
 func (s *Session) Tree(ctx context.Context, path string, visit Visit) (Result, error) {
@@ -110,6 +111,9 @@ func (s *Session) Tree(ctx context.Context, path string, visit Visit) (Result, e
 				return fs.SkipDir
 			}
 			return nil
+		}
+		if rel != "." && s.Exclude != nil && s.Exclude.skips(rel, entry.Name()) {
+			return skip()
 		}
 		info, err := entry.Info()
 		if err != nil {

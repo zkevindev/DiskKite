@@ -665,6 +665,8 @@ async function analyze(previous) {
 async function switchView(next) {
   if (busy || view === next) return;
   view = next;
+  $("excludeButton").hidden = next !== "large";
+  resetCopies();
   $("refresh").hidden = false;
   $("feedback").hidden = true;
   $("cleanup").hidden = next !== "cleanup";

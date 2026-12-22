@@ -72,7 +72,7 @@ async function loadFiles() {
       fileReport = await window.mygo.callWith("Disk.LargeFiles",
         [Number(select.value),Number($("largeMinimum").value)],options);
     } else {
-      $("fileWhere").textContent = inBin() ? "仅显示安全清理移入的文件 · 下方显示原始路径" :
+      $("fileWhere").textContent = inBin() ? "显示已移入的缓存和重复文件 · 下方显示原始路径" :
         "仅列出默认目录中已满 7 天的 Go 构建缓存和 npm 包内容";
       fileReport = await window.mygo.callWith("Disk.ReviewFiles",[inBin()],options);
     }
@@ -159,12 +159,20 @@ async function applyFiles(action) {
     setBusy(false,fileReport.count + " 项 · " + format(fileReport.bytes));
     return;
   }
+  invalidateReports();
+  await loadFiles();
+  showFileReceipt(action, result);
+}
+
+function invalidateReports() {
   report = breakdown = undefined;
   parents.length = 0;
   folderPath = "";
   selected.clear();
   chosenRows.clear();
-  await loadFiles();
+}
+
+function showFileReceipt(action, result) {
   $("resultTitle").textContent = ({store:"移到回收区",restore:"恢复原位",trash:"移到系统回收站"})[action];
   $("delta").textContent = "完成 " + result.completed + " 项 · " + format(result.bytes) +
     (result.skipped ? " · 跳过 " + result.skipped + " 项" : "");

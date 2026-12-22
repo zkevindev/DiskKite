@@ -51,16 +51,25 @@ func (d *Disk) LargeFiles(ctx context.Context, index, minimum int) (FileReport, 
 	} else if index != -1 || path == "" {
 		return FileReport{}, errors.New("请选择要分析的目录")
 	}
-	return largeFiles(ctx, path, minimum)
+	rules, err := d.Exclusions()
+	if err != nil {
+		return FileReport{}, err
+	}
+	return largeFiles(ctx, path, minimum, rules...)
 }
 
-func largeFiles(ctx context.Context, path string, minimum int) (FileReport, error) {
+func largeFiles(ctx context.Context, path string, minimum int, patterns ...string) (FileReport, error) {
 	if minimum < 1 || minimum > 1<<30 {
 		return FileReport{}, errors.New("最低占用必须为 1 到 1073741824 MiB")
 	}
 	result := FileReport{ReadOnly: true}
 	top := largest{}
-	tree, err := scan.Tree(ctx, path, func(rel string, size, modified int64, _ fs.FileMode) {
+	rules, err := scan.CompileExclusions(patterns)
+	if err != nil {
+		return FileReport{}, err
+	}
+	session := scan.Session{Exclude: rules}
+	tree, err := session.Tree(ctx, path, func(rel string, size, modified int64, _ fs.FileMode) {
 		if size < int64(minimum)<<20 {
 			return
 		}

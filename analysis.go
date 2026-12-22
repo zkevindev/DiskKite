@@ -38,8 +38,16 @@ func (d *Disk) ChooseFolder() (Location, error) {
 func (d *Disk) ChooseLargeFolder() (Location, error) { return d.largeChoice.pick() }
 
 func (c *folderChoice) pick() (Location, error) {
+	loc, err := c.pickDirectory("选择只读分析目录")
+	if loc.Path != "" {
+		loc.Name += " · 只读"
+	}
+	return loc, err
+}
+
+func (c *folderChoice) pickDirectory(title string) (Location, error) {
 	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-		Parent: mygo.FocusedWindow(), Title: "选择只读分析目录", Directory: true,
+		Parent: mygo.FocusedWindow(), Title: title, Directory: true,
 	})
 	if err != nil || len(paths) == 0 {
 		return Location{}, err
@@ -51,7 +59,7 @@ func (c *folderChoice) pick() (Location, error) {
 	c.mu.Lock()
 	c.path = path
 	c.mu.Unlock()
-	return Location{Name: filepath.Base(path) + " · 只读", Path: path}, nil
+	return Location{Name: filepath.Base(path), Path: path}, nil
 }
 
 func resolve(root, relative string) (string, error) {

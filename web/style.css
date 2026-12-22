@@ -338,4 +338,26 @@ nav button {height:35px}
 @media (max-width:900px) {
   #insightModes button {padding-inline:8px}
 }
-#insightRows .sampleName {display:inline-block;max-width:40%;margin-left:16px;vertical-align:bottom;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-weight:500}
+#insightRows .sampleName {display:inline-block;max-width:32%;margin-left:16px;vertical-align:bottom;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-weight:500}
+
+#copyCount:not(:empty) {font-weight:600;font-size:13px;margin-bottom:3px}
+#reviewCopies {flex-shrink:0}
+#insightRows .keepCopy,#insightRows .groupToggle {font-size:12px;color:var(--accent);background:var(--hover);height:26px;padding:0 9px}
+#insightRows .groupToggle {margin:0 0 5px 14px}
+#insightRows .keepCopy:disabled {color:var(--ink);background:var(--selected);opacity:1;font-weight:600}
+#insightRows .keepCopy:hover:not(:disabled),#insightRows .groupToggle:hover {background:var(--selected)}
+#insightRows .row:has(input:checked) {background:color-mix(in srgb,var(--selected) 50%,transparent)}
+#insightRows .checkedCopies {float:right;color:var(--muted);font-size:12px}
+#copyReview {max-width:660px}
+#copyPaths {overflow:auto;max-height:46vh;font-size:13px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#copyPaths div {padding:4px 0}
+#copyPaths .retained {border-top:1px solid var(--line);margin-top:12px;padding-top:12px;color:var(--accent);font-weight:600}
+#excludeText {font:13px/1.6 ui-monospace,monospace;resize:vertical;background:var(--hover);color:var(--ink);width:100%;padding:10px;border:1px solid var(--line);border-radius:8px}
+#excludeError {font-size:12px;color:var(--warning);overflow-wrap:anywhere}
+#excludeDialog form,#copyReview form {gap:10px}
+@media (max-width:900px) {
+  #insightRows .row {gap:7px}
+  #insightRows details .row {padding-left:2px}
+  #insightRows .updated {width:108px;font-size:11px}
+  .actions {gap:6px}
+}

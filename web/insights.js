@@ -6,22 +6,26 @@ function setInsightBusy(active) {
   for (const id of ["insights", ...insightModes, "chooseDuplicates", "duplicateMinimum", "recordSpace"]) {
     $(id).disabled = active;
   }
+  $("excludeButton").disabled = active;
+  $("reviewCopies").disabled = active || !copyChecks.size || copyChecks.size > 500;
   if (view === "insights" && insightMode === "duplicates" && !duplicateRoot) $("refresh").hidden = true;
 }
 
 function openInsight(mode) {
   if (busy) return;
   insightMode = mode;
+  $("excludeButton").hidden = mode !== "duplicates";
+  resetCopies();
   for (const id of insightModes) $(id).setAttribute("aria-pressed", String(id === mode));
   $("duplicateMinimum").hidden = $("chooseDuplicates").hidden = mode !== "duplicates";
   $("recordSpace").hidden = mode !== "history";
   $("insightNote").textContent = {
-    duplicates: "按文件大小和 SHA-256 分组，硬链接只计一次。副本大小按每组保留一份计算，实际可释放空间可能更小。",
+    duplicates: "优先保留无副本后缀、修改较新、路径较短的文件。请逐组核对，默认不勾选。",
     residuals: "安装位置可能不在检查范围内，目录也可能含有个人数据。请先核实归属，切勿据此直接删除。",
     history: "仅在点击「记录当前容量」时保存时间、总容量和可用空间。最近 90 条记录保存在本机 ~/.diskkite/space.json。"
   }[mode];
   if (mode === "duplicates") {
-    setBusy(false, "只读分析");
+    setBusy(false);
     $("feedback").hidden = true;
     $("insightScope").textContent = duplicateRoot || "仅在所选目录内读取候选文件内容";
     $("insightSummary").textContent = "按重复副本总大小排序";
@@ -47,6 +51,10 @@ function showDuplicates(result) {
   $("insightSummary").textContent = result.count + " 组 · 副本逻辑大小 " + format(result.extraBytes);
   $("insightDetail").textContent = result.count > result.groups.length ? "仅显示前 " + result.groups.length + " 组" : "文件最近修改";
   if (!result.count) return placeholder("insightRows", "当前大小范围内未发现重复文件。");
+  $("reviewCopies").hidden = result.readOnly;
+  $("insightNote").textContent = result.readOnly ?
+    "仅个人目录下的下载、桌面、文档和媒体目录中符合条件的普通文件可移动。受保护路径和未完整列出的组只读。" :
+    "优先保留无副本后缀、修改较新、路径较短的文件。勾选的副本将移到回收区。";
   const list = $("insightRows");
   for (const group of result.groups) {
     const box = element("details");
@@ -57,7 +65,7 @@ function showDuplicates(result) {
     summary.title = name;
     box.append(summary);
     function populate() {
-      for (const item of group.copies) box.append(insightRow(item, item.path.split(separator).pop()));
+      populateCopies(box, group);
       if (group.count > group.copies.length) box.append(element("div", "note", "仅列出前 " + group.copies.length + " 个路径"));
     }
     if (!list.childElementCount) {
@@ -127,6 +135,7 @@ function showHistory(points) {
 
 async function loadInsight(save = false) {
   if (busy) return;
+  resetCopies();
   const duplicates = insightMode === "duplicates";
   const history = insightMode === "history";
   if (duplicates && !duplicateRoot) return openInsight(insightMode);
@@ -159,7 +168,7 @@ async function loadInsight(save = false) {
     if (!stopped) showError(error);
   } finally {
     pendingScan = undefined;
-    setBusy(false, history ? "本机记录" : "只读分析");
+    setBusy(false, history ? "本机记录" : duplicates ? "" : "只读分析");
   }
 }
 
@@ -175,10 +184,158 @@ $("chooseDuplicates").onclick = async () => {
     showError(error);
     return;
   } finally {
-    setBusy(false, "只读分析");
+    setBusy(false);
   }
   return loadInsight();
 };
 $("duplicateMinimum").onchange = () => loadInsight();
 $("recordSpace").onclick = () => loadInsight(true);
+
+const copyChecks = new Map();
+
+function resetCopies() {
+  copyChecks.clear();
+  $("reviewCopies").hidden = true;
+  $("reviewCopies").disabled = true;
+  $("copyCount").textContent = "";
+  $("copyPaths").replaceChildren();
+}
+
+function updateCopyCount() {
+  let total = 0;
+  for (const entry of copyChecks.values()) total += entry.size;
+  $("copyCount").textContent = copyChecks.size > 500 ? "一次最多移动 500 份，请减少勾选" :
+    copyChecks.size ? "已选 " + copyChecks.size + " 份 · 逻辑大小 " + format(total) : "";
+  $("reviewCopies").disabled = busy || !copyChecks.size || copyChecks.size > 500;
+}
+
+function populateCopies(box, group) {
+  let keeper = group.copies.find(item => item.recommended);
+  const controls = [];
+  const toggle = element("button", "groupToggle");
+  const selectedCount = element("span", "checkedCopies");
+  box.querySelector("summary").append(selectedCount);
+  if (keeper?.id) box.append(toggle);
+  const refresh = () => {
+    let count = 0;
+    for (const {item, check, keep} of controls) {
+      check.disabled = item === keeper;
+      check.checked = copyChecks.has(item.id);
+      if (check.checked) count++;
+      keep.textContent = item === keeper ? (item.recommended ? "建议保留" : "已保留") : "改为保留";
+      keep.disabled = item === keeper;
+      keep.setAttribute("aria-pressed", String(item === keeper));
+      keep.title = item.recommended ? "按名称、修改时间和路径推荐保留" : "保留此文件并清空本组勾选";
+    }
+    toggle.textContent = count === controls.length - 1 ? "取消勾选本组" : "勾选本组副本";
+    selectedCount.textContent = count ? "已选 " + count : "";
+    updateCopyCount();
+  };
+  function select(item, checked) {
+    if (checked && item !== keeper) copyChecks.set(item.id, {item, keeper, size:group.size});
+    else copyChecks.delete(item.id);
+  }
+  toggle.onclick = () => {
+    if (busy) return;
+    const all = controls.every(({item}) => item === keeper || copyChecks.has(item.id));
+    for (const {item} of controls) select(item, !all);
+    refresh();
+  };
+  for (const item of group.copies) {
+    const row = insightRow(item, item.path.split(separator).pop());
+    if (item.id) {
+      const check = element("input");
+      check.type = "checkbox";
+      check.setAttribute("aria-label", "移到回收区 " + item.path);
+      check.onchange = () => {
+        if (!busy) select(item, check.checked);
+        refresh();
+      };
+      const keep = element("button", "keepCopy");
+      keep.onclick = () => {
+        if (busy) return;
+        for (const copy of group.copies) copyChecks.delete(copy.id);
+        keeper = item;
+        refresh();
+      };
+      row.prepend(check);
+      row.insertBefore(keep, row.querySelector(".updated"));
+      controls.push({item, check, keep});
+    } else {
+      const tag = element("span", "note", item.recommended ? "建议保留 · 只读" : "只读");
+      tag.title = "仅支持个人目录下的下载、桌面、文档和媒体目录。隐藏路径、Git 项目、应用包、链接和未完整展示的组受保护。";
+      row.insertBefore(tag, row.querySelector(".updated"));
+    }
+    box.append(row);
+  }
+  refresh();
+}
+
+$("reviewCopies").onclick = () => {
+  if (busy || !copyChecks.size || copyChecks.size > 500) return;
+  $("copyReviewTitle").textContent = "核对 " + copyChecks.size + " 份副本";
+  const paths = $("copyPaths");
+  paths.replaceChildren();
+  const groups = new Map();
+  for (const {item, keeper} of copyChecks.values()) {
+    if (!groups.has(keeper)) groups.set(keeper, []);
+    groups.get(keeper).push(item);
+  }
+  for (const [keeper, items] of groups) {
+    paths.append(element("div", "retained", "保留　" + keeper.path));
+    for (const item of items) paths.append(element("div", "", "移入　" + item.path));
+  }
+  $("copyReview").showModal();
+  paths.scrollTop = 0;
+};
+
+$("moveCopies").onclick = async () => {
+  if (busy || !copyChecks.size) return;
+  $("copyReview").close();
+  const picks = Array.from(copyChecks.values(), ({item, keeper}) => ({id:item.id, keep:keeper.id}));
+  setBusy(true, "重新核对文件…");
+  try {
+    const result = await call("StoreDuplicates", picks);
+    if (result.cancelled) return;
+    invalidateReports();
+    setBusy(false);
+    openInsight("duplicates");
+    showFileReceipt("store", result);
+  } catch (error) {
+    setBusy(false);
+    openInsight("duplicates");
+    showError(error);
+  } finally {
+    setBusy(false);
+  }
+};
+
+function displayRules(rules) {
+  $("excludeButton").textContent = "排除规则" + (rules.length ? " · " + rules.length : "");
+}
+$("excludeButton").onclick = async () => {
+  if (busy) return;
+  try {
+    const rules = await call("Exclusions");
+    $("excludeText").value = rules.join("\n");
+    $("excludeError").textContent = "";
+    $("excludeDialog").showModal();
+  } catch (error) { showError(error); }
+};
+$("saveExclusions").onclick = async () => {
+  $("saveExclusions").disabled = true;
+  try {
+    const rules = await call("SaveExclusions", $("excludeText").value.split(/\r?\n/));
+    displayRules(rules);
+    $("excludeDialog").close();
+    if (view === "large") await loadFiles();
+    else if (view === "insights") await loadInsight();
+  } catch (error) {
+    $("excludeError").textContent = error?.message || String(error);
+  } finally {
+    $("saveExclusions").disabled = false;
+  }
+};
+
 start().catch(showError);
+call("Exclusions").then(displayRules).catch(showError);

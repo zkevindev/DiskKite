@@ -41,6 +41,7 @@
       </div>
       <div class="actions">
         <span id="status" role="status"></span>
+        <button id="excludeButton" class="subtle" hidden>排除规则</button>
         <button id="stop" class="subtle" hidden><i class="i-close"></i>停止扫描</button>
         <button id="refresh" class="subtle"><i class="i-refresh"></i>重新扫描</button>
       </div>
@@ -64,7 +65,10 @@
       <div class="where" id="insightScope"></div>
       <div class="table-head"><span id="insightSummary" aria-live="polite"></span><span id="insightDetail"></span></div>
       <div class="scroll" id="insightRows"></div>
-      <footer><div class="note" id="insightNote"></div></footer>
+      <footer>
+        <div class="analysisStatus"><div id="copyCount" aria-live="polite"></div><div class="note" id="insightNote"></div></div>
+        <button id="reviewCopies" class="primary" hidden disabled>核对副本…</button>
+      </footer>
     </section>
     <section id="fileView" hidden>
       <div class="scope">
@@ -148,6 +152,20 @@
       </footer>
     </section>
   </main>
+  <dialog id="excludeDialog" aria-labelledby="excludeTitle">
+    <h2 id="excludeTitle">扫描排除规则</h2>
+    <p class="note">仅用于「大文件」和「重复文件」。每行一条，不区分大小写，最多 64 条。</p>
+    <textarea id="excludeText" rows="7" spellcheck="false" placeholder="node_modules&#10;*.zip&#10;项目/备份" aria-label="排除名称或相对路径"></textarea>
+    <p class="note">名称匹配任意层级。含 / 的规则从所选目录开始匹配。* 和 ? 不跨目录。清空后保存可重置。</p>
+    <p id="excludeError" role="alert"></p>
+    <form method="dialog"><button class="subtle">取消</button><button type="button" class="primary" id="saveExclusions">保存并应用</button></form>
+  </dialog>
+  <dialog id="copyReview" aria-labelledby="copyReviewTitle">
+    <h2 id="copyReviewTitle">核对副本</h2>
+    <p class="note">仅移动下方标有「移入」的文件。移入回收区后可恢复，仍占用空间。</p>
+    <div id="copyPaths"></div>
+    <form method="dialog"><button class="subtle">返回</button><button type="button" id="moveCopies" class="primary">移到回收区…</button></form>
+  </dialog>
   <dialog id="manifest" aria-labelledby="manifestTitle">
     <h2 id="manifestTitle">核对待删除文件</h2>
     <p class="note">仅将勾选文件移到废纸篓，保留原目录。清倒废纸篓后才会释放空间。</p>

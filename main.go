@@ -73,6 +73,8 @@ func main() {
 	residuals := flag.Bool("residuals", false, "只读列出疑似卸载残留")
 	history := flag.Bool("history", false, "只读列出本地空间记录")
 	minimum := flag.Int("min-mib", 100, "最低 MiB（--large 默认 100，--duplicates 默认 10）")
+	var excludes []string
+	flag.Func("exclude", "排除名称或相对路径（--large、--duplicates，可重复）", func(s string) error { excludes = append(excludes, s); return nil })
 	flag.Parse()
 	commands := 0
 	for _, enabled := range []bool{*cacheScan, *residuals, *history, *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
@@ -86,7 +88,7 @@ func main() {
 			usesMinimum = true
 		}
 	})
-	if flag.NArg() != 0 || flag.NFlag() > 0 && commands != 1 || usesMinimum && *large == "" && *duplicates == "" {
+	if flag.NArg() != 0 || flag.NFlag() > 0 && commands != 1 || (usesMinimum || len(excludes) > 0) && *large == "" && *duplicates == "" {
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -103,13 +105,13 @@ func main() {
 			if !usesMinimum {
 				*minimum = 10
 			}
-			report, err = scan.Duplicates(ctx, path, *minimum)
+			report, err = scan.Duplicates(ctx, path, *minimum, excludes...)
 		} else if *large != "" {
 			path, absErr := filepath.Abs(*large)
 			if absErr != nil {
 				log.Fatal(absErr)
 			}
-			report, err = largeFiles(ctx, path, *minimum)
+			report, err = largeFiles(ctx, path, *minimum, excludes...)
 		} else if *analyze != "" {
 			path, absErr := filepath.Abs(*analyze)
 			if absErr != nil {

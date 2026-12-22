@@ -26,6 +26,7 @@ const manifestName = "manifest.json"
 var staleFiles = errors.New("文件选择已失效，请重新扫描")
 
 type fileState struct {
+	copies     map[string]copyTicket
 	mu         sync.Mutex
 	generation uint64
 	tickets    map[string]cacheTicket
@@ -34,6 +35,7 @@ type fileState struct {
 }
 
 type recoveryRecord struct {
+	Duplicate    bool `json:",omitempty"`
 	Relative     string
 	File, Parent scan.Stamp
 }
@@ -154,7 +156,7 @@ func (d *Disk) candidate(item Item, path string, now time.Time, parents map[stri
 	if err != nil || !filepath.IsLocal(rel) {
 		return cacheTicket{}, staleFiles
 	}
-	return cacheTicket{record: recoveryRecord{rel, file, parent}, row: FileRow{Path: path, Kind: item.Name, ModifiedAt: file.Modified / 1e6, Bytes: file.Allocated}}, nil
+	return cacheTicket{record: recoveryRecord{Relative: rel, File: file, Parent: parent}, row: FileRow{Path: path, Kind: item.Name, ModifiedAt: file.Modified / 1e6, Bytes: file.Allocated}}, nil
 }
 
 // A view has its own expiring set of tickets. Neither filenames supplied by
@@ -165,6 +167,7 @@ func (d *Disk) ReviewFiles(ctx context.Context, stored bool) (FileReport, error)
 	defer s.mu.Unlock()
 	s.generation++
 	s.tickets = nil
+	s.copies = nil
 	report := FileReport{Items: []FileRow{}}
 	pending := map[string]cacheTicket{}
 	accept := func(t cacheTicket) {
@@ -251,7 +254,13 @@ func (d *Disk) saveBatch(files []cacheTicket) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	err = json.NewEncoder(file).Encode(records)
+	data, err := json.Marshal(records)
+	if err == nil && len(data) > 4<<20 {
+		err = errors.New("恢复清单过大，请减少勾选数量")
+	}
+	if err == nil {
+		_, err = file.Write(data)
+	}
 	if err == nil {
 		err = file.Sync()
 	}
@@ -324,10 +333,16 @@ func (d *Disk) readBatches(ctx context.Context, accept func(cacheTicket)) (int, 
 			}
 			original := filepath.Join(d.home, r.Relative)
 			var kind string
-			for _, item := range d.safeCaches() {
-				if eligible(item, original) {
-					kind = item.Name
-					break
+			if r.Duplicate {
+				if duplicateLocation(r.Relative) {
+					kind = "重复文件"
+				}
+			} else {
+				for _, item := range d.safeCaches() {
+					if eligible(item, original) {
+						kind = item.Name
+						break
+					}
 				}
 			}
 			if kind == "" {
@@ -345,8 +360,13 @@ func confirmFileAction(ctx context.Context, action string, rows []FileRow) (bool
 	if parent == nil {
 		return false, errors.New("只能在应用内确认")
 	}
-	label := map[string]string{"store": "移到回收区", "restore": "恢复到原位置", "trash": "移到系统回收站"}[action]
-	note := map[string]string{"store": "缓存可能需要重新生成或下载。移入后仍占用磁盘空间，可在 DiskKite 中恢复。", "restore": "原目录已变化或存在同名文件时会跳过，不覆盖现有文件。", "trash": "操作后无法在 DiskKite 中恢复。请通过系统回收站管理文件，清空后才会释放空间。"}[action]
+	label := map[string]string{"duplicate": "移到回收区", "store": "移到回收区", "restore": "恢复到原位置", "trash": "移到系统回收站"}[action]
+	note := map[string]string{
+		"duplicate": "仅移动勾选的副本，保留指定文件。云同步目录的变动可能同步到其他设备。移入后仍占用空间，可在回收区恢复。",
+		"store":     "缓存可能需要重新生成或下载。移入后仍占用磁盘空间，可在 DiskKite 中恢复。",
+		"restore":   "原目录已变化或存在同名文件时会跳过，不覆盖现有文件。",
+		"trash":     "操作后无法在 DiskKite 中恢复。请通过系统回收站管理文件，清空后才会释放空间。",
+	}[action]
 	var lines []string
 	var bytes int64
 	for i, row := range rows {
@@ -376,7 +396,7 @@ func (d *Disk) ApplyFiles(ctx context.Context, action string, ids []string) (Fil
 	}
 	seen := map[string]bool{}
 	files := make([]cacheTicket, 0, len(ids))
-	rows := make([]FileRow, 0, len(ids))
+
 	for _, id := range ids {
 		f, ok := s.tickets[id]
 		if !ok || seen[id] || (f.stored == "") != (action == "store") {
@@ -384,7 +404,17 @@ func (d *Disk) ApplyFiles(ctx context.Context, action string, ids []string) (Fil
 		}
 		seen[id] = true
 		files = append(files, f)
-		rows = append(rows, f.row)
+	}
+	return d.applyBatch(ctx, action, files, nil)
+}
+
+// Called with files.mu held. Only the duplicate review can provide a keeper.
+func (d *Disk) applyBatch(ctx context.Context, action string, files []cacheTicket, keepers []copyTicket) (FileOutcome, error) {
+	var result FileOutcome
+	s := &d.files
+	rows := make([]FileRow, len(files))
+	for i, f := range files {
+		rows[i] = f.row
 	}
 	confirm := s.confirm
 	if confirm == nil {
@@ -398,6 +428,7 @@ func (d *Disk) ApplyFiles(ctx context.Context, action string, ids []string) (Fil
 		return FileOutcome{Cancelled: true}, nil
 	}
 	s.tickets = nil
+	s.copies = nil
 	if err := ctx.Err(); err != nil {
 		return result, err
 	}
@@ -411,7 +442,7 @@ func (d *Disk) ApplyFiles(ctx context.Context, action string, ids []string) (Fil
 	defer d.moving.Store(false)
 	batch := ""
 	batches := map[string]bool{}
-	if action == "store" {
+	if action == "store" || action == "duplicate" {
 		batch, err = d.saveBatch(files)
 		if err != nil {
 			return result, err
@@ -426,7 +457,12 @@ func (d *Disk) ApplyFiles(ctx context.Context, action string, ids []string) (Fil
 		if t.stored != "" {
 			batches[filepath.Dir(t.stored)] = true
 		}
-		err := d.applyOne(action, batch, i, t, busy)
+		var err error
+		if action == "duplicate" && !d.verifyPair(ctx, t, keepers[i], busy) {
+			err = errors.New("保留文件或副本已变化、正在使用或无法核实，已跳过。")
+		} else {
+			err = d.applyOne(action, batch, i, t, busy)
+		}
 		if err != nil {
 			if result.Warning == "" {
 				result.Warning = err.Error()
@@ -454,8 +490,10 @@ func (d *Disk) ApplyFiles(ctx context.Context, action string, ids []string) (Fil
 func (d *Disk) applyOne(action, batch string, index int, t cacheTicket, busy func(string) bool) error {
 	original := t.row.Path
 	from, to := t.stored, original
-	if action == "store" {
+	if action == "duplicate" || action == "store" {
 		from, to = original, payload(batch, index, t.record)
+	}
+	if action == "store" {
 		valid := false
 		for _, item := range d.safeCaches() {
 			if !eligible(item, from) {
@@ -473,7 +511,7 @@ func (d *Disk) applyOne(action, batch string, index int, t cacheTicket, busy fun
 		return staleFiles
 	}
 	file, err := scan.Identify(from, false)
-	if err != nil || file != t.record.File || src.Volume != file.Volume {
+	if err != nil || file != t.record.File || src.Volume != file.Volume || action == "duplicate" && src != t.record.Parent {
 		return staleFiles
 	}
 	if busy(from) {
