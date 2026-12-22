@@ -26,8 +26,6 @@ type cacheFile struct {
 	changed   unix.Timespec
 }
 
-const goMarker = "This directory holds cached build artifacts from the Go build system."
-
 func ownedDir(path string, dev int32) (uint64, error) {
 	if err := localDirectory(path, dev); err != nil {
 		return 0, err

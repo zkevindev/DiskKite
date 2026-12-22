@@ -195,7 +195,9 @@ func (d *Disk) TrashSelected(ctx context.Context, ids []string) (TrashReceipt, e
 	if err != nil {
 		return receipt, err
 	}
-	d.moving.Store(true)
+	if !d.moving.CompareAndSwap(false, true) {
+		return receipt, errors.New("另一项操作正在进行")
+	}
 	defer d.moving.Store(false)
 	batch, err := d.newBatch()
 	if err != nil {

@@ -17,6 +17,8 @@ import (
 )
 
 type Disk struct {
+	files        fileState
+	largeChoice  folderChoice
 	choice       folderChoice
 	home, temp   string
 	device       int32

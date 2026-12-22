@@ -32,6 +32,12 @@ func (d *Disk) Platform() string { return runtime.GOOS }
 // Only the native picker can extend the read-only scope. It does not change
 // the built-in locations used by the macOS review and removal code.
 func (d *Disk) ChooseFolder() (Location, error) {
+	return d.choice.pick()
+}
+
+func (d *Disk) ChooseLargeFolder() (Location, error) { return d.largeChoice.pick() }
+
+func (c *folderChoice) pick() (Location, error) {
 	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 		Parent: mygo.FocusedWindow(), Title: "选择只读分析目录", Directory: true,
 	})
@@ -42,9 +48,9 @@ func (d *Disk) ChooseFolder() (Location, error) {
 	if err := scan.CheckPath(path); err != nil {
 		return Location{}, err
 	}
-	d.choice.mu.Lock()
-	d.choice.path = path
-	d.choice.mu.Unlock()
+	c.mu.Lock()
+	c.path = path
+	c.mu.Unlock()
 	return Location{Name: filepath.Base(path) + " · 只读", Path: path}, nil
 }
 
@@ -79,7 +85,7 @@ func (d *Disk) AnalyzeChosen(ctx context.Context, relative string) (Breakdown, e
 }
 
 func (d *Disk) Reveal(path string) error {
-	allowed := contains(d.choice.current(), path)
+	allowed := contains(d.choice.current(), path) || contains(d.largeChoice.current(), path)
 	for _, loc := range d.Locations() {
 		if contains(loc.Path, path) {
 			allowed = true

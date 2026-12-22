@@ -4,6 +4,7 @@ package scan
 
 import (
 	"io/fs"
+	"os"
 	"syscall"
 )
 
@@ -17,4 +18,9 @@ func measure(_, _ string, info fs.FileInfo) (metadata, error) {
 		modifiedAt: info.ModTime().UnixMilli(),
 		linked:     st.Nlink > 1,
 	}, nil
+}
+
+func owned(info fs.FileInfo) bool {
+	st := info.Sys().(*syscall.Stat_t)
+	return st.Uid == uint32(os.Getuid()) && info.Mode().Perm()&0002 == 0
 }

@@ -60,3 +60,7 @@ func measure(root, rel string, _ fs.FileInfo) (metadata, error) {
 		linked:     id.NumberOfLinks > 1,
 	}, nil
 }
+
+func owned(info fs.FileInfo) bool {
+	return info.Sys().(*syscall.Win32FileAttributeData).FileAttributes&windows.FILE_ATTRIBUTE_SYSTEM == 0
+}

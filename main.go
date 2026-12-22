@@ -61,8 +61,22 @@ func main() {
 	analyze := flag.String("analyze", "", "只读统计指定目录，输出 JSON")
 	apps := flag.Bool("apps", false, "列出可分析的应用和数据目录，输出 JSON")
 	app := flag.String("app", "", "按 --apps 中的名称或完整路径只读分析应用，输出 JSON")
+	large := flag.String("large", "", "递归列出指定目录中占用最大的文件")
+	minimum := flag.Int("min-mib", 100, "大文件最低占用（MiB，配合 --large）")
 	flag.Parse()
-	if flag.NArg() != 0 || flag.NFlag() > 1 || (flag.NFlag() > 0 && !*apps && !*scan && *app == "" && *analyze == "") {
+	commands := 0
+	for _, enabled := range []bool{*scan, *apps, *analyze != "", *app != "", *large != ""} {
+		if enabled {
+			commands++
+		}
+	}
+	usesMinimum := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "min-mib" {
+			usesMinimum = true
+		}
+	})
+	if flag.NArg() != 0 || flag.NFlag() > 0 && commands != 1 || usesMinimum && *large == "" {
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -71,7 +85,13 @@ func main() {
 		defer cancel()
 		var report any
 		var err error
-		if *analyze != "" {
+		if *large != "" {
+			path, absErr := filepath.Abs(*large)
+			if absErr != nil {
+				log.Fatal(absErr)
+			}
+			report, err = largeFiles(ctx, path, *minimum)
+		} else if *analyze != "" {
 			path, absErr := filepath.Abs(*analyze)
 			if absErr != nil {
 				log.Fatal(absErr)
@@ -95,11 +115,7 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		out := json.NewEncoder(os.Stdout)
-		out.SetIndent("", "  ")
-		if err := out.Encode(report); err != nil {
-			log.Fatal(err)
-		}
+		printJSON(report)
 		return
 	}
 	disk, err := newDisk()
@@ -135,6 +151,14 @@ func main() {
 		win.Page().LoadHTML(html, "")
 	})
 	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func printJSON(report any) {
+	out := json.NewEncoder(os.Stdout)
+	out.SetIndent("", "  ")
+	if err := out.Encode(report); err != nil {
 		log.Fatal(err)
 	}
 }
