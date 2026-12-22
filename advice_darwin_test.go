@@ -208,3 +208,106 @@ func TestOnlyRecognizedSafeCaches(t *testing.T) {
 		t.Fatal("missed old brew archive")
 	}
 }
+
+func TestTypeReviewUsesOnlyCurrentEligibleFiles(t *testing.T) {
+	d := sampleTrash(t)
+	root := filepath.Join(d.home, "Library/Logs")
+	for i := range 12 {
+		put(t, filepath.Join(root, "Recent", string(rune('a'+i))+".log"), strings.Repeat("x", 65536))
+	}
+	for _, name := range []string{"A/old.log", "B/other.LOG", "A/old.log.gz", "A/settings.db"} {
+		oldSample(t, filepath.Join(root, name))
+	}
+	var index int
+	for i, loc := range d.Locations() {
+		if loc.Path == root {
+			index = i
+			break
+		}
+	}
+	b, err := d.Analyze(t.Context(), index, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	types := map[string]FileType{}
+	for _, group := range b.FileTypes {
+		types[group.Kind] = group
+	}
+	logs := types["logs"]
+	if logs.Count != 14 || logs.Advice == nil || logs.Advice.Count != 2 || logs.Advice.State != "partial" || types["databases"].Advice != nil {
+		t.Fatal(types)
+	}
+	for _, f := range logs.Largest {
+		if filepath.Dir(f.Path) != filepath.Join(root, "Recent") {
+			t.Fatal(f)
+		}
+	}
+	archive := types["archives"].Advice
+	if archive == nil || archive.State != "ready" || archive.Count != 1 {
+		t.Fatal(archive)
+	}
+	id := logs.Advice.ID
+	files, err := d.PreviewTrash([]string{id})
+	if err != nil || len(files) != 2 || files[0].Bytes+files[1].Bytes != logs.Advice.Bytes {
+		t.Fatal(err, files)
+	}
+	var rowID string
+	for _, item := range b.Items {
+		if item.Name == "A" {
+			rowID = item.Advice.ID
+		}
+	}
+	if rowID == "" {
+		t.Fatal("missing row")
+	}
+	for _, ids := range [][]string{{id, id}, {id, rowID}, {rowID, id}, {id, "logs"}, {files[0].ID}} {
+		if _, err := d.PreviewTrash(ids); !errors.Is(err, errSelection) {
+			t.Fatal(ids, err)
+		}
+	}
+	if all, err := d.PreviewTrash([]string{id, archive.ID}); err != nil || len(all) != 3 {
+		t.Fatal(err, all)
+	}
+	if _, err := d.TrashSelected(t.Context(), []string{id}); !errors.Is(err, errSelection) {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if fileKind(f.Path) != "logs" || filepath.Base(filepath.Dir(f.Path)) == "Recent" {
+			t.Fatal(f)
+		}
+	}
+	result, err := d.TrashSelected(t.Context(), []string{files[0].ID})
+	if err != nil || result.Moved != 1 {
+		t.Fatal(err, result)
+	}
+	for _, path := range []string{files[1].Path, filepath.Join(root, "A/old.log.gz"), filepath.Join(root, "A/settings.db"), filepath.Join(root, "Recent/a.log")} {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := d.PreviewTrash([]string{id}); !errors.Is(err, errSelection) {
+		t.Fatal(err)
+	}
+	b, err = d.Analyze(t.Context(), index, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range b.FileTypes {
+		if g.Kind == "logs" {
+			id = g.Advice.ID
+		}
+	}
+	d.choice.path = root
+	chosen, err := d.AnalyzeChosen(t.Context(), "")
+	if err != nil || !chosen.ReadOnly {
+		t.Fatal(err)
+	}
+	for _, g := range chosen.FileTypes {
+		if g.Advice != nil {
+			t.Fatal(g)
+		}
+	}
+	if _, err := d.PreviewTrash([]string{id}); !errors.Is(err, errSelection) {
+		t.Fatal(err)
+	}
+}

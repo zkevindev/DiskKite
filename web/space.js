@@ -48,7 +48,13 @@ function rankedEntries(items, query) {
     .sort((a,b) => b.bytes - a.bytes);
   if (sorted.length <= 15) return sorted;
   const tail = sorted.slice(15);
-  return [...sorted.slice(0,15), {name:"其余 " + tail.length + " 项", more:true,
+  const members = tail.filter(item => item.advice?.id);
+  const advice = members.length ? {
+    state:"partial", count:members.reduce((sum,item) => sum + item.advice.count,0),
+    bytes:members.reduce((sum,item) => sum + item.advice.bytes,0),
+    reason:"仅选择其余项目中通过检查的旧日志和缓存。点击「其余」可在列表中逐项查看判断依据。"
+  } : null;
+  return [...sorted.slice(0,15), {name:"其余 " + tail.length + " 项", more:true, members, advice,
     bytes:tail.reduce((sum, item) => sum + item.bytes, 0)}];
 }
 
@@ -98,6 +104,17 @@ function openType(entry) {
     meta.title = item.path;
     row.append(meta, updateCell(item), element("span","value",format(item.bytes)), revealButton(item.path));
     list.append(row);
+  }
+  const advice = !readOnly() && entry.advice;
+  $("typeAdvice").hidden = readOnly();
+  $("typeAdvice").textContent = advice ? advice.reason : "此类型没有符合清理规则的文件。";
+  $("typeReview").hidden = !advice?.id;
+  if (advice?.id) {
+    $("typeReview").textContent = "查看 " + advice.count + " 个可清理文件…";
+    $("typeReview").onclick = () => {
+      $("typeDialog").close();
+      previewRows([advice.id], false);
+    };
   }
   $("typeDialog").showModal();
   list.scrollTop = 0;
@@ -168,6 +185,8 @@ function renderSpaceChart(query) {
   const types = spaceMode === "types";
   const entries = types ? (breakdown.fileTypes || []).map(t => ({...t,name:typeLabels[t.kind] || t.kind})) :
     rankedEntries(breakdown.items,query);
+  $("chartActions").hidden = readOnly();
+  setReviewRows(readOnly() ? [] : entries.flatMap(entry => entry.members || [entry]));
   const total = entries.reduce((sum,item) => sum + item.bytes,0);
   const count = types ? entries.reduce((sum,t) => sum+t.count,0) : 0;
   const tiles = $("tiles"), ranking = $("ranking");
@@ -225,13 +244,22 @@ function renderSpaceChart(query) {
       tiles.append(mark);
     }
     rank.append(element("span","rankSize",format(entry.bytes)),element("span","rankPct",share(entry.bytes)));
-    ranking.append(rank);
+    if (!readOnly() && entry.advice?.count && (entry.advice.id || entry.members?.length)) {
+      const group = element("div","rankGroup");
+      const actions = element("div","rankReview");
+      const {control,verdict} = reviewControls(entry,entry.members);
+      verdict.replaceChildren("可清理 " + entry.advice.count + " 个 · " + format(entry.advice.bytes));
+      verdict.setAttribute("aria-label", entry.name + " · " + verdict.textContent + "，查看依据");
+      actions.append(control,verdict);
+      group.append(rank,actions);
+      ranking.append(group);
+    } else ranking.append(rank);
     const detail = entry.kind ? entry.count + " 个文件" : entry.more ? "查看列表" : entry.folder ? "进入目录" : "定位文件";
     const label = (entry.path || entry.name) + " · " + format(entry.bytes) + " · " + share(entry.bytes) + " · " + detail;
-    rank.title = label;
+    rank.title = entry.advice?.reason ? label + "\n" + entry.advice.reason : label;
     rank.setAttribute("aria-label",label);
     if (!types) {
-      mark.title = label;
+      mark.title = rank.title;
       mark.setAttribute("aria-label",label);
     }
     const highlight = active => {
@@ -256,6 +284,7 @@ function renderSpaceChart(query) {
 }
 
 function initSpaceChart() {
+  $("chartReview").onclick = previewSelection;
   $("listMode").onclick = () => changeSpaceMode("list");
   $("mapMode").onclick = () => changeSpaceMode("map");
   $("typeMode").onclick = () => changeSpaceMode("types");

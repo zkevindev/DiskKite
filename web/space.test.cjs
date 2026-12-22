@@ -60,3 +60,20 @@ test("ring gaps stay within each category's share, including tiny segments", () 
   });
   assert.ok(Math.abs(offset-2*Math.PI)<1e-12);
 });
+
+test("remaining map entries count and select only eligible rows after filtering", () => {
+  const items = Array.from({length:19}, (_,i) => ({
+    name: (i === 1 ? "excluded" : "archive") + i, bytes:i + 1,
+    advice:i === 2 ? {state:"keep"} : {id:"row-"+i,count:2,bytes:i+1}
+  }));
+  const tail = rankedEntries(items,"").at(-1);
+  assert.equal(tail.bytes,10);
+  assert.equal(tail.advice.bytes,7);
+  assert.equal(tail.advice.count,6);
+  assert.deepEqual(tail.members.map(item => item.advice.id), ["row-3","row-1","row-0"]);
+  const filtered = rankedEntries(items,"archive").at(-1);
+  assert.equal(filtered.advice.bytes,5);
+  assert.equal(filtered.advice.count,4);
+  assert.deepEqual(filtered.members.map(item => item.advice.id), ["row-3","row-0"]);
+  assert.equal(rankedEntries(items.map(item => ({...item,advice:{state:"keep"}})),"").at(-1).advice,null);
+});

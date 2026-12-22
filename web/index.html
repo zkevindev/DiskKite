@@ -163,8 +163,14 @@
           <div id="ranking" aria-label="占用排行"></div>
         </div>
         <div id="chartBottom">
-          <strong id="chartFocus"></strong>
-          <div class="note" id="chartHint"></div>
+          <div class="chartCaption">
+            <strong id="chartFocus"></strong>
+            <div class="note" id="chartHint"></div>
+          </div>
+          <div id="chartActions" hidden>
+            <span id="chartCount" aria-live="polite"></span>
+            <button id="chartReview" class="primary" disabled>核对所选…</button>
+          </div>
         </div>
       </div>
       <footer>
@@ -181,7 +187,11 @@
     <h2 id="typeHeading"></h2>
     <p class="note" id="typeSummary"></p>
     <div id="typeFiles"></div>
-    <form method="dialog"><button class="subtle">关闭</button></form>
+    <p class="note" id="typeAdvice"></p>
+    <form method="dialog">
+      <button class="subtle">关闭</button>
+      <button class="primary" type="button" id="typeReview" hidden>查看可清理文件…</button>
+    </form>
   </dialog>
   <dialog id="excludeDialog" aria-labelledby="excludeTitle">
     <h2 id="excludeTitle">扫描排除规则</h2>

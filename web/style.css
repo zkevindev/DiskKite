@@ -450,3 +450,25 @@ nav button {height:35px}
 @media (prefers-reduced-motion:no-preference) {
   #typeWheel > * {transition:stroke-width .13s ease}
 }
+
+/* Chart controls stay separate from the navigation buttons. */
+.rankGroup {border-bottom:1px solid var(--line);padding-bottom:7px}
+.rankGroup .rankEntry {border-bottom:0;padding-bottom:4px}
+.rankGroup .rankEntry:first-child {padding-top:8px}
+.byType .rankGroup .rankEntry {padding-block:0;height:34px}
+.rankReview {display:flex;align-items:center;gap:7px;padding-inline:6px}
+.rankReview .verdict {width:auto;min-width:0;display:block;line-height:20px;text-align:left;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.rankReview .verdict:hover {text-decoration:underline}
+.rankGroup:has(input:checked) {background:color-mix(in srgb,var(--free) 8%,transparent)}
+#chartBottom {display:flex;align-items:center;gap:14px}
+.chartCaption {flex:1;min-width:0}
+#chartActions {display:flex;align-items:center;gap:12px}
+#chartCount {font-size:12px;font-weight:550}
+#typeAdvice {margin-top:12px}
+#typeDialog form {gap:10px}
+@media (max-width:950px) {
+  #chartBottom:has(#chartActions:not([hidden])) {display:block}
+  #chartActions {justify-content:space-between;margin-top:5px}
+  #chartReview {height:28px}
+  .byType #chartBottom:has(#chartActions:not([hidden]))::before {display:none}
+}

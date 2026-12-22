@@ -13,6 +13,7 @@ import (
 func TestFileKind(t *testing.T) {
 	for name, want := range map[string]string{
 		"some.folder/README": "noExtension", ".env": "noExtension", "a.": "noExtension", "a.tar.GZ": "archives",
+		"mm_20260101.xlog": "logs", "app.CLOG": "logs",
 		"main.go": "code", "片段.MOV": "video", "folder/图像.JpEg": "images", "assets/weights.gguf": "models",
 		"data.sqlite3": "databases", "a.SOMETHING": "other", "file.pdf": "documents", "file.mp3": "audio",
 	} {
@@ -53,6 +54,9 @@ func TestRecursiveTypes(t *testing.T) {
 	sum := r.DirectoryBytes
 	total := 0
 	for _, kind := range r.FileTypes {
+		if kind.Advice != nil {
+			t.Fatal("read-only type received cleanup advice", kind)
+		}
 		sum += kind.Bytes
 		total += kind.Count
 		for i, f := range kind.Largest {

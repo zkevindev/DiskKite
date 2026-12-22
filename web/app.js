@@ -24,7 +24,7 @@ const browsingApps = () => byApp && !folderPath && !$("apps").value;
 const cacheTitle = () => mac ? "工具缓存" : "缓存统计";
 const custom = () => !byApp && $("roots").value === "chosen";
 const readOnly = () => !mac || custom();
-const analysisStatus = () => chartVisible() || readOnly() ? "只读分析" : "智能分析";
+const analysisStatus = () => readOnly() ? "只读分析" : "智能分析";
 let nextMode;
 const parents = [];
 const order = {
@@ -146,7 +146,7 @@ function setBusy(active, text = "") {
   $("refresh").hidden = !$("stop").hidden;
   for (const id of ["refresh", "space", "caches", "roots", "apps", "back", "choose", "eligibleOnly", "query"]) $(id).disabled = active;
   for (const id of ["byFolder", "byApp"]) $(id).disabled = active && !pendingScan;
-  for (const input of document.querySelectorAll("#items input, #directories input")) {
+  for (const input of document.querySelectorAll("#items input, #directories input, #ranking input")) {
     input.disabled = active || input.dataset.locked === "true";
   }
   if (active) $("feedback").hidden = true;
@@ -362,6 +362,13 @@ function renderCatalog() {
   }
 }
 
+function setReviewRows(rows) {
+  matchingRows = rows;
+  const shown = new Set(rows.map(item => item.advice?.id));
+  for (const id of chosenRows) if (!shown.has(id)) chosenRows.delete(id);
+  updateReview();
+}
+
 function updateReview() {
   if (browsingApps()) {
     $("review").hidden = true;
@@ -370,16 +377,23 @@ function updateReview() {
   }
   $("review").hidden = readOnly();
   if (readOnly()) {
-    const bytes = matchingRows.reduce((sum, item) => sum + (item.advice.bytes || 0), 0);
+    const bytes = matchingRows.reduce((sum, item) => sum + (item.advice?.bytes || 0), 0);
     $("reviewCount").textContent = bytes ? "识别到 " + format(bytes) + " 旧缓存 · 仅供查看" :
       "只读分析 · 不会移动或删除文件";
     return;
   }
-  const choices = matchingRows.filter(item => item.advice.id);
+  const choices = matchingRows.filter(item => item.advice?.id);
   const picked = choices.filter(item => chosenRows.has(item.advice.id));
   const list = picked.length ? picked : choices;
   const total = list.reduce((sum, item) => sum + item.advice.bytes, 0);
   const count = list.reduce((sum, item) => sum + item.advice.count, 0);
+  if (chartVisible()) {
+    $("chartReview").hidden = !choices.length;
+    $("chartReview").disabled = busy || !picked.length;
+    $("chartCount").textContent = !choices.length ? "未发现符合清理规则的文件" :
+      (picked.length ? "已选 " : "可清理 ") + count + " 个文件 · " + format(total);
+    return;
+  }
   $("review").disabled = busy || !picked.length;
   $("reviewCount").textContent = !breakdown ? "" : !choices.length ? "当前列表未识别出可删文件" :
     (picked.length ? "已选 " + picked.length + " 项" : "可选 " + choices.length + " 项") +
@@ -390,7 +404,7 @@ function updateReview() {
 
 const verdicts = {candidate: "旧缓存", ready: "可删除", partial: "部分可删", keep: "建议保留", busy: "使用中", unknown: "暂不确定"};
 
-function reviewControls(item) {
+function reviewControls(item, members = [item]) {
   const advice = item.advice;
   const verdict = element("button", "verdict");
   verdict.dataset.level = advice.state;
@@ -401,23 +415,28 @@ function reviewControls(item) {
     if (busy) return;
     $("resultTitle").textContent = verdicts[advice.state] + " · " + item.name;
     $("delta").textContent = advice.reason;
-    $("results").replaceChildren(element("p", "", shorten(item.path)));
+    $("results").replaceChildren();
+    if (item.path) $("results").append(element("p", "", shorten(item.path)));
     if (advice.state === "candidate") $("results").append(element("p", "",
       "匹配 " + advice.count + " 个文件 · " + format(advice.bytes)));
-    if (advice.id) $("results").append(element("p", "", "符合条件 " + advice.count + " 个文件 · " +
+    if (advice.count && advice.state !== "candidate") $("results").append(element("p", "", "符合条件 " + advice.count + " 个文件 · " +
       format(advice.bytes) + "。勾选后可在删除清单中逐个核对。"));
     $("receipt").showModal();
   };
-  const control = advice.id ? element("input") : element("i", "i-lock locked");
+  const ids = members.map(member => member.advice.id).filter(Boolean);
+  const control = ids.length ? element("input") : element("i", "i-lock locked");
   control.title = advice.reason;
-  if (advice.id) {
+  if (ids.length) {
     control.type = "checkbox";
     control.disabled = busy;
-    control.checked = chosenRows.has(advice.id);
+    control.checked = ids.every(id => chosenRows.has(id));
+    control.indeterminate = !control.checked && ids.some(id => chosenRows.has(id));
     control.setAttribute("aria-label", "选择 " + item.name + " 中可删除的文件");
     control.onchange = () => {
-      if (control.checked) chosenRows.add(advice.id);
-      else chosenRows.delete(advice.id);
+      for (const id of ids) {
+        if (control.checked) chosenRows.add(id);
+        else chosenRows.delete(id);
+      }
       updateReview();
     };
   }
@@ -433,13 +452,17 @@ function updateManifest() {
   $("fileTotal").textContent = "已选 " + count + " / " + manifest.length + " 个 · " + format(total);
 }
 
-async function previewSelection() {
-  if (busy || !chosenRows.size) return;
+function previewSelection() {
+  return previewRows(Array.from(chosenRows), true);
+}
+
+async function previewRows(ids, checked) {
+  if (busy || readOnly() || !ids.length) return;
   setBusy(true, "正在生成清单…");
   try {
-    manifest = await call("PreviewTrash", Array.from(chosenRows));
+    manifest = await call("PreviewTrash", ids);
     chosenFiles.clear();
-    for (const file of manifest) chosenFiles.add(file.id);
+    if (checked) for (const file of manifest) chosenFiles.add(file.id);
     const list = $("manifestFiles");
     list.replaceChildren();
     let cursor = 0;
@@ -536,10 +559,7 @@ function renderDirectories(visible = 100) {
   if (chartVisible()) return renderSpaceChart(query);
   const filtered = sorted(breakdown.items.filter(item => (!onlyEligible || item.advice.id || item.advice.state === "candidate") &&
     (item.name.toLowerCase().includes(query) || (breakdown.app && item.path.toLowerCase().includes(query)))), "analysis");
-  matchingRows = filtered;
-  const shown = new Set(filtered.map(item => item.advice.id));
-  for (const id of chosenRows) if (!shown.has(id)) chosenRows.delete(id);
-  updateReview();
+  setReviewRows(filtered);
   $("analyzed").textContent = breakdown.app ? filtered.length + " 个关联位置" + (breakdown.warnings ? " · 部分结果" : "") :
     filtered.length + " 项 · 目录共 " + format(breakdown.bytes);
   if (!filtered.length) {

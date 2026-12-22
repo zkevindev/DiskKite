@@ -17,6 +17,7 @@ type FileType struct {
 	Count   int     `json:"count"`
 	Bytes   int64   `json:"bytes"`
 	Largest largest `json:"largest"`
+	Advice  *Advice `json:"advice,omitempty"`
 }
 
 const typeLimit = 10
@@ -33,7 +34,7 @@ var fileKinds = func() map[string]string {
 		"code":      "go mod sum js jsx mjs cjs ts tsx html css scss vue py ipynb rb php java kt swift c cc cpp h hpp cs rs sh bash zsh ps1 lua dart sql json xml yaml yml toml ini",
 		"databases": "db db3 sqlite sqlite3 mdb accdb parquet",
 		"models":    "gguf safetensors onnx pt pth ckpt tflite mlmodel",
-		"logs":      "log trace",
+		"logs":      "log trace xlog clog",
 	} {
 		for _, ext := range strings.Fields(extensions) {
 			kinds[ext] = kind

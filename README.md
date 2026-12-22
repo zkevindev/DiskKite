@@ -24,7 +24,7 @@ DiskKite 是一款桌面磁盘空间分析与清理工具。你可以从应用�
 
 ## 下载安装
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.8.1**。安装发行包无需 Go、Xcode 或 Node.js。
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.9.0**。安装发行包无需 Go、Xcode 或 Node.js。
 
 | 系统 | Intel / AMD 64 位 | ARM 64 位 | 解压后如何启动 |
 | --- | --- | --- | --- |
@@ -54,6 +54,12 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 在「空间分析」选择目录，点击「空间图」。下图中「旅行视频」占了约三分之一，点进蓝色色块就能继续查找。切到「文件类型」，[环形图](docs/images/file-types.png)会汇总所有子目录中的文件。点一下「视频」，就能查看占用最大的 10 个视频及其位置。[查看图表用法和统计范围](docs/guide.md#空间图与文件类型)
 
 ![空间图示例，左侧色块按空间占比排列，右侧显示目录与文件的占用排行](docs/images/space-map.png)
+
+### 从图表核对可清理文件（macOS）
+
+打开「空间分析 → 用户日志 → 文件类型」。下图中有 3 个日志文件，其中 2 个符合清理规则，共 4.89 MiB。点击绿色文字可查看依据，勾选后点「核对所选…」可逐个查看文件名、路径和修改时间。只有手动确认的文件才会移到废纸篓。
+
+![文件类型视图示例，勾选日志中的 2 个可清理文件](docs/images/file-types.png)
 
 ### 整理一次下载目录
 
@@ -96,10 +102,10 @@ Windows 和 Linux 的「空间分析」只读。macOS 仅在内置位置或应�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.8.1/DiskKite-1.8.1-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.8.1/DiskKite-1.8.1-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.8.1/DiskKite-1.8.1-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.8.1/DiskKite-1.8.1-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.8.1/DiskKite-1.8.1-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.8.1/DiskKite-1.8.1-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.8.1/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.9.0/DiskKite-1.9.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.9.0/DiskKite-1.9.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.9.0/DiskKite-1.9.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.9.0/DiskKite-1.9.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.9.0/DiskKite-1.9.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.9.0/DiskKite-1.9.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.9.0/SHA256SUMS.txt

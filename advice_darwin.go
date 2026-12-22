@@ -26,11 +26,13 @@ type trashFile struct {
 type reviewState struct {
 	version uint64
 	rows    map[string][]trashFile
+	types   map[string][]*trashFile
 }
 
 func (r *reviewState) invalidate() {
 	r.version++
 	r.rows = nil
+	r.types = nil
 }
 
 func (d *Disk) beginReview() uint64 {
@@ -311,6 +313,7 @@ func (d *Disk) assess(ctx context.Context, version uint64, result Breakdown) (Br
 			total += file.Bytes
 		}
 		if total == 0 {
+			delete(rows, id)
 			item.Advice = Advice{State: "busy", Reason: "检测到占用，退出相关应用后重新扫描。"}
 			continue
 		}
@@ -330,6 +333,7 @@ func (d *Disk) assess(ctx context.Context, version uint64, result Breakdown) (Br
 		}
 		item.Advice = Advice{State: state, ID: id, Reason: reason, Count: len(rows[id]), Bytes: total}
 	}
+	types := indexReviewTypes(version, result, rows)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if ctx.Err() != nil {
@@ -339,5 +343,53 @@ func (d *Disk) assess(ctx context.Context, version uint64, result Breakdown) (Br
 		return Breakdown{}, errors.New("本次分析已被新扫描替换")
 	}
 	d.review.rows = rows
+	d.review.types = types
 	return result, nil
+}
+
+// Index the same approved files as the directory list, including candidates
+// outside the ten largest files. Never infer eligibility from an extension.
+func indexReviewTypes(version uint64, result Breakdown, rows map[string][]trashFile) map[string][]*trashFile {
+	if len(result.FileTypes) == 0 || len(rows) == 0 {
+		return nil
+	}
+	byKind := make(map[string][]*trashFile)
+	for _, item := range result.Items {
+		batch := rows[item.Advice.ID]
+		for i := range batch {
+			f := &batch[i]
+			kind := fileKind(f.Path)
+			byKind[kind] = append(byKind[kind], f)
+		}
+	}
+	types := make(map[string][]*trashFile)
+	for i := range result.FileTypes {
+		group := &result.FileTypes[i]
+		files := byKind[group.Kind]
+		if len(files) == 0 {
+			continue
+		}
+		var total int64
+		var kinds []string
+		seen := map[string]bool{}
+		for _, file := range files {
+			total += file.Bytes
+			if !seen[file.Kind] {
+				kinds = append(kinds, file.Kind)
+				seen[file.Kind] = true
+			}
+		}
+		if total == 0 || total > group.Bytes || len(files) > group.Count {
+			continue
+		}
+		state := "partial"
+		if total == group.Bytes && len(files) == group.Count {
+			state = "ready"
+		}
+		id := fmt.Sprintf("type-%d-%d", version, i)
+		group.Advice = &Advice{ID: id, State: state, Count: len(files), Bytes: total,
+			Reason: "仅选择已超过保留期且未检测到占用的" + strings.Join(kinds, "、") + "。范围包括子目录，不限于占用最大的 10 个文件。"}
+		types[id] = files
+	}
+	return types
 }

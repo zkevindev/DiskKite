@@ -34,14 +34,29 @@ func (d *Disk) PreviewTrash(rows []string) ([]trashFile, error) {
 		return nil, errSelection
 	}
 	var files []trashFile
+	// A request belongs to one view. Mixing types and rows could select the same file twice.
+	byType := len(d.review.types[rows[0]]) != 0
 	seen := map[string]bool{}
 	for _, id := range rows {
-		batch := d.review.rows[id]
-		if len(batch) == 0 || seen[id] {
+		if seen[id] {
 			return nil, errSelection
 		}
 		seen[id] = true
-		files = append(files, batch...)
+		if byType {
+			group := d.review.types[id]
+			if len(group) == 0 {
+				return nil, errSelection
+			}
+			for _, f := range group {
+				files = append(files, *f)
+			}
+		} else {
+			batch := d.review.rows[id]
+			if len(batch) == 0 {
+				return nil, errSelection
+			}
+			files = append(files, batch...)
+		}
 	}
 	return files, nil
 }
