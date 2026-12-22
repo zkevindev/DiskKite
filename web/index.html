@@ -9,17 +9,25 @@
 </head>
 <body>
   <aside>
-    <div class="brand drag">DiskKite</div>
+    <div class="brand drag"><span class="brand-dot" aria-hidden="true"></span>DiskKite</div>
     <nav aria-label="工具">
-      <button id="caches" aria-pressed="true"><i class="i-clean"></i>工具缓存</button>
+      <button id="checkup" aria-pressed="true"><i class="i-radar"></i>空间体检</button>
+      <div class="nav-group">分析与查找</div>
       <button id="space" aria-pressed="false"><i class="i-storage"></i>空间分析</button>
       <button id="large" aria-pressed="false"><i class="i-file"></i>大文件</button>
       <button id="insights" aria-pressed="false"><i class="i-search"></i>深度分析</button>
+      <div class="nav-group">清理与恢复</div>
+      <button id="caches" aria-pressed="false"><i class="i-clean"></i>工具缓存</button>
       <button id="safe" aria-pressed="false"><i class="i-check"></i>安全清理</button>
       <button id="bin" aria-pressed="false"><i class="i-trash"></i>回收区</button>
     </nav>
     <div class="disk">
-      <div class="disk-title"><i class="i-drive"></i><b id="volumeName">内置磁盘</b><span id="capacity"></span></div>
+      <div class="disk-title">
+        <i class="i-drive"></i>
+        <b id="volumeName">内置磁盘</b>
+        <select id="volumeSelect" aria-label="切换磁盘卷" hidden></select>
+        <span id="capacity"></span>
+      </div>
       <div class="meter">
         <canvas id="ring" width="480" height="480" aria-hidden="true"></canvas>
         <div><strong id="free">—</strong><small>GiB 可用</small></div>
@@ -29,12 +37,16 @@
         <div><dt id="otherLabel">系统及其他</dt><dd id="others">—</dd></div>
         <div><dt>可用空间</dt><dd id="available">—</dd></div>
       </dl>
+      <button id="analyzeVolume" class="disk-action" hidden>分析此卷 ›</button>
     </div>
-    <div class="privacy"><i class="i-lock"></i>仅在本机处理</div>
+    <div class="privacy">
+      <span><i class="i-lock"></i>仅在本机处理</span>
+      <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.19.0</button>
+    </div>
   </aside>
   <main>
     <header class="drag">
-      <h1 id="heading">工具缓存</h1>
+      <h1 id="heading">空间体检</h1>
       <div id="analysisMode" role="group" aria-label="统计方式" hidden>
         <button id="byFolder" aria-pressed="true">按目录</button>
         <button id="byApp" aria-pressed="false">按应用</button>
@@ -48,6 +60,38 @@
     </header>
     <div id="progress" hidden></div>
     <div id="feedback" role="alert" hidden></div>
+    <section id="checkupView">
+      <div class="checkup-hero">
+        <div class="kpi kpi-accent">
+          <div class="kicker">可核对释放</div>
+          <div class="kpi-value"><strong id="checkupActionable">—</strong><span id="checkupActionableUnit"></span></div>
+          <div class="note" id="checkupActionableSub">正在汇总各类缓存、模型与容器…</div>
+        </div>
+        <div class="kpi">
+          <div class="kicker">隐形与待清空</div>
+          <div class="kpi-value"><strong id="checkupHidden">—</strong><span id="checkupHiddenUnit"></span></div>
+          <div class="note" id="checkupHiddenSub">APFS 可清除、本地备份与回收区</div>
+        </div>
+        <div class="kpi kpi-free">
+          <div class="kicker">内置卷可用</div>
+          <div class="kpi-value"><strong id="checkupFree">—</strong><span id="checkupFreeUnit"></span></div>
+          <div class="note" id="checkupFreeSub">读取容量中…</div>
+        </div>
+      </div>
+      <div class="checkup-bar-wrap">
+        <div id="checkupStrip" aria-hidden="true"></div>
+      </div>
+      <div class="scroll" id="checkupBody">
+        <div class="checkup-grid" id="checkupCards"></div>
+      </div>
+      <footer>
+        <div class="analysisStatus">
+          <div id="checkupSummary">一键并行体检</div>
+          <div class="note">体检完全只读，不会自动删除任何文件。点击任意卡片前往对应页面逐项核对。</div>
+        </div>
+        <button id="checkupSpace" class="subtle">进入空间分析 ›</button>
+      </footer>
+    </section>
     <section id="insightsView" hidden>
       <div class="insight-tabs">
         <div id="insightModes" role="group" aria-label="分析内容">
@@ -116,6 +160,7 @@
         <button id="reviewAI" class="primary" hidden disabled>核对模型…</button>
         <button id="reviewXcode" class="primary" hidden disabled>核对目录…</button>
         <button id="reviewContainers" class="primary" hidden disabled>核对清理…</button>
+        <button id="reviewResiduals" class="primary" hidden disabled>核对残留…</button>
         <button id="reviewCopies" class="primary" hidden disabled>核对副本…</button>
       </footer>
     </section>
@@ -190,7 +235,7 @@
         <button id="fileAction" class="primary" disabled>移到回收区…</button>
       </footer>
     </section>
-    <section id="cleanup">
+    <section id="cleanup" hidden>
       <div class="summary">
         <div>
           <div class="kicker" id="estimateLabel">预计可清理</div>

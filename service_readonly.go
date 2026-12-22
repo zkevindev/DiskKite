@@ -22,6 +22,8 @@ type Disk struct {
 	xcode           xcodeState
 	containers      containerState
 	hidden          hiddenState
+	residuals       residualState
+	volumes         volumeState
 	growthPaths     map[string]bool
 	growthChoice    folderChoice
 	projects        projectState

@@ -71,6 +71,7 @@ func appReport(ctx context.Context, d *Disk, selection string) (Breakdown, error
 
 func main() {
 	cacheScan := flag.Bool("scan", false, "只读统计已识别的本机缓存，输出 JSON")
+	checkup := flag.Bool("checkup", false, "只读执行一键空间体检，汇总主要可释放与隐形空间")
 	analyze := flag.String("analyze", "", "只读统计指定目录，输出 JSON")
 	apps := flag.Bool("apps", false, "列出可分析的应用和数据目录，输出 JSON")
 	app := flag.String("app", "", "按 --apps 中的名称或完整路径只读分析应用，输出 JSON")
@@ -92,7 +93,7 @@ func main() {
 	flag.Func("exclude", "排除名称或相对路径（--large、--duplicates，可重复）", func(s string) error { excludes = append(excludes, s); return nil })
 	flag.Parse()
 	commands := 0
-	for _, enabled := range []bool{*cacheScan, *worktrees != "", *aiModels, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
+	for _, enabled := range []bool{*cacheScan, *checkup, *worktrees != "", *aiModels, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
 		if enabled {
 			commands++
 		}
@@ -176,6 +177,8 @@ func main() {
 				log.Fatal(initErr)
 			}
 			switch {
+			case *checkup:
+				report, err = disk.SpaceCheckup(ctx)
 			case *residuals:
 				report, err = disk.Residuals(ctx)
 			case *developer:
@@ -213,7 +216,7 @@ func main() {
 	mygo.Bind(disk)
 	mygo.App.WhenReady(func() {
 		opts := mygo.WindowOptions{
-			Title: "DiskKite", Width: 972, Height: 685, MinWidth: 810, MinHeight: 570,
+			Title: "DiskKite", Width: 1060, Height: 720, MinWidth: 840, MinHeight: 580,
 			TitleBarStyle:   mygo.TitleBarDefault,
 			BackgroundColor: "light-dark(#ffffff, #202327)",
 			Page:            mygo.PageOptions{DevTools: mygo.DevToolsDisabled},

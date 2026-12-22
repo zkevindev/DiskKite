@@ -60,6 +60,8 @@ jobs:
           node -e 'const r=require("./build/containers.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
           ./build/check.exe --hidden-space > build/hidden.json
           node -e 'const r=require("./build/hidden.json"); if (!r.readOnly || !Array.isArray(r.snapshots) || !Array.isArray(r.backups)) process.exit(1)'
+          ./build/check.exe --checkup > build/checkup.json
+          node -e 'const r=require("./build/checkup.json"); if (!r.readOnly || !Array.isArray(r.categories) || r.categories.length < 4) process.exit(1)'
           ./build/check.exe --projects internal > build/projects.json
           node -e 'const r=require("./build/projects.json"); if (!r.readOnly || r.days!==30 || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
           ./build/check.exe --developer > build/developer.json

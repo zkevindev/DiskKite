@@ -63,6 +63,16 @@ func TestResidualsRequireOldContentsAndMissingApp(t *testing.T) {
 	}
 }
 
+func TestResidualTrashRejectsStaleTickets(t *testing.T) {
+	d := testDisk(t)
+	if _, err := d.TrashResiduals(t.Context(), []string{"invalid"}); err == nil {
+		t.Fatal("accepted invalid residual ticket")
+	}
+	if _, err := d.TrashResiduals(t.Context(), nil); err == nil {
+		t.Fatal("accepted empty residual selection")
+	}
+}
+
 func TestHistoryExplicitBoundedAndCorrupt(t *testing.T) {
 	home := insightDir(t)
 	d := &Disk{home: home}

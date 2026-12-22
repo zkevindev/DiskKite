@@ -31,6 +31,7 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 | 主命令 | 返回内容 |
 | --- | --- |
 | `--scan` | 当前平台已识别的缓存及磁盘容量 |
+| `--checkup` | 一键并行体检，汇总各类可释放空间、回收区与隐形空间，不含文件路径 |
 | `--analyze <目录>` | 指定目录下各项的占用、最近修改时间和递归文件类型汇总 |
 | `--apps` | 可分析的应用名称和路径 |
 | `--app <名称或路径>` | 单个应用及关联位置的占用 |
@@ -91,6 +92,7 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 
 ## 如何检查本地 AI 模型、Xcode、容器与隐形空间
 
+- `./DiskKite --checkup`：只读并行汇总开发缓存、容器、AI 模型、Xcode、疑似残留、回收区与隐形空间，不含文件路径或操作凭据。
 - `./DiskKite --ai-models`：列出 Ollama（含 `bytes` 与独占空间 `exclusiveBytes` 及未引用模型块）、Hugging Face Hub 和 LM Studio 模型，不含操作凭据。
 - `./DiskKite --xcode`：在 macOS 上按 30 天未修改阈值评估 `DerivedData`、`Archives`、`DeviceSupport` 和 `CoreSimulator` 缓存。
 - `./DiskKite --containers`：检测本机容器引擎套接字（OrbStack、Docker Desktop、Colima、Rancher Desktop、Podman）并只读汇总构建缓存、容器和镜像状态。

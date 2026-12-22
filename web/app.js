@@ -11,19 +11,25 @@ let matchingRows = [];
 let report, roots, breakdown;
 let pendingScan;
 let busy = false;
-let view = "cleanup";
+let view = "checkup";
+let checkupReport;
+let volumesList = [];
+let activeVolumePath = "";
+let updateInfo = null;
 let folderPath = "";
 let byApp = false;
 let mac = false;
 let separator = "/";
 let pickedRoot;
+let pickedVolume = null;
 let fileManager = "文件管理器";
 let catalog = [];
 let appQuery = "";
 const browsingApps = () => byApp && !folderPath && !$("apps").value;
 const cacheTitle = () => mac ? "工具缓存" : "缓存统计";
 const custom = () => !byApp && $("roots").value === "chosen";
-const readOnly = () => !mac || custom();
+const analyzingVolume = () => !byApp && $("roots").value === "volume";
+const readOnly = () => !mac || custom() || analyzingVolume();
 const analysisStatus = () => readOnly() ? "只读分析" : "智能分析";
 let nextMode;
 const parents = [];
@@ -144,7 +150,8 @@ function setBusy(active, text = "") {
   $("progress").hidden = !active;
   $("stop").hidden = !active || !pendingScan;
   $("refresh").hidden = !$("stop").hidden;
-  for (const id of ["refresh", "space", "caches", "roots", "apps", "back", "choose", "eligibleOnly", "query", "uninstall"]) $(id).disabled = active;
+  for (const id of ["refresh", "checkup", "checkupSpace", "space", "caches", "roots", "apps", "back", "choose", "eligibleOnly", "query", "uninstall", "volumeSelect", "analyzeVolume"]) $(id).disabled = active;
+  for (const button of document.querySelectorAll(".checkup-card")) button.disabled = active;
   for (const id of ["byFolder", "byApp"]) $(id).disabled = active && !pendingScan;
   for (const input of document.querySelectorAll("#items input, #directories input, #ranking input")) {
     input.disabled = active || input.dataset.locked === "true";
@@ -740,7 +747,7 @@ async function analyze(previous) {
       renderCatalog();
       return;
     }
-    const path = folderPath || (byApp ? $("apps").value : custom() ? pickedRoot.path : roots[$("roots").selectedIndex].path);
+    const path = folderPath || (byApp ? $("apps").value : analyzingVolume() ? pickedVolume.path : custom() ? pickedRoot.path : roots[$("roots").selectedIndex].path);
     $("where").textContent = path;
     $("where").title = path;
     $("showRoot").onclick = () => call("Reveal", path).catch(showError);
@@ -750,6 +757,12 @@ async function analyze(previous) {
       breakdown = previous.breakdown;
     } else if (summary) {
       breakdown = await window.mygo.callWith("Disk.AnalyzeApp", [path], options);
+    } else if (analyzingVolume()) {
+      const base = pickedVolume.path;
+      const prefix = base.endsWith(separator) ? base : base + separator;
+      if (path !== base && !path.startsWith(prefix)) throw new Error("请选择当前卷内的文件夹");
+      const relative = path === base ? "" : path.slice(prefix.length);
+      breakdown = await window.mygo.callWith("Disk.AnalyzeVolume", [base, relative], options);
     } else {
       const prefix = base => base.endsWith(separator) ? base : base + separator;
       const index = byApp ? roots.findIndex(root => path === root.path || path.startsWith(prefix(root.path))) : $("roots").selectedIndex;
@@ -788,16 +801,23 @@ async function switchView(next) {
   resetCopies();
   $("refresh").hidden = false;
   $("feedback").hidden = true;
+  $("checkupView").hidden = next !== "checkup";
   $("cleanup").hidden = next !== "cleanup";
   $("analysis").hidden = next !== "analysis";
   $("insightsView").hidden = next !== "insights";
+  $("checkup").setAttribute("aria-pressed", String(next === "checkup"));
   $("insights").setAttribute("aria-pressed", String(next === "insights"));
   $("fileView").hidden = !fileViews[next];
   for (const id of Object.keys(fileViews)) $(id).setAttribute("aria-pressed", String(next === id));
   $("analysisMode").hidden = next !== "analysis";
   $("caches").setAttribute("aria-pressed", String(next === "cleanup"));
   $("space").setAttribute("aria-pressed", String(next === "analysis"));
-  $("heading").textContent = fileViews[next] || (next === "cleanup" ? cacheTitle() : "空间分析");
+  $("heading").textContent = fileViews[next] || (next === "checkup" ? "空间体检" : next === "cleanup" ? cacheTitle() : "空间分析");
+  if (next === "checkup") {
+    if (!checkupReport) await runCheckup();
+    else $("status").textContent = "体检完成 · " + dateTime(checkupReport.scannedAt);
+    return;
+  }
   if (next === "insights") {
     $("heading").textContent = "深度分析";
     return openInsight(insightMode);
@@ -813,6 +833,189 @@ async function switchView(next) {
     else $("status").textContent = scanStatus();
   }
 }
+
+const checkupIcons = {safe:"i-check", docker:"i-docker", aimodels:"i-ai", xcode:"i-xcode", residuals:"i-warn", bin:"i-trash", hidden:"i-radar"};
+
+function renderCheckup(data) {
+  checkupReport = data;
+  showVolume(data.volume);
+  const [aNum, aUnit] = format(data.actionableBytes).split(" ");
+  $("checkupActionable").textContent = aNum;
+  $("checkupActionableUnit").textContent = aUnit;
+  const activeCount = data.categories.filter(c => !c.infoOnly && c.actionableBytes > 0).length;
+  $("checkupActionableSub").textContent = activeCount ? activeCount + " 类项目有可核对空间" : "各类可清理项目已较为整洁";
+
+  const [hNum, hUnit] = format(data.hiddenBytes).split(" ");
+  $("checkupHidden").textContent = hNum;
+  $("checkupHiddenUnit").textContent = hUnit;
+  $("checkupHiddenSub").textContent = mac ? "APFS 可清除、本地备份与回收区" : "DiskKite 回收区待清空占用";
+
+  const [fNum, fUnit] = format(data.volume.available).split(" ");
+  $("checkupFree").textContent = fNum;
+  $("checkupFreeUnit").textContent = fUnit;
+  const pct = data.volume.total ? Math.round(100 * data.volume.available / data.volume.total) : 0;
+  $("checkupFreeSub").textContent = "总容量 " + format(data.volume.total) + " · 剩余 " + pct + "%";
+
+  const strip = $("checkupStrip");
+  strip.replaceChildren();
+  const barItems = data.categories.filter(c => (c.infoOnly ? c.totalBytes : c.actionableBytes) > 0);
+  const barSum = barItems.reduce((sum, c) => sum + (c.infoOnly ? c.totalBytes : c.actionableBytes), 0);
+  for (const c of barItems) {
+    const val = c.infoOnly ? c.totalBytes : c.actionableBytes;
+    const seg = element("span");
+    seg.dataset.key = c.key;
+    seg.style.flex = String(val / barSum);
+    seg.title = c.title + " · " + format(val);
+    strip.append(seg);
+  }
+
+  const grid = $("checkupCards");
+  grid.replaceChildren();
+  for (const cat of data.categories) {
+    const val = cat.infoOnly ? cat.totalBytes : cat.actionableBytes;
+    const card = element("button", "checkup-card");
+    card.dataset.key = cat.key;
+    const top = element("div", "checkup-card-top");
+    const icon = element("span", "icon");
+    icon.append(element("i", checkupIcons[cat.key] || "i-storage"));
+    const titleBox = element("div", "checkup-card-title");
+    titleBox.append(element("b", "", cat.title));
+    const badge = element("span", "checkup-card-badge" + (cat.infoOnly ? " info" : ""),
+      cat.infoOnly ? "诊断 / 暂存" : val > 0 ? "可核对" : "整洁");
+    top.append(icon, titleBox, badge);
+
+    const sizeEl = element("div", "checkup-card-size" + (val === 0 ? " zero" : ""), val > 0 ? format(val) : "暂无可释放项");
+    const subEl = element("div", "checkup-card-sub", cat.subtitle);
+    const foot = element("div", "checkup-card-foot");
+    const extra = !cat.infoOnly && cat.totalBytes > cat.actionableBytes ? "总占用 " + format(cat.totalBytes) : "";
+    foot.append(element("span", "note", extra), element("span", "", cat.actionLabel + " ›"));
+
+    card.append(top, sizeEl, subEl, foot);
+    card.onclick = () => jumpFromCheckup(cat);
+    grid.append(card);
+  }
+  $("checkupSummary").textContent = "上次体检 " + dateTime(data.scannedAt, true) + (data.warnings ? " · " + data.warnings + " 处跳过" : "");
+}
+
+async function jumpFromCheckup(cat) {
+  if (busy) return;
+  if (cat.targetView === "insights") {
+    if (cat.targetMode) insightMode = cat.targetMode;
+    if (cat.targetSub && $("trendMode")) $("trendMode").value = cat.targetSub;
+    return switchView("insights");
+  }
+  return switchView(cat.targetView);
+}
+
+async function runCheckup() {
+  if (busy) return;
+  pendingScan = new AbortController();
+  setBusy(true, "正在并行执行空间体检…");
+  $("checkupCards").replaceChildren(element("div", "placeholder", "正在汇总开发缓存、容器镜像、AI 模型、Xcode、残留与隐形空间…"));
+  try {
+    const data = await window.mygo.callWith("Disk.SpaceCheckup", [], {signal: pendingScan.signal});
+    renderCheckup(data);
+    loadVolumes();
+  } catch (error) {
+    if (!pendingScan?.signal.aborted) {
+      $("checkupCards").replaceChildren(element("div", "placeholder", "体检未完成，点击右上角「重新扫描」重试。"));
+      showError(error);
+    }
+  } finally {
+    pendingScan = undefined;
+    setBusy(false, checkupReport ? "体检完成 · " + dateTime(checkupReport.scannedAt) : "");
+  }
+}
+
+async function loadVolumes() {
+  try {
+    const list = await call("Volumes");
+    if (!Array.isArray(list) || !list.length) return;
+    volumesList = list;
+    const select = $("volumeSelect");
+    const previous = activeVolumePath || list[0].path;
+    select.replaceChildren();
+    for (const v of list) {
+      select.add(new Option(v.name, v.path));
+    }
+    const chosen = list.find(v => v.path === previous) || list[0];
+    activeVolumePath = chosen.path;
+    select.value = chosen.path;
+    const multi = list.length > 1;
+    $("volumeName").hidden = multi;
+    select.hidden = !multi;
+    showSelectedVolume(chosen);
+  } catch {}
+}
+
+function showSelectedVolume(vol) {
+  if (!vol) return;
+  activeVolumePath = vol.path;
+  $("volumeName").textContent = vol.name;
+  $("usedLabel").textContent = vol.builtin && mac ? "数据卷" : "已用空间";
+  $("otherLabel").textContent = vol.builtin && mac ? "系统及其他" : "保留及其他";
+  showVolume({total: vol.total, data: vol.data, available: vol.available});
+  $("analyzeVolume").hidden = vol.builtin;
+}
+
+$("volumeSelect").onchange = () => {
+  const vol = volumesList.find(v => v.path === $("volumeSelect").value);
+  if (vol) showSelectedVolume(vol);
+};
+
+$("analyzeVolume").onclick = async () => {
+  const vol = volumesList.find(v => v.path === activeVolumePath);
+  if (!vol || busy) return;
+  pickedVolume = vol;
+  byApp = false;
+  $("byFolder").setAttribute("aria-pressed", "true");
+  $("byApp").setAttribute("aria-pressed", "false");
+  $("roots").hidden = false;
+  $("choose").hidden = false;
+  $("apps").hidden = true;
+  if (!roots) {
+    roots = await call("Locations");
+    roots.forEach((root, index) => $("roots").add(new Option(root.name, index)));
+  }
+  $("roots").querySelector('option[value="volume"]')?.remove();
+  $("roots").add(new Option(vol.name + " · 外接卷只读", "volume"));
+  $("roots").value = "volume";
+  parents.length = 0;
+  folderPath = "";
+  breakdown = undefined;
+  if (view !== "analysis") return switchView("analysis");
+  return analyze();
+};
+
+async function checkUpdates(manual = false) {
+  const badge = $("versionBadge");
+  if (manual && updateInfo?.hasUpdate && updateInfo.url) {
+    call("OpenReleasePage", updateInfo.url).catch(showError);
+    return;
+  }
+  if (manual) badge.textContent = "检查中…";
+  try {
+    const info = await call("CheckUpdate");
+    updateInfo = info;
+    if (info.hasUpdate) {
+      badge.textContent = "有新版 v" + info.latest + " ↗";
+      badge.classList.add("has-update");
+      badge.title = "点击前往 GitHub Releases 下载 v" + info.latest;
+    } else if (manual) {
+      badge.textContent = "已是最新";
+      setTimeout(() => { badge.textContent = "v" + info.current; }, 2200);
+    }
+  } catch {
+    if (manual) {
+      badge.textContent = "检查失败";
+      setTimeout(() => { badge.textContent = "v" + (updateInfo?.current || "1.19.0"); }, 2200);
+    }
+  }
+}
+
+$("versionBadge").onclick = () => checkUpdates(true);
+$("checkup").onclick = () => switchView("checkup");
+$("checkupSpace").onclick = () => switchView("analysis");
 
 async function clean() {
   if (busy || !selected.size) return;
@@ -875,6 +1078,7 @@ $("all").onchange = () => {
 $("caches").onclick = () => switchView("cleanup");
 $("space").onclick = () => switchView("analysis");
 $("refresh").onclick = () => {
+  if (view === "checkup") return runCheckup();
   if (view === "insights") return loadInsight();
   if (fileViews[view]) return loadFiles();
   if (view === "cleanup") return scan();
@@ -951,17 +1155,20 @@ async function start() {
   const reveal = "在" + fileManager + "中显示当前目录";
   $("showRoot").title = reveal;
   $("showRoot").setAttribute("aria-label", reveal);
-  call("Volume").then(showVolume).catch(showError);
   $("xcode").hidden = !mac;
   $("trendHidden").hidden = !mac;
-  if (mac) return scan();
-  document.body.classList.add("portable");
-  $("volumeName").textContent = "个人目录所在卷";
-  $("usedLabel").textContent = "已用空间";
-  $("otherLabel").textContent = "保留及其他";
-  $("caches").replaceChildren(element("i", "i-clean"), cacheTitle());
-  $("estimateLabel").textContent = "已识别缓存";
-  $("allLabel").textContent = "缓存来源";
-  $("clean").hidden = $("all").hidden = true;
-  return switchView("analysis");
+  call("AppVersion").then(v => { $("versionBadge").textContent = "v" + v; }).catch(() => {});
+  loadVolumes();
+  checkUpdates(false);
+  if (!mac) {
+    document.body.classList.add("portable");
+    $("volumeName").textContent = "个人目录所在卷";
+    $("usedLabel").textContent = "已用空间";
+    $("otherLabel").textContent = "保留及其他";
+    $("caches").replaceChildren(element("i", "i-clean"), cacheTitle());
+    $("estimateLabel").textContent = "已识别缓存";
+    $("allLabel").textContent = "缓存来源";
+    $("clean").hidden = $("all").hidden = true;
+  }
+  return runCheckup();
 }

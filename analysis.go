@@ -116,7 +116,10 @@ func (d *Disk) Reveal(path string) error {
 	d.hidden.mu.Lock()
 	hiddenPath := d.hidden.visible[path]
 	d.hidden.mu.Unlock()
-	allowed := growthPath || worktreePath || aiPath || xcodePath || hiddenPath || contains(d.projects.root.current(), path) || contains(d.choice.current(), path) || contains(d.largeChoice.current(), path) || contains(d.duplicateChoice.current(), path)
+	d.residuals.mu.Lock()
+	residualPath := d.residuals.visible[path]
+	d.residuals.mu.Unlock()
+	allowed := growthPath || worktreePath || aiPath || xcodePath || hiddenPath || residualPath || d.volumeAllowed(path) || contains(d.projects.root.current(), path) || contains(d.choice.current(), path) || contains(d.largeChoice.current(), path) || contains(d.duplicateChoice.current(), path)
 	for _, loc := range d.Locations() {
 		if contains(loc.Path, path) {
 			allowed = true

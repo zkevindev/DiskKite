@@ -14,6 +14,7 @@ function setInsightBusy(active) {
   $("reviewAI").disabled = active || !aiChecks.size || aiChecks.size > 10;
   $("reviewXcode").disabled = active || !xcodeChecks.size || xcodeChecks.size > 10;
   $("reviewContainers").disabled = active || !containerChecks.size || containerChecks.size > 20;
+  $("reviewResiduals").disabled = active || !residualChecks.size || residualChecks.size > 10;
   if (view === "insights" && insightMode === "projects" && !projectRoot) $("refresh").hidden = true;
   for (const id of ["trendMode", "growthAction", "growthReset", "growthClear", "growthFilter"]) $(id).disabled = active;
   if (view === "insights" && trackingGrowth()) $("refresh").hidden = true;
@@ -33,6 +34,7 @@ function openInsight(mode) {
   resetAI();
   resetXcode();
   resetContainers();
+  resetResiduals();
   for (const id of insightModes) $(id).setAttribute("aria-pressed", String(id === mode));
   $("duplicateMinimum").hidden = $("chooseDuplicates").hidden = mode !== "duplicates";
   $("projectTools").hidden = $("chooseProjects").hidden = $("reviewProjects").hidden = mode !== "projects";
@@ -40,6 +42,7 @@ function openInsight(mode) {
   $("reviewAI").hidden = mode !== "aimodels";
   $("xcodeTools").hidden = $("reviewXcode").hidden = mode !== "xcode";
   $("dockerTools").hidden = $("reviewContainers").hidden = mode !== "docker";
+  $("reviewResiduals").hidden = mode !== "residuals";
   $("trendMode").hidden = mode !== "history";
   $("recordSpace").hidden = mode !== "history" || trackingGrowth() || viewingHidden();
   $("growthAction").hidden = !trackingGrowth();
@@ -51,7 +54,7 @@ function openInsight(mode) {
     aimodels: "识别 Ollama、Hugging Face Hub 与 LM Studio 本地模型。共用权重块自动保留，移到系统回收站可恢复。",
     docker: "通过本机容器引擎套接字读取镜像、停止的容器与构建缓存。运行中容器与数据卷受保护，清理不经过回收站。",
     xcode: "识别 DerivedData、归档、设备调试符号与模拟器缓存。移到废纸篓后可恢复，请先退出 Xcode 与模拟器。",
-    residuals: "安装位置可能不在检查范围内，目录也可能含有个人数据。请先核实归属，切勿据此直接删除。",
+    residuals: "仅列出未匹配到安装记录且至少 30 天未修改的缓存/日志目录。勾选核对后移到系统回收站，清倒前可恢复。",
     history: viewingHidden()
       ? "只读诊断 APFS 可清除空间、本地快照、iOS 备份与废纸篓占用，不修改系统快照或备份。"
       : "仅在点击「记录当前容量」时保存时间、总容量和可用空间。最近 90 条记录保存在本机 ~/.diskkite/space.json。"
@@ -128,14 +131,80 @@ function showDuplicates(result) {
   }
 }
 
+const residualChecks = new Map();
+
+function resetResiduals() {
+  residualChecks.clear();
+  $("reviewResiduals").disabled = true;
+}
+
+function updateResidualCount() {
+  const count = residualChecks.size;
+  const bytes = Array.from(residualChecks.values()).reduce((total, item) => total + item.bytes, 0);
+  $("copyCount").textContent = count > 10 ? "每次最多移入 10 个目录，请减少勾选" :
+    count ? "已选 " + count + " 个疑似残留 · " + format(bytes) : "";
+  $("reviewResiduals").disabled = busy || !count || count > 10;
+}
+
 function showResiduals(result) {
+  residualChecks.clear();
+  updateResidualCount();
+  const ready = result.items.filter(item => item.id).length;
   $("insightSummary").textContent = "疑似残留 " + result.count + " 项 · " + format(result.bytes);
-  $("insightDetail").textContent = "最近修改　 /　 占用空间";
-  if (!result.count) return placeholder("insightRows", "已核实的目录中未发现符合条件的项目。");
+  $("insightDetail").textContent = ready ? "可核对 " + ready + " 项 · 移到系统回收站" : "最近修改　 /　 占用空间";
+  if (!result.count) return placeholder("insightRows", "已核实的目录中未发现超过 30 天未修改的疑似残留。");
   for (const item of result.items) {
-    $("insightRows").append(insightRow(item, item.path.split(separator).pop() + " · " + item.kind));
+    const row = element("div", "row projectRow");
+    if (item.id) {
+      const check = element("input");
+      check.type = "checkbox";
+      check.setAttribute("aria-label", "选择 " + item.path);
+      check.onchange = () => {
+        if (check.checked) residualChecks.set(item.id, item);
+        else residualChecks.delete(item.id);
+        updateResidualCount();
+      };
+      row.append(check);
+    } else {
+      row.append(element("i", "i-lock"));
+    }
+    const text = element("div", "identity");
+    const nameLine = element("span", "name");
+    nameLine.append(element("span", "tagPill", item.kind), item.path.split(separator).pop());
+    text.append(nameLine, element("span", "path", shorten(item.path)));
+    text.title = item.path;
+    row.append(text, updateCell(item), element("span", "value", format(item.bytes)), revealButton(item.path));
+    $("insightRows").append(row);
   }
 }
+
+$("reviewResiduals").onclick = () => {
+  if (busy || !residualChecks.size || residualChecks.size > 10) return;
+  openReviewModal({
+    title: "核对 " + residualChecks.size + " 个疑似残留目录",
+    intro: "请再次确认对应应用已卸载且目录内不含个人数据。确认后会重新核验已安装应用列表与文件占用。",
+    foot: "将整目录移到系统回收站。清倒回收站前可按原路径恢复。",
+    button: "移到系统回收站…",
+    lines: Array.from(residualChecks.values(), item => "[" + item.kind + "] " + item.path + "　" + format(item.bytes)),
+    onConfirm: async () => {
+      setBusy(true, "重新核对残留目录…");
+      let result;
+      try {
+        result = await call("TrashResiduals", Array.from(residualChecks.keys()));
+      } catch (error) {
+        setBusy(false);
+        await loadInsight();
+        showError(error);
+        return;
+      }
+      setBusy(false);
+      if (result.cancelled) return;
+      invalidateReports();
+      await loadInsight();
+      showTrashReceipt("疑似残留清理结果", result, "已移到系统回收站");
+    }
+  });
+};
 
 function spaceDelta(delta) {
   return (delta > 0 ? "+" : delta < 0 ? "−" : "") + format(Math.abs(delta));
@@ -257,6 +326,7 @@ async function loadInsight(save = false) {
   resetAI();
   resetXcode();
   resetContainers();
+  resetResiduals();
   if (trackingGrowth()) return growthTask("load");
   const worktrees = insightMode === "worktrees";
   if (worktrees && !worktreeRoot) return openInsight(insightMode);
@@ -308,7 +378,7 @@ async function loadInsight(save = false) {
         aimodels ? "Disk.AIModels" :
         docker ? "Disk.Containers" :
         xcode ? "Disk.XcodeStorage" :
-        duplicates ? "Disk.DuplicateFiles" : "Disk.Residuals";
+        duplicates ? "Disk.DuplicateFiles" : "Disk.ReviewResiduals";
       const args = projects ? [projectDays] :
         xcode ? [xcodeDays] :
         duplicates ? [Number($("duplicateMinimum").value)] : [];
@@ -329,7 +399,7 @@ async function loadInsight(save = false) {
     if (!stopped) showError(error);
   } finally {
     pendingScan = undefined;
-    const doneLabel = hidden ? "只读诊断" : history ? "本机记录" : (duplicates || projects || worktrees || aimodels || docker || xcode) ? "" : "只读分析";
+    const doneLabel = hidden ? "只读诊断" : history ? "本机记录" : "";
     setBusy(false, doneLabel);
   }
 }

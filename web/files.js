@@ -555,7 +555,7 @@ async function applyFiles(action, ids = Array.from(fileChecks)) {
 }
 
 function invalidateReports() {
-  report = breakdown = undefined;
+  report = breakdown = checkupReport = undefined;
   parents.length = 0;
   folderPath = "";
   selected.clear();
