@@ -1,11 +1,14 @@
 let insightMode = "duplicates";
 let duplicateRoot = "";
-const insightModes = ["duplicates", "residuals", "history"];
+const insightModes = ["duplicates", "projects", "residuals", "history"];
 
 function setInsightBusy(active) {
-  for (const id of ["insights", ...insightModes, "chooseDuplicates", "duplicateMinimum", "recordSpace"]) {
+  for (const id of ["insights", ...insightModes, "chooseDuplicates", "duplicateMinimum", "recordSpace", "chooseProjects", "projectOnly"]) {
     $(id).disabled = active;
   }
+  for (const button of $("projectAges").children) button.disabled = active;
+  $("reviewProjects").disabled = active || !projectChecks.size || projectChecks.size > 10;
+  if (view === "insights" && insightMode === "projects" && !projectRoot) $("refresh").hidden = true;
   $("excludeButton").disabled = active;
   $("reviewCopies").disabled = active || !copyChecks.size || copyChecks.size > 500;
   if (view === "insights" && insightMode === "duplicates" && !duplicateRoot) $("refresh").hidden = true;
@@ -16,14 +19,26 @@ function openInsight(mode) {
   insightMode = mode;
   $("excludeButton").hidden = mode !== "duplicates";
   resetCopies();
+  resetProjects();
   for (const id of insightModes) $(id).setAttribute("aria-pressed", String(id === mode));
   $("duplicateMinimum").hidden = $("chooseDuplicates").hidden = mode !== "duplicates";
+  $("projectTools").hidden = $("chooseProjects").hidden = $("reviewProjects").hidden = mode !== "projects";
   $("recordSpace").hidden = mode !== "history";
   $("insightNote").textContent = {
     duplicates: "优先保留无副本后缀、修改较新、路径较短的文件。请逐组核对，默认不勾选。",
+    projects: "按项目与产物的最近修改时间筛选。整目录移到系统回收站，可能需要重装依赖或重新构建。",
     residuals: "安装位置可能不在检查范围内，目录也可能含有个人数据。请先核实归属，切勿据此直接删除。",
     history: "仅在点击「记录当前容量」时保存时间、总容量和可用空间。最近 90 条记录保存在本机 ~/.diskkite/space.json。"
   }[mode];
+  if (mode === "projects" && !projectRoot) {
+    setBusy(false);
+    $("feedback").hidden = true;
+    $("insightScope").textContent = "仅扫描所选目录，不执行项目脚本";
+    $("insightSummary").textContent = "项目依赖与构建产物";
+    $("insightDetail").textContent = "";
+    placeholder("insightRows", "选择项目或工作目录，检查 node_modules、.venv、target 和 build。");
+    return;
+  }
   if (mode === "duplicates") {
     setBusy(false);
     $("feedback").hidden = true;
@@ -136,11 +151,14 @@ function showHistory(points) {
 async function loadInsight(save = false) {
   if (busy) return;
   resetCopies();
+  resetProjects();
+  const projects = insightMode === "projects";
+  if (projects && !projectRoot) return openInsight(insightMode);
   const duplicates = insightMode === "duplicates";
   const history = insightMode === "history";
   if (duplicates && !duplicateRoot) return openInsight(insightMode);
   const source = mac ? "应用缓存和日志" : separator === "\\" ? "Windows 应用包数据" : "Flatpak 数据";
-  $("insightScope").textContent = duplicates ? duplicateRoot : history ?
+  $("insightScope").textContent = projects ? projectRoot : duplicates ? duplicateRoot : history ?
     $("volumeName").textContent + " · 折线按记录顺序从左到右，明细按最新优先" :
     source + " · 未匹配到已安装应用，且至少 30 天未修改";
   $("insightSummary").textContent = "正在读取…";
@@ -149,15 +167,16 @@ async function loadInsight(save = false) {
   list.replaceChildren();
   list.scrollTop = 0;
   if (!history) pendingScan = new AbortController();
-  setBusy(true, history ? "读取容量…" : duplicates ? "正在查重…" : "核对应用…");
+  setBusy(true, history ? "读取容量…" : projects ? "正在检查项目…" : duplicates ? "正在查重…" : "核对应用…");
   try {
     if (history) {
       showHistory(await call(save ? "RecordSpace" : "SpaceHistory"));
       await call("Volume").then(showVolume).catch(showError);
     } else {
-      const result = await window.mygo.callWith(duplicates ? "Disk.DuplicateFiles" : "Disk.Residuals",
-        duplicates ? [Number($("duplicateMinimum").value)] : [], {signal:pendingScan.signal});
-      if (duplicates) showDuplicates(result);
+      const result = await window.mygo.callWith(projects ? "Disk.ProjectFolders" : duplicates ? "Disk.DuplicateFiles" : "Disk.Residuals",
+        projects ? [projectDays] : duplicates ? [Number($("duplicateMinimum").value)] : [], {signal:pendingScan.signal});
+      if (projects) showProjects(result);
+      else if (duplicates) showDuplicates(result);
       else showResiduals(result);
       if (result.warnings) showError("有 " + result.warnings + " 项无法核实，结果可能不完整。");
     }
@@ -168,7 +187,7 @@ async function loadInsight(save = false) {
     if (!stopped) showError(error);
   } finally {
     pendingScan = undefined;
-    setBusy(false, history ? "本机记录" : duplicates ? "" : "只读分析");
+    setBusy(false, history ? "本机记录" : duplicates || projects ? "" : "只读分析");
   }
 }
 
@@ -335,6 +354,134 @@ $("saveExclusions").onclick = async () => {
   } finally {
     $("saveExclusions").disabled = false;
   }
+};
+
+let projectRoot = "";
+let projectDays = 30;
+let projectReport;
+const projectChecks = new Map();
+
+function resetProjects() {
+  projectReport = undefined;
+  projectChecks.clear();
+  $("projectPaths").replaceChildren();
+  $("reviewProjects").disabled = true;
+}
+
+$("chooseProjects").onclick = async () => {
+  setBusy(true);
+  try {
+    const folder = await call("ChooseProjectFolder");
+    if (!folder.path) return;
+    projectRoot = folder.path;
+    $("projectOnly").checked = false;
+  } catch (error) {
+    showError(error);
+    return;
+  } finally {
+    setBusy(false);
+  }
+  return loadInsight();
+};
+
+for (const button of $("projectAges").children) {
+  button.onclick = () => {
+    if (busy || projectDays === Number(button.dataset.days)) return;
+    projectDays = Number(button.dataset.days);
+    for (const b of $("projectAges").children) b.setAttribute("aria-pressed", String(b === button));
+    if (projectRoot) return loadInsight();
+  };
+}
+
+function updateProjectCount() {
+  const count = projectChecks.size;
+  const bytes = Array.from(projectChecks.values()).reduce((total, item) => total + item.bytes, 0);
+  $("copyCount").textContent = count > 10 ? "每次最多移动 10 个目录，请减少勾选" :
+    count ? "已选 " + count + " 个目录 · " + format(bytes) : "";
+  $("reviewProjects").disabled = busy || !count || count > 10;
+}
+
+function showProjects(report) {
+  projectReport = report;
+  projectChecks.clear();
+  updateProjectCount();
+  const list = $("insightRows");
+  list.replaceChildren();
+  list.scrollTop = 0;
+  const ready = report.items.filter(item => item.id);
+  const visible = $("projectOnly").checked ? ready : report.items;
+  $("insightSummary").textContent = "共 " + report.items.length + " 个目录 · " + format(report.bytes);
+  $("insightDetail").textContent = "可核对 " + ready.length + " 个 · " + format(report.eligibleBytes);
+  if (!visible.length) {
+    placeholder("insightRows", report.items.length ? "没有符合当前条件的目录，可取消「仅看可核对」查看原因。" : "没有找到常见依赖或构建目录。");
+  }
+  for (const item of visible) {
+    const row = element("div", "row projectRow");
+    const name = item.project.split(separator).pop() + " / " + item.path.split(separator).pop();
+    if (item.id) {
+      const check = element("input");
+      check.type = "checkbox";
+      check.setAttribute("aria-label", "选择 " + item.path);
+      check.onchange = () => {
+        if (check.checked) projectChecks.set(item.id, item);
+        else projectChecks.delete(item.id);
+        updateProjectCount();
+      };
+      row.append(check);
+    } else {
+      row.append(element("i", "i-lock"));
+    }
+    const text = element("div", "identity");
+    text.append(element("span", "name", name), element("span", "path", shorten(item.path)));
+    text.title = item.path;
+    const meta = element("div", "projectMeta");
+    const reason = item.kind === "未确认" ? item.reason : item.kind + " · " + item.reason;
+    meta.append(element("span", item.id ? "ready" : "", reason),
+      element("time", "", "最近修改 " + dateTime(Math.max(item.modifiedAt, item.projectAt))));
+    meta.title = "项目修改 " + dateTime(item.projectAt, true) + "\n产物修改 " + dateTime(item.modifiedAt, true);
+    row.append(text, meta, element("span", "value", format(item.bytes)), revealButton(item.path));
+    list.append(row);
+  }
+}
+$("projectOnly").onchange = () => { if (projectReport) showProjects(projectReport); };
+
+$("reviewProjects").onclick = () => {
+  if (busy || !projectChecks.size || projectChecks.size > 10) return;
+  $("projectTitle").textContent = "核对 " + projectChecks.size + " 个完整目录";
+  const paths = $("projectPaths");
+  paths.replaceChildren();
+  for (const item of projectChecks.values()) paths.append(element("div", "", item.path + "　" + format(item.bytes)));
+  $("projectReview").showModal();
+  paths.scrollTop = 0;
+};
+
+$("trashProjects").onclick = async () => {
+  if (busy || !projectChecks.size) return;
+  $("projectReview").close();
+  setBusy(true, "重新核对项目…");
+  let result;
+  try {
+    result = await call("TrashProjects", Array.from(projectChecks.keys()));
+  } catch (error) {
+    setBusy(false);
+    await loadInsight();
+    showError(error);
+    return;
+  }
+  setBusy(false);
+  if (result.cancelled) return;
+  invalidateReports();
+  await loadInsight();
+  $("resultTitle").textContent = "项目清理结果";
+  $("delta").textContent = "已移到系统回收站 " + result.moved.length + " 个 · " + format(result.bytes) +
+    "　跳过 " + result.skipped.length + " 个";
+  const details = $("results");
+  details.replaceChildren();
+  if (result.moved.length) details.append(element("p", "", "可从系统回收站恢复。清空前仍占用空间。"));
+  for (const path of result.moved) details.append(element("p", "", "已移入　" + path));
+  if (result.skipped.length) details.append(element("p", "warning", "目录有变动、可能在使用或系统无法移入，请检查后重试。"));
+  for (const path of result.skipped) details.append(element("p", "", "已跳过　" + path));
+  $("receipt").showModal();
 };
 
 initSpaceChart();

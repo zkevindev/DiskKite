@@ -17,6 +17,7 @@ import (
 )
 
 type Disk struct {
+	projects         projectState
 	duplicateChoice  folderChoice
 	files            fileState
 	largeChoice      folderChoice

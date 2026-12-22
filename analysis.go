@@ -101,7 +101,7 @@ func (d *Disk) AnalyzeChosen(ctx context.Context, relative string) (Breakdown, e
 }
 
 func (d *Disk) Reveal(path string) error {
-	allowed := contains(d.choice.current(), path) || contains(d.largeChoice.current(), path) || contains(d.duplicateChoice.current(), path)
+	allowed := contains(d.projects.root.current(), path) || contains(d.choice.current(), path) || contains(d.largeChoice.current(), path) || contains(d.duplicateChoice.current(), path)
 	for _, loc := range d.Locations() {
 		if contains(loc.Path, path) {
 			allowed = true

@@ -26,7 +26,7 @@ DiskKite 是一款桌面磁盘空间分析与清理工具。你可以从应用�
 
 > **升级提醒**　从 v1.12.0 起，DiskKite 不再读取更早版本的回收区清单。需要找回旧文件时，请先用原版本恢复。新版不会迁移或删除旧文件。
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.14.0**。安装发行包无需 Go、Xcode 或 Node.js。
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.15.0**。安装发行包无需 Go、Xcode 或 Node.js。
 
 | 系统 | Intel / AMD 64 位 | ARM 64 位 | 解压后如何启动 |
 | --- | --- | --- | --- |
@@ -49,6 +49,7 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 | 下载目录里有哪些大文件？ | 大文件 | 组合筛选类型、大小和修改时间，手动核对后移入回收区 |
 | 哪些文件内容相同？ | 深度分析 → 重复文件 | 核对相同内容的文件，指定保留项，批量移走副本 |
 | 卸载应用后还留下了什么？ | 深度分析 → 疑似残留 | 查看至少 30 天未修改、未匹配到安装记录的目录，仅供核实 |
+| 旧项目的依赖和构建产物占了多少？ | 深度分析 → 项目清理 | 按项目和产物的修改时间筛选，逐个核对后移到系统回收站 |
 | 构建缓存能清理多少？ | 安全清理 | 按工具比较占用，筛选 7、30 或 90 天未修改的缓存 |
 | 刚才移走的文件怎么找回？ | 回收区 → 查看最近一批 | 检查原路径，整批恢复或挑选部分文件 |
 | 清理前后差了多少？ | 深度分析 → 空间趋势 | 前后各点一次「记录当前容量」，对比可用空间变化 |
@@ -80,6 +81,14 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 ![安全清理示例，按 7 天未修改筛选后，六类工具中有九个文件可以核对](docs/images/developer-caches.png)
 
 三个系统都支持 Go、npm、Python 的 pip 和 Gradle。macOS 还支持 Xcode 模块缓存与 Homebrew 下载包。需要保留最近一个月的缓存时，切换到「30 天」即可。[查看识别规则和恢复步骤](docs/guide.md#安全清理与恢复)
+
+### 清理搁置项目的依赖和构建产物
+
+打开「深度分析 → 项目清理」，选择存放代码的工作目录。DiskKite 会列出 `node_modules`、`.venv`、`target` 和 `build` 的占用。比如依赖已经半年没变，但昨天还改过源码，这个项目就会标为「项目近期有改动」，不能勾选。
+
+![项目清理示例，六个目录中有三个通过 30 天筛选，用户勾选了一个 Node.js 依赖目录](docs/images/projects.png)
+
+可切换 30、90 或 180 天。确认目录能重建后，再手动勾选并核对完整路径。**移动的是整个目录，包括手动加入的文件。** 需要恢复时请打开系统回收站或废纸篓。[查看判断依据](docs/guide.md#项目清理)
 
 ### 整理长期未修改的大文件
 
@@ -121,6 +130,7 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 | 操作入口 | 文件去向 | 如何恢复 |
 | --- | --- | --- |
 | 大文件、安全清理、重复文件 | DiskKite 回收区 | 在「回收区」恢复原位，重启后仍可操作 |
+| 深度分析 → 项目清理 | 系统回收站或废纸篓中的完整目录 | 在系统中恢复到对应项目下 |
 | 回收区 → 移到系统回收站 | 系统回收站或废纸篓 | 通过系统管理，DiskKite 不再提供恢复 |
 | macOS 按应用 → 卸载应用 | 系统废纸篓中的独立项目 | 清倒前可在访达中按原路径移回 |
 | macOS 空间分析 → 删除所选 | 系统废纸篓中的独立批次目录 | 清倒前可按原路径手动移回 |
@@ -143,10 +153,10 @@ Windows 和 Linux 的「空间分析」只读。macOS 仅在内置位置或应�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.14.0/DiskKite-1.14.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.14.0/DiskKite-1.14.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.14.0/DiskKite-1.14.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.14.0/DiskKite-1.14.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.14.0/DiskKite-1.14.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.14.0/DiskKite-1.14.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.14.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.15.0/DiskKite-1.15.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.15.0/DiskKite-1.15.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.15.0/DiskKite-1.15.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.15.0/DiskKite-1.15.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.15.0/DiskKite-1.15.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.15.0/DiskKite-1.15.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.15.0/SHA256SUMS.txt

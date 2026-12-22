@@ -52,6 +52,7 @@
       <div class="scope">
         <div id="insightModes" role="group" aria-label="分析内容">
           <button id="duplicates" aria-pressed="true">重复文件</button>
+          <button id="projects" aria-pressed="false">项目清理</button>
           <button id="residuals" aria-pressed="false">疑似残留</button>
           <button id="history" aria-pressed="false">空间趋势</button>
         </div>
@@ -60,13 +61,24 @@
           <option value="100">≥ 100 MiB</option><option value="1024">≥ 1 GiB</option>
         </select>
         <button id="chooseDuplicates" class="subtle">选择目录…</button>
+        <button id="chooseProjects" class="subtle" hidden>选择目录…</button>
         <button id="recordSpace" class="primary" hidden>记录当前容量</button>
       </div>
       <div class="where" id="insightScope"></div>
+      <div id="projectTools" hidden>
+        <span>至少未修改</span>
+        <div id="projectAges" role="group" aria-label="项目和产物至少未修改天数">
+          <button data-days="30" aria-pressed="true">30 天</button>
+          <button data-days="90" aria-pressed="false">90 天</button>
+          <button data-days="180" aria-pressed="false">180 天</button>
+        </div>
+        <label><input id="projectOnly" type="checkbox">仅看可核对</label>
+      </div>
       <div class="table-head"><span id="insightSummary" aria-live="polite"></span><span id="insightDetail"></span></div>
       <div class="scroll" id="insightRows"></div>
       <footer>
         <div class="analysisStatus"><div id="copyCount" aria-live="polite"></div><div class="note" id="insightNote"></div></div>
+        <button id="reviewProjects" class="primary" hidden disabled>核对目录…</button>
         <button id="reviewCopies" class="primary" hidden disabled>核对副本…</button>
       </footer>
     </section>
@@ -303,6 +315,13 @@
       <button class="subtle" id="largeBack">返回</button>
       <button type="button" id="moveLarge" class="primary">移到回收区…</button>
     </form>
+  </dialog>
+  <dialog id="projectReview" aria-labelledby="projectTitle">
+    <h2 id="projectTitle">核对项目目录</h2>
+    <p class="note">将移动整个目录，包括手动添加的文件。请先确认能重新安装依赖或构建，并退出相关工具。</p>
+    <div id="projectPaths"></div>
+    <p class="note">请从系统回收站恢复。清空系统回收站后才会释放空间。</p>
+    <form method="dialog"><button class="subtle" autofocus>返回</button><button type="button" id="trashProjects" class="primary">移到系统回收站…</button></form>
   </dialog>
   <dialog id="copyReview" aria-labelledby="copyReviewTitle">
     <h2 id="copyReviewTitle">核对副本</h2>

@@ -74,6 +74,7 @@ func main() {
 	large := flag.String("large", "", "递归列出指定目录中占用最大的文件")
 	duplicates := flag.String("duplicates", "", "按大小和 SHA-256 对指定目录查重")
 	residuals := flag.Bool("residuals", false, "只读列出疑似卸载残留")
+	projects := flag.String("projects", "", "只读查找项目依赖和构建产物，默认核对 30 天未修改的目录")
 	developer := flag.Bool("developer", false, "只读汇总开发工具缓存及 7、30、90 天未修改的候选项，不含文件路径")
 	recovery := flag.Bool("recovery", false, "只读汇总回收区占用、存放时间和异常，不含文件路径")
 	history := flag.Bool("history", false, "只读列出本地空间记录")
@@ -82,7 +83,7 @@ func main() {
 	flag.Func("exclude", "排除名称或相对路径（--large、--duplicates，可重复）", func(s string) error { excludes = append(excludes, s); return nil })
 	flag.Parse()
 	commands := 0
-	for _, enabled := range []bool{*cacheScan, *residuals, *history, *recovery, *developer, *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
+	for _, enabled := range []bool{*cacheScan, *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
 		if enabled {
 			commands++
 		}
@@ -102,7 +103,13 @@ func main() {
 		defer cancel()
 		var report any
 		var err error
-		if *duplicates != "" {
+		if *projects != "" {
+			path, absErr := filepath.Abs(*projects)
+			if absErr != nil {
+				log.Fatal(absErr)
+			}
+			report, err = scan.Projects(ctx, path, 30)
+		} else if *duplicates != "" {
 			path, absErr := filepath.Abs(*duplicates)
 			if absErr != nil {
 				log.Fatal(absErr)
