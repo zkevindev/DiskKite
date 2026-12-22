@@ -61,9 +61,10 @@ func (d *Disk) ReviewResiduals(ctx context.Context) (FileReport, error) {
 	}
 	s.visible = map[string]bool{}
 	s.tickets = map[string]residualTicket{}
+	protected := d.protectedChecker()
 	for i, item := range r.Items {
 		s.visible[item.Path] = true
-		if !contains(d.home, item.Path) || scan.CheckPath(item.Path) != nil || hasGitDir(item.Path) {
+		if !contains(d.home, item.Path) || scan.CheckPath(item.Path) != nil || hasGitDir(item.Path) || (protected != nil && protected(item.Path)) {
 			continue
 		}
 		stamp, err := scan.Identify(item.Path, true)
@@ -156,12 +157,13 @@ func (d *Disk) TrashResiduals(ctx context.Context, ids []string) (ProjectResult,
 	if trash == nil {
 		trash = mygo.Shell.TrashItem
 	}
+	protected := d.protectedChecker()
 	out.Moved = []string{}
 	out.Skipped = []string{}
 	for _, ticket := range chosen {
 		p := ticket.row.Path
 		current, ok := stillMissing[p]
-		if !ok || current.ModifiedAt != ticket.row.ModifiedAt || ctx.Err() != nil || !contains(d.home, p) || scan.CheckPath(p) != nil || hasGitDir(p) {
+		if !ok || current.ModifiedAt != ticket.row.ModifiedAt || ctx.Err() != nil || !contains(d.home, p) || scan.CheckPath(p) != nil || hasGitDir(p) || (protected != nil && protected(p)) {
 			out.Skipped = append(out.Skipped, p)
 			continue
 		}

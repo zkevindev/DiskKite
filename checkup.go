@@ -52,7 +52,7 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		cat      CheckupCategory
 		warnings int
 	}
-	slots := make([]slot, 7)
+	slots := make([]slot, 8)
 	var wg sync.WaitGroup
 
 	// 0: Developer caches (7-day actionable)
@@ -254,6 +254,36 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 			}
 		}()
 	}
+
+	// 7: IDE, test browsers & Android caches
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		r, _, err := scanIDECaches(ctx, d.home, d.protectedChecker())
+		if err != nil {
+			slots[7].warnings = 1
+			return
+		}
+		ready := 0
+		for _, item := range r.Items {
+			if item.Eligible {
+				ready++
+			}
+		}
+		sub := "未发现 JetBrains、Playwright、编辑器或 Gradle Wrapper 缓存"
+		if len(r.Items) > 0 {
+			sub = fmt.Sprintf("共 %d 项 · 其中 %d 项可核对移到系统回收站", len(r.Items), ready)
+		}
+		slots[7] = slot{
+			ok: true, warnings: r.Warnings,
+			cat: CheckupCategory{
+				Key: "idecaches", Title: "IDE 与测试工具缓存", Subtitle: sub,
+				TargetView: "insights", TargetMode: "idecaches",
+				ActionableBytes: r.EligibleBytes, TotalBytes: r.Bytes,
+				Count: ready, ActionLabel: "去核对缓存",
+			},
+		}
+	}()
 
 	wg.Wait()
 	if err := ctx.Err(); err != nil {

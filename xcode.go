@@ -65,13 +65,21 @@ func (d *Disk) XcodeStorage(ctx context.Context, days int) (XcodeReport, error) 
 	s.days = days
 	s.visible = map[string]bool{}
 	s.tickets = map[string]xcodeTicket{}
+	protected := d.protectedChecker()
+	report.EligibleBytes = 0
 	for i, t := range tickets {
 		s.visible[t.item.Path] = true
+		if t.item.Eligible && protected != nil && protected(t.item.Path) {
+			report.Items[i].Eligible = false
+			report.Items[i].Reason = "已加入永久保护"
+			continue
+		}
 		if t.item.Eligible {
 			id := rand.Text()
 			t.item.ID = id
 			s.tickets[id] = t
 			report.Items[i].ID = id
+			report.EligibleBytes += t.item.Bytes
 			report.ReadOnly = false
 		}
 	}
@@ -144,11 +152,12 @@ func (d *Disk) TrashXcode(ctx context.Context, ids []string) (ProjectResult, err
 	if trash == nil {
 		trash = mygo.Shell.TrashItem
 	}
+	protected := d.protectedChecker()
 	out.Moved = []string{}
 	out.Skipped = []string{}
 	for _, ticket := range chosen {
 		p := ticket.item.Path
-		if ctx.Err() != nil || !contains(d.home, p) || scan.CheckPath(p) != nil {
+		if ctx.Err() != nil || !contains(d.home, p) || scan.CheckPath(p) != nil || (protected != nil && protected(p)) {
 			out.Skipped = append(out.Skipped, p)
 			continue
 		}

@@ -48,11 +48,19 @@ func (d *Disk) ProjectFolders(ctx context.Context, days int) (scan.ProjectReport
 	}
 	s.days = days
 	s.tickets = map[string]scan.ProjectItem{}
+	protected := d.protectedChecker()
+	r.EligibleBytes = 0
 	for i, item := range r.Items {
+		if item.Eligible && protected != nil && (protected(item.Path) || protected(item.Project)) {
+			r.Items[i].Eligible = false
+			r.Items[i].Reason = "已加入永久保护"
+			continue
+		}
 		if item.Eligible {
 			id := rand.Text()
 			s.tickets[id] = item
 			r.Items[i].ID = id
+			r.EligibleBytes += item.Bytes
 		}
 	}
 	r.ReadOnly = len(s.tickets) == 0
@@ -148,10 +156,11 @@ func (d *Disk) TrashProjects(ctx context.Context, ids []string) (ProjectResult, 
 	if trash == nil {
 		trash = mygo.Shell.TrashItem
 	}
+	protected := d.protectedChecker()
 	out.Moved = []string{}
 	out.Skipped = []string{}
 	for _, item := range items {
-		if current[item.Path] != item || item.Recheck(ctx, busy) != nil || ctx.Err() != nil || trash(item.Path) != nil {
+		if (protected != nil && (protected(item.Path) || protected(item.Project))) || current[item.Path] != item || item.Recheck(ctx, busy) != nil || ctx.Err() != nil || trash(item.Path) != nil {
 			out.Skipped = append(out.Skipped, item.Path)
 			continue
 		}

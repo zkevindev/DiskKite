@@ -42,7 +42,7 @@
     <div class="privacy">
       <span><i class="i-lock"></i>仅在本机处理</span>
       <div class="privacy-actions">
-        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.20.0</button>
+        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.21.0</button>
         <button id="settingsBtn" class="settings-trigger" aria-pressed="false" title="偏好设置" aria-label="偏好设置"><i class="i-settings"></i></button>
       </div>
     </div>
@@ -92,6 +92,8 @@
           <div id="checkupSummary">一键并行体检</div>
           <div class="note">体检完全只读，不会自动删除任何文件。点击任意卡片前往对应页面逐项核对。</div>
         </div>
+        <button id="exportCheckupMd" class="subtle">导出 Markdown…</button>
+        <button id="exportCheckupJson" class="subtle">导出 JSON…</button>
         <button id="checkupSpace" class="subtle">进入空间分析 ›</button>
       </footer>
     </section>
@@ -100,6 +102,16 @@
         <div class="settings-section">
           <h2 class="settings-heading">外观与显示</h2>
           <div class="settings-card">
+            <div class="setting-row">
+              <div class="setting-info">
+                <strong>界面语言</strong>
+                <span class="note">切换简体中文或英文界面</span>
+              </div>
+              <div id="setLang" class="seg" role="group" aria-label="界面语言">
+                <button data-value="zh" aria-pressed="true">简体中文</button>
+                <button data-value="en" aria-pressed="false">English</button>
+              </div>
+            </div>
             <div class="setting-row">
               <div class="setting-info">
                 <strong>主题外观</strong>
@@ -179,6 +191,13 @@
                 <span class="note" id="setExclusionsSummary">用于「大文件」和「重复文件」，当前 0 条规则</span>
               </div>
               <button id="setEditExclusions" class="subtle">编辑规则…</button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <strong>永久保护路径</strong>
+                <span class="note" id="setProtectedSummary">加入保护的目录在项目清理、AI 模型、IDE 缓存、Xcode 和疑似残留中始终锁定</span>
+              </div>
+              <button id="setManageProtected" class="subtle">管理保护路径…</button>
             </div>
           </div>
         </div>
@@ -265,6 +284,7 @@
           <button id="worktrees" aria-pressed="false">Git 工作树</button>
           <button id="aimodels" aria-pressed="false">AI 模型</button>
           <button id="docker" aria-pressed="false">容器镜像</button>
+          <button id="idecaches" aria-pressed="false">IDE 与测试</button>
           <button id="xcode" aria-pressed="false" hidden>Xcode</button>
           <button id="residuals" aria-pressed="false">疑似残留</button>
           <button id="history" aria-pressed="false">空间趋势</button>
@@ -289,6 +309,9 @@
         </div>
         <div id="dockerTools" class="inlineTools" hidden>
           <label><input id="dockerOnly" type="checkbox">仅看可清理</label>
+        </div>
+        <div id="ideTools" class="inlineTools" hidden>
+          <label><input id="ideOnly" type="checkbox">仅看可核对</label>
         </div>
         <select id="trendMode" aria-label="空间趋势统计范围" hidden>
           <option value="volume">磁盘容量</option><option value="folders">目录变化</option>
@@ -323,6 +346,7 @@
         <button class="subtle" id="growthClear" hidden>清除基准…</button>
         <button id="reviewProjects" class="primary" hidden disabled>核对目录…</button>
         <button id="reviewAI" class="primary" hidden disabled>核对模型…</button>
+        <button id="reviewIDE" class="primary" hidden disabled>核对缓存…</button>
         <button id="reviewXcode" class="primary" hidden disabled>核对目录…</button>
         <button id="reviewContainers" class="primary" hidden disabled>核对清理…</button>
         <button id="reviewResiduals" class="primary" hidden disabled>核对残留…</button>
@@ -599,6 +623,23 @@
       <button id="cancelReview" type="button" class="subtle">取消</button>
       <button id="trash" type="button" class="primary">移到废纸篓…</button>
     </form>
+  </dialog>
+  <dialog id="protectedDialog" aria-labelledby="protectedTitle">
+    <h2 id="protectedTitle">永久保护路径</h2>
+    <p class="note">已保护的目录及其子目录在「项目清理」「AI 模型」「IDE 与测试」「Xcode」与「疑似残留」中自动锁定，无法勾选移走。</p>
+    <div id="protectedList"></div>
+    <form method="dialog">
+      <button type="button" id="addProtectedBtn" class="subtle">添加目录…</button>
+      <button class="primary" id="closeProtectedBtn" autofocus>完成</button>
+    </form>
+  </dialog>
+  <dialog id="paletteDialog" aria-label="快速跳转">
+    <div class="palette-head">
+      <i class="i-search"></i>
+      <input id="paletteInput" type="search" placeholder="快速跳转到页面、外接卷或操作… (⌘K)" autocomplete="off" spellcheck="false">
+      <kbd>Esc</kbd>
+    </div>
+    <div id="paletteList" role="listbox"></div>
   </dialog>
   <dialog id="receipt" aria-labelledby="resultTitle">
     <h2 id="resultTitle">清理结果</h2>

@@ -7,6 +7,7 @@
 <p align="center"><strong>看清磁盘空间去了哪里，决定哪些文件值得保留。</strong></p>
 <p align="center">macOS · Windows · Linux　|　本机分析 · 无需登录 · 无需 API 密钥</p>
 <p align="center">
+  <a href="README.en.md">English</a>　·　
   <a href="#下载安装">下载安装</a>　·　
   <a href="#快速上手">快速上手</a>　·　
   <a href="#核心功能一览">核心功能</a>　·　
@@ -26,7 +27,14 @@ DiskKite 是一款面向日常用户与开发者的跨平台桌面磁盘空间�
 
 ## 下载安装
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)，或直接下载 **v1.20.0**。安装发行包无需 Go、Xcode 或 Node.js。
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)，或直接下载 **v1.21.0**。安装发行包无需 Go、Xcode 或 Node.js。
+
+macOS 也支持通过 Homebrew Cask 安装与升级：
+
+```sh
+brew tap zkevindev/diskkite https://github.com/zkevindev/DiskKite
+brew install --cask zkevindev/diskkite/diskkite
+```
 
 | 系统 | Intel / AMD 64 位 | ARM 64 位 | 解压后如何启动 |
 | --- | --- | --- | --- |
@@ -57,9 +65,10 @@ DiskKite 是一款面向日常用户与开发者的跨平台桌面磁盘空间�
 | --- | --- | --- |
 | 本地大模型权重占了多少空间？ | 深度分析 → AI 模型 | 识别 Ollama（区分共用/独占权重块与孤立块）、Hugging Face 与 LM Studio，移到系统回收站 |
 | Docker / OrbStack 镜像和构建层占了多少？ | 深度分析 → 容器镜像 | 连接本机容器引擎套接字，清理闲置构建层、已停止容器与未使用镜像，保护运行中容器与数据卷 |
+| JetBrains、Playwright 或编辑器缓存占了多少？ | 深度分析 → IDE 与测试 | 识别 JetBrains 旧版本缓存、Playwright/Puppeteer/Electron 浏览器、VS Code/Cursor 孤立工作区与 Gradle Wrapper |
 | Xcode 衍生数据、归档和设备符号占了多少？ | 深度分析 → Xcode（macOS） | 按全部 / 30 / 90 天筛选 DerivedData、Archives、DeviceSupport 和模拟器缓存，移到废纸篓 |
 | 哪些 Git 工作树还占着空间？ | 深度分析 → Git 工作树 | 支持单仓库或整个代码工作区扫描，展示忽略目录明细，移除干净工作树或失效登记 |
-| 旧项目的依赖和构建产物占了多少？ | 深度分析 → 项目清理 | 按项目与产物修改时间筛选 `node_modules`、`.venv`、`target` 和 `build`，核对后移到系统回收站 |
+| 旧项目的依赖和构建产物占了多少？ | 深度分析 → 项目清理 | 筛选 `node_modules`、`.next`、`.turbo`、`.venv`/`venv`、`Pods`、`.build`、`target`、`build` 等现代产物 |
 | 各类包管理器和构建缓存能清多少？ | 安全清理 | 按 7 / 30 / 90 天筛选 Go、npm、pnpm、Bun、pip、uv、Cargo、Gradle、CocoaPods、Homebrew 等缓存 |
 
 ### 日常文件清理与恢复
@@ -112,9 +121,13 @@ DiskKite 是一款面向日常用户与开发者的跨平台桌面磁盘空间�
 
 ![安全清理示例，按 7 天未修改筛选后按工具展示已识别和可移入占用](docs/images/developer-caches.png)
 
-- **项目清理**（「深度分析 → 项目清理」）：按 30 / 90 / 180 天筛选搁置项目的 `node_modules`、`.venv`、`target` 和 `build`。只要源码近期修改过，哪怕依赖很久没变也会自动受保护。确认后整目录移入系统回收站。[查看判断依据](docs/guide.md#项目清理)
+- **项目清理**（「深度分析 → 项目清理」）：按 30 / 90 / 180 天筛选搁置项目的 `node_modules`、`.next`、`.nuxt`、`.turbo`、`.vite`、`dist`、`.venv`/`venv`、`.pytest_cache`、`.ruff_cache`、CocoaPods `Pods`、SwiftPM `.build`、Flutter `.dart_tool`/`build`、Cargo/Maven `target`、Gradle/CMake `build` 与 .NET `obj`。只要源码近期修改过，哪怕依赖很久没变也会自动受保护。确认后整目录移入系统回收站。[查看判断依据](docs/guide.md#项目清理)
 
-![项目清理示例，六个目录中有三个通过 30 天筛选，用户勾选了一个 Node.js 依赖目录](docs/images/projects.png)
+![项目清理示例，展示 Node.js、Next.js、Cargo、Python 等项目产物筛选](docs/images/projects.png)
+
+- **IDE 与测试工具缓存**（「深度分析 → IDE 与测试」）：识别 JetBrains 升级后残留的旧版本缓存、Playwright / Puppeteer / Electron 测试浏览器、VS Code / Cursor / Windsurf 缓存与原项目已删除的孤立工作区、Gradle Wrapper 历史包及 Android AVD 镜像占用（AVD 保持只读）。
+
+![IDE 与测试工具缓存示例，展示 JetBrains 旧版缓存、Playwright 浏览器、孤立工作区与只读 Android 模拟器镜像](docs/images/ide-caches.png)
 
 ### 空间图、文件类型与应用存储分析
 
@@ -132,18 +145,22 @@ DiskKite 是一款面向日常用户与开发者的跨平台桌面磁盘空间�
 - **空间趋势**：手动记录目录、应用或项目产物基准，几天后一键对比[占用增减变化](docs/images/growth.png)。
 - **回收区与整批恢复**：随时查看[回收区占用明细](docs/images/recovery-details.png)或[按批次恢复原位](docs/images/recovery-batch.png)，遇到原路径同名冲突会自动提示并保留两份文件。
 
-### 偏好设置、权限与本地数据
+### 偏好设置、永久保护白名单、快捷键与双语
 
-点击侧栏右下角的齿轮图标打开「设置」，可切换浅色/深色主题、二进制（`GiB`）或与访达一致的十进制（`GB`）单位、启动默认页、各视图默认筛选阈值以及全局排除规则；也可一键关闭启动自动检查更新实现完全离线运行，或查看 macOS 完全磁盘访问权限状态与本地数据目录。
+点击侧栏右下角齿轮图标（或按 `⌘,` / `Ctrl+,`）打开「设置」，支持：
+- **中英文双语切换**（简体中文 / English）、**浅色 / 深色 / 跟随系统主题**、**二进制（`GiB`）或访达十进制（`GB`）单位**、启动默认页与默认筛选天数；
+- **永久保护路径白名单**：将重要目录加锁，在项目清理、AI 模型、IDE 缓存、Xcode 与疑似残留中自动禁止勾选；
+- **完全离线开关与 macOS 权限状态**：可关闭启动更新检查实现零网络运行，查看完全磁盘访问权限状态并管理本地数据；
+- **全局命令面板（`⌘K` / `Ctrl+K`）与报告导出**：随时搜索直达任意页面或外接卷，在「空间体检」一键导出脱敏 Markdown / JSON 报告。
 
-![DiskKite 设置页面示例，包含主题外观、空间单位、默认阈值、离线隐私开关与本机数据管理](docs/images/settings.png)
+![DiskKite 设置页面示例，包含语言、主题外观、空间单位、默认阈值、永久保护路径与离线隐私开关](docs/images/settings.png)
 
 ## 清理后，文件去了哪里？
 
 | 操作入口 | 文件去向 | 如何恢复 |
 | --- | --- | --- |
 | 大文件、安全清理、重复文件 | DiskKite 回收区 | 在「回收区」恢复原位，重启后仍可操作 |
-| 深度分析 → AI 模型、Xcode、疑似残留 | 系统回收站或废纸篓 | 清倒前可在系统回收站恢复；Ollama 共用权重块自动保留，残留移走前会二次核验安装记录 |
+| 深度分析 → AI 模型、IDE 与测试、Xcode、疑似残留 | 系统回收站或废纸篓 | 清倒前可在系统回收站恢复；Ollama 共用权重块自动保留，永久保护路径与 Android AVD 始终锁定 |
 | 深度分析 → 项目清理 | 系统回收站或废纸篓中的完整目录 | 在系统中恢复到对应项目下 |
 | 回收区 → 移到系统回收站 | 系统回收站或废纸篓 | 通过系统管理，DiskKite 不再提供恢复 |
 | macOS 按应用 → 卸载应用 | 系统废纸篓中的独立项目 | 清倒前可在访达中按原路径移回 |
@@ -170,10 +187,10 @@ Windows 和 Linux 的「空间分析」以及三平台的自选目录、外接�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.20.0/DiskKite-1.20.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.20.0/DiskKite-1.20.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.20.0/DiskKite-1.20.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.20.0/DiskKite-1.20.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.20.0/DiskKite-1.20.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.20.0/DiskKite-1.20.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.20.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/SHA256SUMS.txt

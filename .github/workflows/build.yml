@@ -30,8 +30,9 @@ jobs:
       - run: node --check web/space.js
       - run: node --test web/space.test.cjs web/files.test.cjs web/growth.test.cjs
       - run: node --check web/growth.js
+      - run: node --check web/i18n.js
       - run: node --check web/insights.js
-      - run: cat web/app.js web/files.js web/space.js web/growth.js web/insights.js | node --check
+      - run: cat web/app.js web/files.js web/space.js web/growth.js web/i18n.js web/insights.js | node --check
         shell: bash
       - run: go vet ./...
       - run: go test -count=1 ./...
@@ -54,6 +55,8 @@ jobs:
           node -e 'const r=require("./build/worktrees.json"); if (!r.readOnly || r.items.length!==1 || !r.items[0].main || r.items[0].id || r.items[0].eligible) process.exit(1)'
           ./build/check.exe --ai-models > build/aimodels.json
           node -e 'const r=require("./build/aimodels.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
+          ./build/check.exe --ide-caches > build/ide.json
+          node -e 'const r=require("./build/ide.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
           ./build/check.exe --xcode > build/xcode.json
           node -e 'const r=require("./build/xcode.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
           ./build/check.exe --containers > build/containers.json

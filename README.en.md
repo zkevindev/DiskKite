@@ -1,0 +1,72 @@
+<p align="center">
+  <img src="docs/images/diskkite.png" width="96" height="96" alt="DiskKite App Icon">
+</p>
+
+<h1 align="center">DiskKite</h1>
+
+<p align="center"><strong>See where your disk space went, and decide what is worth keeping.</strong></p>
+<p align="center">macOS · Windows · Linux　|　100% Local · No Login · No API Keys</p>
+<p align="center">
+  <a href="README.md">简体中文</a>　·　
+  <a href="#download--install">Download</a>　·　
+  <a href="#highlights">Highlights</a>　·　
+  <a href="#where-do-cleaned-files-go">Safety Model</a>　·　
+  <a href="docs/cli.md">CLI</a>　·　
+  <a href="https://github.com/zkevindev/DiskKite/releases">Releases</a>
+</p>
+
+DiskKite is a cross-platform desktop disk space analyzer and safe cleanup utility built for both everyday users and developers. Launch straight into **Space Checkup** to see reclaimable space across local AI models, Docker/OrbStack containers, IDE & browser caches, Xcode storage, stale project dependencies, Git worktrees, suspected app leftovers, and macOS APFS purgeable space. **Scanning never deletes files automatically.**
+
+![DiskKite Space Checkup overview showing grouped sidebar navigation, multi-volume switcher, and parallel storage checkup cards](docs/images/checkup.png)
+
+## Download & Install
+
+Download the latest build from [GitHub Releases](https://github.com/zkevindev/DiskKite/releases/latest) (**v1.21.0**), or install on macOS via Homebrew:
+
+```sh
+brew tap zkevindev/diskkite https://github.com/zkevindev/DiskKite
+brew install --cask zkevindev/diskkite/diskkite
+```
+
+| OS | Intel / AMD 64-bit | ARM 64-bit | How to launch |
+| --- | --- | --- | --- |
+| macOS 15+ | [Intel Mac][mac-x64] | [Apple Silicon][mac-arm] | Drag `DiskKite.app` into Applications and open |
+| Windows | [x64][win-x64] | [ARM64][win-arm] | Run `DiskKite.exe` (WebView2 required); CLI uses `DiskKite-cli.exe` |
+| Linux | [x86_64][linux-x64] | [aarch64][linux-arm] | Run `./DiskKite` (GTK 3 + WebKitGTK 4.1 or 4.0) |
+
+Verify downloads against [SHA256SUMS.txt][checksums].
+
+## Highlights
+
+- **One-Click Space Checkup & Sanitized Report Export**: Parallel read-only summary across 8 storage categories with Markdown / JSON report export (zero local file paths included).
+- **Multi-Volume Switcher**: Monitor built-in and external drives from the sidebar and jump directly into read-only Treemap and File Type ring analysis.
+- **Local AI Models**: Inspect Ollama (reference-counted shared vs. exclusive blobs plus orphan blobs), Hugging Face Hub, and LM Studio weights; move selected models to System Trash safely.
+- **Containers & Images**: Connects directly to local Unix sockets for OrbStack, Docker Desktop, Colima, Rancher Desktop, and Podman. Protects running containers, referenced images, and volumes.
+- **IDE, Test Browsers & Modern Projects**: Clean old JetBrains version caches, Playwright/Puppeteer/Electron browser binaries, VS Code/Cursor/Windsurf caches & orphaned `workspaceStorage`, Gradle Wrapper dists, and stale project artifacts (`node_modules`, `.next`, `.nuxt`, `.turbo`, `.vite`, `dist`, `.venv`/`venv`, `.pytest_cache`, `.ruff_cache`, `Pods`, `.build`, `.dart_tool`, `target`, `build`, `obj`).
+- **Git Worktrees (Repo & Workspace)**: Scan a single repo or an entire multi-repo workspace, see ignored large folders blocking removal, prune missing worktree registrations, and safely remove clean remote-tracked worktrees.
+- **macOS Xcode & APFS Hidden Space Diagnostics**: Review `DerivedData`, `Archives`, `DeviceSupport`, and `CoreSimulator` caches; diagnose APFS Purgeable space, Time Machine local snapshots, and iOS backups.
+- **Settings, Shortcuts & Protected Paths**: Bilingual Chinese / English UI, Light / Dark / System theme, Binary (`GiB`) / Decimal (`GB`) units, offline mode toggle, permanent **Protected Paths** whitelist, and Command Palette (`⌘K` / `Ctrl+K`, `⌘,` for Settings, `⌘R` to rescan).
+
+![DiskKite Settings page with language, theme, units, default thresholds, protected paths, and offline toggle](docs/images/settings.png)
+
+## Where Do Cleaned Files Go?
+
+| Entry Point | Destination | Recovery |
+| --- | --- | --- |
+| Large Files, Safe Cleanup, Duplicates | DiskKite Recovery Zone | Batch or per-file restore inside the app |
+| AI Models, IDE & Browsers, Projects, Xcode, Leftovers | System Trash / Recycle Bin | Restore from OS Trash before emptying |
+| macOS App Uninstall & Space Analysis | System Trash | Restore from Finder before emptying |
+| Git Worktrees | Direct `git worktree remove` | Branches & remotes are preserved |
+| Containers & Images | Direct local engine prune/delete | Running containers & volumes are protected |
+
+## Privacy & Local Data
+
+All scanning, hashing, and cleanup verification run locally. The only optional network request is checking GitHub Releases for a newer version, which can be disabled in **Settings → Privacy & Network** for 100% offline use. Preferences and baselines live in `~/.diskkite/` and `~/.diskkite-recovery/`.
+
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/DiskKite-1.21.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.21.0/SHA256SUMS.txt

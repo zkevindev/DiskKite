@@ -37,6 +37,7 @@ func TestSettingsPersistenceValidationAndReset(t *testing.T) {
 
 	// Save valid custom settings and reload.
 	want := Settings{
+		Language:         "en",
 		Theme:            "dark",
 		Unit:             "decimal",
 		StartView:        "analysis",

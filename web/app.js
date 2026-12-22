@@ -16,7 +16,7 @@ let checkupReport;
 let volumesList = [];
 let activeVolumePath = "";
 let updateInfo = null;
-let appSettings = {theme: "system", unit: "binary", startView: "checkup", autoCheckUpdates: true, developerDays: 7, projectDays: 30, largeMinMiB: 100};
+let appSettings = {language: "zh", theme: "system", unit: "binary", startView: "checkup", autoCheckUpdates: true, developerDays: 7, projectDays: 30, largeMinMiB: 100};
 let lastVolume = null;
 let folderPath = "";
 let byApp = false;
@@ -158,7 +158,7 @@ function setBusy(active, text = "") {
   $("progress").hidden = !active;
   $("stop").hidden = !active || !pendingScan;
   $("refresh").hidden = !$("stop").hidden;
-  for (const id of ["refresh", "checkup", "checkupSpace", "space", "caches", "roots", "apps", "back", "choose", "eligibleOnly", "query", "uninstall", "volumeSelect", "analyzeVolume", "settingsBtn"]) $(id).disabled = active;
+  for (const id of ["refresh", "checkup", "checkupSpace", "exportCheckupMd", "exportCheckupJson", "space", "caches", "roots", "apps", "back", "choose", "eligibleOnly", "query", "uninstall", "volumeSelect", "analyzeVolume", "settingsBtn"]) $(id).disabled = active;
   for (const button of document.querySelectorAll(".checkup-card")) button.disabled = active;
   for (const id of ["byFolder", "byApp"]) $(id).disabled = active && !pendingScan;
   for (const input of document.querySelectorAll("#items input, #directories input, #ranking input")) {
@@ -848,7 +848,7 @@ async function switchView(next) {
   }
 }
 
-const checkupIcons = {safe:"i-check", docker:"i-docker", aimodels:"i-ai", xcode:"i-xcode", residuals:"i-warn", bin:"i-trash", hidden:"i-radar"};
+const checkupIcons = {safe:"i-check", docker:"i-docker", aimodels:"i-ai", idecaches:"i-ide", xcode:"i-xcode", residuals:"i-warn", bin:"i-trash", hidden:"i-radar"};
 
 function renderCheckup(data) {
   checkupReport = data;
@@ -1053,6 +1053,7 @@ function applySettings(s, rerender = false) {
     }
   }
   if ($("largeMinimum")) $("largeMinimum").value = String(appSettings.largeMinMiB);
+  if (typeof applyLanguage === "function") applyLanguage(appSettings.language || "zh");
   renderSettingsControls();
   if (rerender) {
     if (lastVolume) showVolume(lastVolume);
@@ -1062,6 +1063,9 @@ function applySettings(s, rerender = false) {
 }
 
 function renderSettingsControls() {
+  for (const button of $("setLang").children) {
+    button.setAttribute("aria-pressed", String(button.dataset.value === (appSettings.language || "zh")));
+  }
   for (const button of $("setTheme").children) {
     button.setAttribute("aria-pressed", String(button.dataset.value === appSettings.theme));
   }
@@ -1097,8 +1101,10 @@ async function loadSettingsView() {
   $("setRevealConfig").textContent = "在" + fileManager + "中显示";
   try {
     const status = await call("LocalData");
+    const protectedList = await call("ProtectedPaths").catch(() => []);
     $("setAboutVersion").textContent = "DiskKite v" + status.version;
     $("setExclusionsSummary").textContent = "用于「大文件」和「重复文件」，当前 " + status.exclusionCount + " 条规则";
+    $("setProtectedSummary").textContent = "在项目清理、AI 模型、IDE 缓存、Xcode 和疑似残留中锁定保护，当前 " + protectedList.length + " 条路径";
     $("setConfigDetail").textContent = shorten(status.configDir) + " · 占用 " + format(status.configBytes) +
       " · 容量历史 " + status.historyCount + " 条 · 趋势基准 " + status.growthCount + " 份";
     $("setClearHistory").disabled = status.historyCount === 0;
@@ -1116,6 +1122,9 @@ async function loadSettingsView() {
   }
 }
 
+for (const button of $("setLang").children) {
+  button.onclick = () => saveSettingsPatch({language: button.dataset.value});
+}
 for (const button of $("setTheme").children) {
   button.onclick = () => saveSettingsPatch({theme: button.dataset.value});
 }
@@ -1161,6 +1170,178 @@ $("setReset").onclick = async () => {
     $("settingsSaved").textContent = "已恢复默认设置";
   } catch (error) { showError(error); }
 };
+
+async function exportCheckup(fmt) {
+  if (busy) return;
+  setBusy(true, "导出体检报告…");
+  try {
+    const saved = await call("ExportCheckupReport", fmt);
+    if (saved) {
+      $("resultTitle").textContent = "已导出空间体检报告";
+      $("delta").textContent = fmt === "json" ? "脱敏 JSON 报告（不含文件路径）" : "脱敏 Markdown 报告（不含文件路径）";
+      $("results").replaceChildren(element("p", "", saved));
+      $("receipt").showModal();
+    }
+  } catch (error) {
+    showError(error);
+  } finally {
+    setBusy(false, checkupReport ? "体检完成 · " + dateTime(checkupReport.scannedAt) : "");
+  }
+}
+$("exportCheckupMd").onclick = () => exportCheckup("markdown");
+$("exportCheckupJson").onclick = () => exportCheckup("json");
+
+function renderProtectedDialog(paths) {
+  const list = $("protectedList");
+  list.replaceChildren();
+  if (!paths.length) {
+    list.append(element("div", "placeholder", "尚未添加永久保护路径。点击下方「添加目录…」保护重要目录。"));
+    return;
+  }
+  for (const p of paths) {
+    const row = element("div", "row");
+    const info = element("div", "identity");
+    info.append(element("span", "name", p.split(separator).pop() || p), element("span", "path", shorten(p)));
+    info.title = p;
+    const rm = element("button", "subtle", "移除");
+    rm.onclick = async () => {
+      try {
+        const next = await call("RemoveProtectedPath", p);
+        renderProtectedDialog(next);
+        if (view === "settings") loadSettingsView();
+      } catch (error) { showError(error); }
+    };
+    row.append(info, rm);
+    list.append(row);
+  }
+}
+
+$("setManageProtected").onclick = async () => {
+  try {
+    renderProtectedDialog(await call("ProtectedPaths"));
+    $("protectedDialog").showModal();
+  } catch (error) { showError(error); }
+};
+$("addProtectedBtn").onclick = async () => {
+  try {
+    const next = await call("ChooseProtectedPath");
+    renderProtectedDialog(next);
+    if (view === "settings") loadSettingsView();
+  } catch (error) { showError(error); }
+};
+
+// Command Palette (⌘K / Ctrl+K) & Global Shortcuts
+let paletteItems = [];
+let paletteIndex = 0;
+
+function buildPaletteEntries() {
+  const en = appSettings.language === "en";
+  const list = [
+    {title: en ? "Space Checkup" : "空间体检", hint: "Overview", run: () => switchView("checkup")},
+    {title: en ? "Space Analysis" : "空间分析", hint: "Treemap & File Types", run: () => switchView("analysis")},
+    {title: en ? "Large Files" : "大文件", hint: "Filter & Recovery", run: () => switchView("large")},
+    {title: en ? "Safe Cleanup (Dev Caches)" : "安全清理 · 开发工具缓存", hint: "Go / npm / pnpm / Bun / uv / Cargo", run: () => switchView("safe")},
+    {title: en ? "Tool Caches" : cacheTitle(), hint: "Direct / Read-only", run: () => switchView("cleanup")},
+    {title: en ? "Recovery Zone" : "回收区", hint: "Batch Restore", run: () => switchView("bin")},
+    {title: en ? "Deep Analysis → Duplicates" : "深度分析 → 重复文件", hint: "SHA-256", run: () => { insightMode = "duplicates"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → Projects" : "深度分析 → 项目清理", hint: "node_modules / .next / target / Pods", run: () => { insightMode = "projects"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → Git Worktrees" : "深度分析 → Git 工作树", hint: "Repo & Workspace", run: () => { insightMode = "worktrees"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → AI Models" : "深度分析 → AI 模型", hint: "Ollama / Hugging Face / LM Studio", run: () => { insightMode = "aimodels"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → Containers" : "深度分析 → 容器镜像", hint: "OrbStack / Docker / Colima / Podman", run: () => { insightMode = "docker"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → IDE & Browsers" : "深度分析 → IDE 与测试浏览器", hint: "JetBrains / Playwright / VS Code / Android", run: () => { insightMode = "idecaches"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → Leftovers" : "深度分析 → 疑似残留", hint: "Uninstalled Apps", run: () => { insightMode = "residuals"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → Space Trends" : "深度分析 → 空间趋势", hint: "Growth & History", run: () => { insightMode = "history"; return switchView("insights"); }},
+    {title: en ? "Settings" : "偏好设置", hint: "⌘,", run: () => switchView("settings")},
+    {title: en ? "Export Checkup Report (Markdown)" : "导出空间体检报告 (Markdown)", hint: "Sanitized", run: () => exportCheckup("markdown")},
+    {title: en ? "Toggle Light / Dark Theme" : "切换浅色 / 深色主题", hint: "Appearance", run: () => saveSettingsPatch({theme: appSettings.theme === "dark" ? "light" : "dark"})},
+    {title: en ? "Toggle Chinese / English" : "切换中英文界面 (zh / en)", hint: "Language", run: () => saveSettingsPatch({language: appSettings.language === "en" ? "zh" : "en"})}
+  ];
+  if (mac) {
+    list.splice(12, 0,
+      {title: en ? "Deep Analysis → Xcode" : "深度分析 → Xcode", hint: "DerivedData / Archives / Simulators", run: () => { insightMode = "xcode"; return switchView("insights"); }},
+      {title: en ? "Deep Analysis → APFS Hidden Space" : "深度分析 → APFS 隐形空间诊断", hint: "Purgeable / Snapshots / Backups", run: () => { insightMode = "history"; $("trendMode").value = "hidden"; return switchView("insights"); }}
+    );
+  }
+  for (const v of volumesList) {
+    if (!v.builtin) {
+      list.push({title: (en ? "Analyze Volume: " : "分析外接卷：") + v.name, hint: format(v.available) + " 可用", run: () => {
+        showSelectedVolume(v);
+        $("volumeSelect").value = v.path;
+        return $("analyzeVolume").click();
+      }});
+    }
+  }
+  return list;
+}
+
+function renderPalette() {
+  const q = $("paletteInput").value.trim().toLowerCase();
+  paletteItems = buildPaletteEntries().filter(item =>
+    !q || item.title.toLowerCase().includes(q) || item.hint.toLowerCase().includes(q)
+  );
+  paletteIndex = Math.min(paletteIndex, Math.max(0, paletteItems.length - 1));
+  const box = $("paletteList");
+  box.replaceChildren();
+  if (!paletteItems.length) {
+    box.append(element("div", "placeholder", "无匹配命令"));
+    return;
+  }
+  paletteItems.forEach((item, idx) => {
+    const btn = element("button", "palette-item" + (idx === paletteIndex ? " active" : ""));
+    btn.append(element("span", "", item.title), element("span", "", item.hint));
+    btn.onclick = () => {
+      $("paletteDialog").close();
+      item.run();
+    };
+    box.append(btn);
+  });
+}
+
+function openPalette() {
+  if (busy) return;
+  const dlg = $("paletteDialog");
+  if (dlg.open) { dlg.close(); return; }
+  $("paletteInput").value = "";
+  paletteIndex = 0;
+  renderPalette();
+  dlg.showModal();
+  $("paletteInput").focus();
+}
+
+$("paletteInput").oninput = () => { paletteIndex = 0; renderPalette(); };
+$("paletteInput").onkeydown = e => {
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    paletteIndex = (paletteIndex + 1) % Math.max(1, paletteItems.length);
+    renderPalette();
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    paletteIndex = (paletteIndex - 1 + Math.max(1, paletteItems.length)) % Math.max(1, paletteItems.length);
+    renderPalette();
+  } else if (e.key === "Enter" && paletteItems[paletteIndex]) {
+    e.preventDefault();
+    const run = paletteItems[paletteIndex].run;
+    $("paletteDialog").close();
+    run();
+  }
+};
+$("paletteDialog").onclick = e => { if (e.target === $("paletteDialog")) $("paletteDialog").close(); };
+
+document.addEventListener("keydown", e => {
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    openPalette();
+  } else if (mod && e.key === ",") {
+    e.preventDefault();
+    if (!busy) switchView("settings");
+  } else if (mod && e.key.toLowerCase() === "r") {
+    e.preventDefault();
+    if (!busy && !$("refresh").hidden) $("refresh").click();
+  } else if (e.key === "Escape" && pendingScan && !document.querySelector("dialog[open]")) {
+    pendingScan.abort();
+  }
+});
 
 async function clean() {
   if (busy || !selected.size) return;

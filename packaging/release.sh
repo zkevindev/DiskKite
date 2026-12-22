@@ -27,3 +27,30 @@ done
 (cd "$stage/dist" && shasum -a 256 DiskKite-* > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
 mkdir -p "build/$tag"
 cp "$stage/dist/"* "build/$tag/"
+if [[ "$version" != *-* ]] && [[ -f Casks/diskkite.rb ]]; then
+  arm_sha=$(awk "/$prefix-macos-arm64\.zip/{print \$1}" "build/$tag/SHA256SUMS.txt")
+  amd_sha=$(awk "/$prefix-macos-amd64\.zip/{print \$1}" "build/$tag/SHA256SUMS.txt")
+  cat > "build/$tag/diskkite.rb" <<EOF
+cask "diskkite" do
+  arch arm: "arm64", intel: "amd64"
+
+  version "$version"
+  sha256 arm:   "$arm_sha",
+         intel: "$amd_sha"
+
+  url "https://github.com/zkevindev/DiskKite/releases/download/v#{version}/DiskKite-#{version}-macos-#{arch}.zip"
+  name "DiskKite"
+  desc "Local-first disk space analyzer and safe cleanup tool for macOS"
+  homepage "https://github.com/zkevindev/DiskKite"
+
+  depends_on macos: ">= :sequoia"
+
+  app "DiskKite.app"
+
+  zap trash: [
+    "~/.diskkite",
+    "~/Library/Application Support/DiskKite",
+  ]
+end
+EOF
+fi

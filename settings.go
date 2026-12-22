@@ -19,6 +19,7 @@ const settingsName = "settings.json"
 var settingsMu sync.Mutex
 
 type Settings struct {
+	Language         string `json:"language"`
 	Theme            string `json:"theme"`
 	Unit             string `json:"unit"`
 	StartView        string `json:"startView"`
@@ -42,6 +43,7 @@ type LocalDataStatus struct {
 
 func defaultSettings() Settings {
 	return Settings{
+		Language:         "zh",
 		Theme:            "system",
 		Unit:             "binary",
 		StartView:        "checkup",
@@ -53,6 +55,12 @@ func defaultSettings() Settings {
 }
 
 func validateSettings(s Settings) (Settings, error) {
+	if s.Language == "" {
+		s.Language = "zh"
+	}
+	if !slices.Contains([]string{"zh", "en"}, s.Language) {
+		return Settings{}, errors.New("无效的界面语言")
+	}
 	if !slices.Contains([]string{"system", "light", "dark"}, s.Theme) {
 		return Settings{}, errors.New("无效的主题模式")
 	}

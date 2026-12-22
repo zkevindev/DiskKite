@@ -40,6 +40,7 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 | `--residuals` | 当前平台的疑似卸载残留，仅供核实 |
 | `--worktrees <目录>` | 只读列出单个仓库或整个工作区的 Git 工作树、忽略目录明细和保留原因 |
 | `--ai-models` | 只读列出本机 Ollama、Hugging Face Hub 和 LM Studio 模型占用 |
+| `--ide-caches` | 只读列出本机 JetBrains、Playwright/Puppeteer/Electron、编辑器与 Gradle/Android 缓存 |
 | `--xcode` | 只读列出 macOS Xcode 衍生数据、归档、设备符号和模拟器缓存 |
 | `--containers` | 只读列出本机容器引擎的构建缓存、容器和镜像占用 |
 | `--hidden-space` | 只读诊断 macOS APFS 可清除空间、本地快照、iOS 备份与废纸篓占用 |
@@ -94,6 +95,7 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 
 - `./DiskKite --checkup`：只读并行汇总开发缓存、容器、AI 模型、Xcode、疑似残留、回收区与隐形空间，不含文件路径或操作凭据。
 - `./DiskKite --ai-models`：列出 Ollama（含 `bytes` 与独占空间 `exclusiveBytes` 及未引用模型块）、Hugging Face Hub 和 LM Studio 模型，不含操作凭据。
+- `./DiskKite --ide-caches`：列出 JetBrains 旧版缓存、Playwright / Puppeteer / Electron 测试浏览器、VS Code / Cursor / Windsurf 缓存与孤立工作区、Gradle Wrapper 与 Android 缓存/AVD。
 - `./DiskKite --xcode`：在 macOS 上按 30 天未修改阈值评估 `DerivedData`、`Archives`、`DeviceSupport` 和 `CoreSimulator` 缓存。
 - `./DiskKite --containers`：检测本机容器引擎套接字（OrbStack、Docker Desktop、Colima、Rancher Desktop、Podman）并只读汇总构建缓存、容器和镜像状态。
 - `./DiskKite --hidden-space`：在 macOS 上只读输出 APFS 可清除空间（`purgeableBytes`）、Time Machine 本地快照列表、iOS 备份与废纸篓/回收区占用。

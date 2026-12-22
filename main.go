@@ -35,6 +35,9 @@ var growthScript string
 //go:embed web/insights.js
 var insightsScript string
 
+//go:embed web/i18n.js
+var i18nScript string
+
 //go:embed web/style.css
 var style string
 
@@ -80,6 +83,7 @@ func main() {
 	residuals := flag.Bool("residuals", false, "只读列出疑似卸载残留")
 	worktrees := flag.String("worktrees", "", "只读列出本机 Git 仓库或工作区的工作树和保留原因")
 	aiModels := flag.Bool("ai-models", false, "只读列出本机 Ollama、Hugging Face 和 LM Studio 模型占用")
+	ideCaches := flag.Bool("ide-caches", false, "只读列出本机 JetBrains、Playwright、编辑器与 Android/Gradle 缓存")
 	xcode := flag.Bool("xcode", false, "只读列出 macOS Xcode 衍生数据、归档、设备符号和模拟器缓存")
 	containers := flag.Bool("containers", false, "只读列出本机 Docker/OrbStack/Colima/Podman 镜像、容器和构建缓存")
 	hiddenSpace := flag.Bool("hidden-space", false, "只读诊断 macOS APFS 可清除空间、本地快照和 iOS 备份")
@@ -93,7 +97,7 @@ func main() {
 	flag.Func("exclude", "排除名称或相对路径（--large、--duplicates，可重复）", func(s string) error { excludes = append(excludes, s); return nil })
 	flag.Parse()
 	commands := 0
-	for _, enabled := range []bool{*cacheScan, *checkup, *worktrees != "", *aiModels, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
+	for _, enabled := range []bool{*cacheScan, *checkup, *worktrees != "", *aiModels, *ideCaches, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
 		if enabled {
 			commands++
 		}
@@ -146,6 +150,12 @@ func main() {
 				log.Fatal(homeErr)
 			}
 			report, _, err = scanAIModels(ctx, home)
+		} else if *ideCaches {
+			home, homeErr := os.UserHomeDir()
+			if homeErr != nil {
+				log.Fatal(homeErr)
+			}
+			report, _, err = scanIDECaches(ctx, home, nil)
 		} else if *xcode {
 			home, homeErr := os.UserHomeDir()
 			if homeErr != nil {
@@ -232,7 +242,7 @@ func main() {
 			}
 		})
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
-		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript+"\n"+spaceScript+"\n"+growthScript+"\n"+insightsScript).Replace(page)
+		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript+"\n"+spaceScript+"\n"+growthScript+"\n"+i18nScript+"\n"+insightsScript).Replace(page)
 		win.Page().LoadHTML(html, "")
 	})
 	if err := mygo.App.Run(); err != nil {

@@ -239,3 +239,30 @@ func TestProjectProtectedScope(t *testing.T) {
 		}
 	}
 }
+
+func TestModernProjectArtifacts(t *testing.T) {
+	d, root := projectFixture(t)
+	projectFiles(t, filepath.Join(root, "nextapp"), "package.json", ".next/BUILD_ID", ".next/cache/chunk.bin")
+	projectFiles(t, filepath.Join(root, "turboapp"), "package.json", "turbo.json", ".turbo/cache/abc.tar.zst")
+	projectFiles(t, filepath.Join(root, "iosapp"), "Podfile", "Podfile.lock", "Pods/Manifest.lock", "Pods/Lib/a.swift")
+	projectFiles(t, filepath.Join(root, "swiftpkg"), "Package.swift", ".build/workspace-state.json", ".build/debug/app")
+	projectFiles(t, filepath.Join(root, "flutterapp"), "pubspec.yaml", ".dart_tool/package_config.json", "build/app.dill")
+	projectFiles(t, filepath.Join(root, "pytools"), "pyproject.toml", ".ruff_cache/CACHEDIR.TAG", ".ruff_cache/0/data", "venv/pyvenv.cfg", "venv/bin/python")
+	ageProject(t, root, 60)
+
+	r, err := d.ProjectFolders(t.Context(), 30)
+	if err != nil || r.ReadOnly {
+		t.Fatal(r, err)
+	}
+	kinds := map[string]bool{}
+	for _, item := range r.Items {
+		if item.Eligible {
+			kinds[item.Kind] = true
+		}
+	}
+	for _, want := range []string{"Next.js", "Turborepo", "CocoaPods", "SwiftPM", "Flutter / Dart", "Flutter", "Ruff", "Python"} {
+		if !kinds[want] {
+			t.Fatal("missing modern artifact kind", want, r.Items)
+		}
+	}
+}

@@ -44,7 +44,10 @@ type ProjectReport struct {
 
 func artifactName(name string) bool {
 	switch name {
-	case "node_modules", "target", "build", ".venv":
+	case "node_modules", "target", "build", ".venv", "venv",
+		".next", ".nuxt", ".turbo", ".vite", "dist",
+		".pytest_cache", ".ruff_cache", ".mypy_cache",
+		"Pods", ".build", ".dart_tool", "obj":
 		return true
 	}
 	return false
@@ -84,9 +87,31 @@ func projectKind(dir, name string) (string, bool) {
 		}
 		return false
 	}
+	hasExt := func(ext string) bool {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return false
+		}
+		for _, e := range entries {
+			if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ext) {
+				return true
+			}
+		}
+		return false
+	}
 	switch name {
 	case "node_modules":
-		return "Node.js", file("package.json") && file("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock") && file("node_modules/.package-lock.json", "node_modules/.modules.yaml", "node_modules/.yarn-integrity")
+		return "Node.js", file("package.json") && file("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb") && file("node_modules/.package-lock.json", "node_modules/.modules.yaml", "node_modules/.yarn-integrity")
+	case ".next":
+		return "Next.js", file("package.json") && (file(".next/BUILD_ID") || has(".next/cache", true) || has(".next/server", true))
+	case ".nuxt":
+		return "Nuxt", file("package.json") && (file(".nuxt/tsconfig.json") || file(".nuxt/nuxt.d.ts"))
+	case ".turbo":
+		return "Turborepo", file("package.json") && file("turbo.json") && has(".turbo/cache", true)
+	case ".vite":
+		return "Vite", file("package.json") && has(".vite/deps", true)
+	case "dist":
+		return "前端构建", file("package.json") && file("tsconfig.json", "vite.config.ts", "vite.config.js", "vite.config.mjs", "webpack.config.js", "rollup.config.js")
 	case "target":
 		if file("Cargo.toml") {
 			return "Cargo", file("Cargo.lock") && file("target/.rustc_info.json")
@@ -96,9 +121,28 @@ func projectKind(dir, name string) (string, bool) {
 		if file("CMakeLists.txt") {
 			return "CMake", file("build/CMakeCache.txt") && has("build/CMakeFiles", true)
 		}
+		if file("pubspec.yaml") {
+			return "Flutter", has(".dart_tool", true)
+		}
 		return "Gradle", file("build.gradle", "build.gradle.kts") && has("build/tmp", true) && (has("build/classes", true) || has("build/intermediates", true))
 	case ".venv":
 		return "Python", file("requirements.txt", "pyproject.toml", "Pipfile") && file(".venv/pyvenv.cfg") && (has(".venv/bin", true) || has(".venv/Scripts", true))
+	case "venv":
+		return "Python", file("requirements.txt", "pyproject.toml", "Pipfile") && file("venv/pyvenv.cfg") && (has("venv/bin", true) || has("venv/Scripts", true))
+	case ".pytest_cache":
+		return "pytest", file("pyproject.toml", "pytest.ini", "setup.cfg", "requirements.txt") && (file(".pytest_cache/README.md") || has(".pytest_cache/v", true))
+	case ".ruff_cache":
+		return "Ruff", file("pyproject.toml", "ruff.toml", ".ruff.toml") && file(".ruff_cache/CACHEDIR.TAG")
+	case ".mypy_cache":
+		return "mypy", file("pyproject.toml", "mypy.ini", "setup.cfg") && file(".mypy_cache/CACHEDIR.TAG")
+	case "Pods":
+		return "CocoaPods", file("Podfile") && file("Podfile.lock") && file("Pods/Manifest.lock")
+	case ".build":
+		return "SwiftPM", file("Package.swift") && (has(".build/debug", true) || has(".build/release", true) || file(".build/workspace-state.json"))
+	case ".dart_tool":
+		return "Flutter / Dart", file("pubspec.yaml") && file(".dart_tool/package_config.json")
+	case "obj":
+		return ".NET", (hasExt(".csproj") || hasExt(".fsproj")) && file("obj/project.assets.json")
 	}
 	return "", false
 }
@@ -185,7 +229,7 @@ func (w *projectWalk) walk(rel string, info fs.FileInfo, dir metadata) int64 {
 		if link(st) {
 			continue
 		}
-		if st.IsDir() && protectedProject(name) && name != ".venv" {
+		if st.IsDir() && protectedProject(name) && !artifactName(name) {
 			// Track activity in a repository without traversing its object store.
 			if name == ".git" {
 				for _, marker := range []string{"index", "HEAD", "logs/HEAD", "index.lock"} {
@@ -289,7 +333,7 @@ func (item *ProjectItem) inspect(ctx context.Context, busy func(string) bool) er
 		if link(info) {
 			// Package managers create executable links. Never follow them. Windows
 			// junctions and links outside the conventional bin folders block moves.
-			if runtime.GOOS == "windows" || !(filepath.Base(item.Path) == "node_modules" && path.Dir(rel) == ".bin" || filepath.Base(item.Path) == ".venv" && path.Dir(rel) == "bin") {
+			if runtime.GOOS == "windows" || !(filepath.Base(item.Path) == "node_modules" && path.Dir(rel) == ".bin" || (filepath.Base(item.Path) == ".venv" || filepath.Base(item.Path) == "venv") && path.Dir(rel) == "bin") {
 				unsafe = true
 			}
 			item.ModifiedAt = max(item.ModifiedAt, info.ModTime().UnixMilli())

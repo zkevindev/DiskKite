@@ -241,7 +241,8 @@ Windows 和 Linux 根据用户目录推断应用归属，列表可能包含同�
 | `.diskkite/space.json` | 在「深度分析 → 空间趋势」点击「记录当前容量」时，保存时间、总容量和可用空间，最多 90 条 |
 | `.diskkite/growth-folders.json`、`growth-apps.json`、`growth-projects.json` | 三种基准的范围、名称、路径、目录标识、时间及占用，保存在 `.diskkite` 下。对比结果不保存。 |
 | `.diskkite/exclusions.json` | 图形界面中保存的扫描排除规则 |
-| `.diskkite/settings.json` | 图形界面「设置」中保存的主题、空间单位、默认页面、默认天数与更新检查开关 |
+| `.diskkite/settings.json` | 图形界面「设置」中保存的语言、主题、空间单位、默认页面、默认天数与更新检查开关 |
+| `.diskkite/protected.json` | 图形界面「设置 → 永久保护路径」中保存的防误删白名单目录 |
 | `.diskkite-recovery/` | 移入的文件和各批次的 `manifest.json`，记录批次来源、移入时间、恢复所需的相对路径和文件标识 |
 | `Library/Application Support/DiskKite/last-cleanup` | macOS「工具缓存」或「空间分析」上次成功清理的时间，以空文件的修改时间记录 |
 

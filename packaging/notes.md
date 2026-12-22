@@ -1,10 +1,10 @@
-### 新增「设置」页面与离线隐私控制
+### IDE 与测试浏览器缓存、现代项目产物、永久保护白名单、双语与 Homebrew Cask
 
-- **外观与显示**：支持手动切换主题外观（跟随系统 / 浅色 / 深色）、空间容量单位（二进制 `GiB / MiB` 或与 macOS 访达一致的十进制 `GB / MB`）以及启动默认页面。
-- **扫描与默认阈值**：集中配置安全清理默认未修改天数、项目清理默认天数、大文件默认最小体积，并可直接编辑全局扫描排除规则。
-- **隐私与网络控制**：新增「启动时自动检查新版本」开关，关闭后完全离线运行，不发起任何网络请求。
-- **权限与本机数据管理**：macOS 下直接展示完全磁盘访问权限状态并提供一键前往系统设置入口；汇总 `~/.diskkite/` 本地配置与历史占用，支持定位目录与确认清除容量历史。
-- **配置透明存储**：所有偏好保存在本机 `~/.diskkite/settings.json`，原子写入并拒绝符号链接，只读命令行参数不受界面偏好影响。
+- **IDE 与测试工具缓存**（「深度分析 → IDE 与测试」& `--ide-caches`）：自动扫描 JetBrains 旧版本缓存、Playwright / Puppeteer / Electron 测试浏览器缓存、VS Code / Cursor / Windsurf 缓存与原项目已删除的孤立 `workspaceStorage`、Gradle Wrapper 历史发行版及 Android 缓存/AVD 镜像占用，并已接入「空间体检」总览。
+- **项目清理扩展现代框架产物**：新增支持 `.next`、`.nuxt`、`.turbo`、`.vite`、`dist`、`venv`、`.pytest_cache`、`.ruff_cache`、`.mypy_cache`、CocoaPods `Pods`、SwiftPM `.build`、Flutter `.dart_tool`/`build` 与 .NET `obj`。
+- **永久保护路径白名单**：在「设置 → 永久保护路径」中锁定重要目录，在项目清理、AI 模型、IDE 缓存、Xcode 与疑似残留中自动防误选。
+- **报告导出与快捷键**：在「空间体检」支持一键导出脱敏 Markdown / JSON 摘要报告；新增全局命令面板（`⌘K` / `Ctrl+K`）与 `⌘,`（设置）、`⌘R`（重新扫描）、`Esc`（停止扫描）。
+- **中英文双语与 Homebrew Cask**：在「设置 → 界面语言」支持简体中文 / English 实时切换，新增英文说明文档 `README.en.md` 与 macOS `Casks/diskkite.rb` Homebrew Cask 安装支持，并全面翻新文档截图。
 
 ### 下载与运行
 

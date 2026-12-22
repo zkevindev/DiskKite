@@ -23,6 +23,7 @@ type Disk struct {
 	containers      containerState
 	hidden          hiddenState
 	residuals       residualState
+	ideCaches       ideCacheState
 	volumes         volumeState
 	growthPaths     map[string]bool
 	growthChoice    folderChoice

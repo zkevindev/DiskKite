@@ -1,17 +1,18 @@
 let insightMode = "duplicates";
 let duplicateRoot = "";
 let worktreeRoot = "";
-const insightModes = ["duplicates", "projects", "worktrees", "aimodels", "docker", "xcode", "residuals", "history"];
+const insightModes = ["duplicates", "projects", "worktrees", "aimodels", "docker", "idecaches", "xcode", "residuals", "history"];
 const viewingHidden = () => insightMode === "history" && $("trendMode").value === "hidden";
 
 function setInsightBusy(active) {
-  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "duplicateMinimum", "recordSpace", "chooseProjects", "projectOnly", "xcodeOnly", "dockerOnly"]) {
+  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "duplicateMinimum", "recordSpace", "chooseProjects", "projectOnly", "xcodeOnly", "dockerOnly", "ideOnly"]) {
     $(id).disabled = active;
   }
   for (const button of $("projectAges").children) button.disabled = active;
   for (const button of $("xcodeAges").children) button.disabled = active;
   $("reviewProjects").disabled = active || !projectChecks.size || projectChecks.size > 10;
   $("reviewAI").disabled = active || !aiChecks.size || aiChecks.size > 10;
+  $("reviewIDE").disabled = active || !ideChecks.size || ideChecks.size > 15;
   $("reviewXcode").disabled = active || !xcodeChecks.size || xcodeChecks.size > 10;
   $("reviewContainers").disabled = active || !containerChecks.size || containerChecks.size > 20;
   $("reviewResiduals").disabled = active || !residualChecks.size || residualChecks.size > 10;
@@ -32,6 +33,7 @@ function openInsight(mode) {
   resetCopies();
   resetProjects();
   resetAI();
+  resetIDE();
   resetXcode();
   resetContainers();
   resetResiduals();
@@ -40,6 +42,7 @@ function openInsight(mode) {
   $("projectTools").hidden = $("chooseProjects").hidden = $("reviewProjects").hidden = mode !== "projects";
   $("chooseRepo").hidden = mode !== "worktrees";
   $("reviewAI").hidden = mode !== "aimodels";
+  $("ideTools").hidden = $("reviewIDE").hidden = mode !== "idecaches";
   $("xcodeTools").hidden = $("reviewXcode").hidden = mode !== "xcode";
   $("dockerTools").hidden = $("reviewContainers").hidden = mode !== "docker";
   $("reviewResiduals").hidden = mode !== "residuals";
@@ -49,10 +52,11 @@ function openInsight(mode) {
   $("growthBar").hidden = $("growthReset").hidden = $("growthClear").hidden = true;
   $("insightNote").textContent = {
     duplicates: "优先保留无副本后缀、修改较新、路径较短的文件。请逐组核对，默认不勾选。",
-    projects: "按项目与产物的最近修改时间筛选。整目录移到系统回收站，可能需要重装依赖或重新构建。",
+    projects: "按项目与产物的最近修改时间筛选（支持 Node / Next / Nuxt / Turbo / Python / Cargo / Gradle / Pods / SwiftPM / Flutter 等）。整目录移到系统回收站。",
     worktrees: "支持单个仓库或包含多个仓库的工作区。仅核对本地远端跟踪记录，Git 直接移除工作目录，保留分支。",
     aimodels: "识别 Ollama、Hugging Face Hub 与 LM Studio 本地模型。共用权重块自动保留，移到系统回收站可恢复。",
     docker: "通过本机容器引擎套接字读取镜像、停止的容器与构建缓存。运行中容器与数据卷受保护，清理不经过回收站。",
+    idecaches: "识别 JetBrains 旧版缓存、Playwright/Puppeteer/Electron 测试浏览器、VS Code/Cursor 缓存与孤立工作区、Gradle Wrapper 与 Android。移到系统回收站可恢复。",
     xcode: "识别 DerivedData、归档、设备调试符号与模拟器缓存。移到废纸篓后可恢复，请先退出 Xcode 与模拟器。",
     residuals: "仅列出未匹配到安装记录且至少 30 天未修改的缓存/日志目录。勾选核对后移到系统回收站，清倒前可恢复。",
     history: viewingHidden()
@@ -324,6 +328,7 @@ async function loadInsight(save = false) {
   resetCopies();
   resetProjects();
   resetAI();
+  resetIDE();
   resetXcode();
   resetContainers();
   resetResiduals();
@@ -337,6 +342,7 @@ async function loadInsight(save = false) {
   const hidden = viewingHidden();
   const aimodels = insightMode === "aimodels";
   const docker = insightMode === "docker";
+  const idecaches = insightMode === "idecaches";
   const xcode = insightMode === "xcode";
   if (duplicates && !duplicateRoot) return openInsight(insightMode);
   const source = mac ? "应用缓存和日志" : separator === "\\" ? "Windows 应用包数据" : "Flatpak 数据";
@@ -345,6 +351,7 @@ async function loadInsight(save = false) {
     duplicates ? duplicateRoot :
     aimodels ? "自动扫描 ~/.ollama/models、~/.cache/huggingface/hub 与 LM Studio 模型目录" :
     docker ? "通过本机 Unix 套接字检测 OrbStack、Docker Desktop、Colima、Rancher Desktop 与 Podman" :
+    idecaches ? "扫描 JetBrains、Playwright / Puppeteer / Electron、VS Code / Cursor / Windsurf 缓存与孤立工作区、Gradle Wrapper 与 Android" :
     xcode ? "~/Library/Developer/Xcode 与 CoreSimulator（跳过已在安全清理中管理的 ModuleCache）" :
     hidden ? $("volumeName").textContent + " · 排查删除文件后可用空间未立即增加的原因" :
     history ? $("volumeName").textContent + " · 折线按记录顺序从左到右，明细按最新优先" :
@@ -361,6 +368,7 @@ async function loadInsight(save = false) {
     projects ? "正在检查项目…" :
     aimodels ? "扫描本地 AI 模型…" :
     docker ? "连接本机容器引擎…" :
+    idecaches ? "扫描 IDE 与测试工具缓存…" :
     xcode ? "扫描 Xcode 占用…" :
     duplicates ? "正在查重…" : "核对应用…";
   setBusy(true, busyLabel);
@@ -377,6 +385,7 @@ async function loadInsight(save = false) {
         projects ? "Disk.ProjectFolders" :
         aimodels ? "Disk.AIModels" :
         docker ? "Disk.Containers" :
+        idecaches ? "Disk.IDECaches" :
         xcode ? "Disk.XcodeStorage" :
         duplicates ? "Disk.DuplicateFiles" : "Disk.ReviewResiduals";
       const args = projects ? [projectDays] :
@@ -387,6 +396,7 @@ async function loadInsight(save = false) {
       else if (projects) showProjects(result);
       else if (aimodels) showAIModels(result);
       else if (docker) showContainers(result);
+      else if (idecaches) showIDECaches(result);
       else if (xcode) showXcode(result);
       else if (duplicates) showDuplicates(result);
       else showResiduals(result);
@@ -805,6 +815,93 @@ $("reviewAI").onclick = () => {
       invalidateReports();
       await loadInsight();
       showTrashReceipt("本地模型清理结果", result, "已移到系统回收站");
+    }
+  });
+};
+
+// --- IDE, Test Browsers & Android Caches ---
+let ideReport;
+const ideChecks = new Map();
+
+function resetIDE() {
+  ideReport = undefined;
+  ideChecks.clear();
+  $("reviewIDE").disabled = true;
+}
+
+function updateIDECount() {
+  const count = ideChecks.size;
+  const bytes = Array.from(ideChecks.values()).reduce((total, item) => total + item.bytes, 0);
+  $("copyCount").textContent = count > 15 ? "每次最多移入 15 个目录，请减少勾选" :
+    count ? "已选 " + count + " 项缓存 · " + format(bytes) : "";
+  $("reviewIDE").disabled = busy || !count || count > 15;
+}
+
+function showIDECaches(report) {
+  ideReport = report;
+  ideChecks.clear();
+  updateIDECount();
+  const list = $("insightRows");
+  list.replaceChildren();
+  const ready = report.items.filter(item => item.id);
+  const visible = $("ideOnly").checked ? ready : report.items;
+  $("insightSummary").textContent = "共 " + report.items.length + " 项 · " + format(report.bytes);
+  $("insightDetail").textContent = "可核对 " + ready.length + " 项 · " + format(report.eligibleBytes);
+  if (!visible.length) {
+    return placeholder("insightRows", report.items.length ? "当前筛选下无符合条件的缓存。" : "未在默认位置发现 JetBrains、Playwright、编辑器缓存或 Gradle Wrapper。");
+  }
+  for (const item of visible) {
+    const row = element("div", "row projectRow");
+    if (item.id) {
+      const check = element("input");
+      check.type = "checkbox";
+      check.setAttribute("aria-label", "选择 " + item.path);
+      check.onchange = () => {
+        if (check.checked) ideChecks.set(item.id, item);
+        else ideChecks.delete(item.id);
+        updateIDECount();
+      };
+      row.append(check);
+    } else {
+      row.append(element("i", "i-lock"));
+    }
+    const text = element("div", "identity");
+    const nameLine = element("span", "name");
+    nameLine.append(element("span", "tagPill", item.category), item.name);
+    text.append(nameLine, element("span", "path", item.detail ? item.detail : shorten(item.path)));
+    text.title = item.path + (item.detail ? "\n" + item.detail : "");
+    const meta = element("div", "projectMeta");
+    meta.append(element("span", item.id ? "ready" : "", item.reason), element("time", "", dateTime(item.modifiedAt)));
+    row.append(text, meta, element("span", "value", format(item.bytes)), revealButton(item.path));
+    list.append(row);
+  }
+}
+$("ideOnly").onchange = () => { if (ideReport) showIDECaches(ideReport); };
+
+$("reviewIDE").onclick = () => {
+  if (busy || !ideChecks.size || ideChecks.size > 15) return;
+  openReviewModal({
+    title: "核对 " + ideChecks.size + " 个 IDE 与工具缓存目录",
+    intro: "将整目录移到系统回收站。请先退出相关 IDE、编辑器或测试进程，后续使用时会自动重建或重新下载。",
+    foot: "可在系统回收站中恢复。清空回收站后释放空间。",
+    button: "移到系统回收站…",
+    lines: Array.from(ideChecks.values(), item => "[" + item.category + "] " + item.name + "　" + format(item.bytes) + "\n" + item.path),
+    onConfirm: async () => {
+      setBusy(true, "重新核对缓存目录…");
+      let result;
+      try {
+        result = await call("TrashIDECaches", Array.from(ideChecks.keys()));
+      } catch (error) {
+        setBusy(false);
+        await loadInsight();
+        showError(error);
+        return;
+      }
+      setBusy(false);
+      if (result.cancelled) return;
+      invalidateReports();
+      await loadInsight();
+      showTrashReceipt("IDE 与测试工具缓存清理结果", result, "已移到系统回收站");
     }
   });
 };

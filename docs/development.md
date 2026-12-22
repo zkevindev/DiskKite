@@ -53,7 +53,8 @@ open build/DiskKite.app
 | [internal/rules](../internal/rules) · [internal/apps](../internal/apps) | 缓存规则和应用数据目录匹配 |
 | [worktrees.go](../worktrees.go) · [internal/scan/checkout.go](../internal/scan/checkout.go) | 本机 Git 单仓库与工作区工作树识别、忽略目录诊断、失效登记与非强制移除 |
 | [aimodels.go](../aimodels.go) · [xcode.go](../xcode.go) · [containers.go](../containers.go) · [hidden.go](../hidden.go) | 本地 AI 模型、macOS Xcode 占用、容器引擎资源清理与 APFS 隐形空间诊断 |
-| [checkup.go](../checkup.go) · [volumes.go](../volumes.go) · [update.go](../update.go) · [settings.go](../settings.go) | 一键空间体检、跨平台多卷发现与只读外接卷分析、版本检查与本机偏好设置 |
+| [checkup.go](../checkup.go) · [volumes.go](../volumes.go) · [update.go](../update.go) · [settings.go](../settings.go) | 一键空间体检、多卷发现、版本检查与本机偏好设置 |
+| [idecaches.go](../idecaches.go) · [protected.go](../protected.go) · [export.go](../export.go) · [Casks/diskkite.rb](../Casks/diskkite.rb) | IDE 与测试工具缓存、永久保护路径、脱敏报告导出与 Homebrew Cask |
 | [growth.go](../growth.go) · [web/growth.js](../web/growth.js) | 目录、应用与项目产物的本地基准和只读对比 |
 | [projects.go](../projects.go) · [internal/scan/projects.go](../internal/scan/projects.go) | 项目依赖与产物识别、修改时间、二次核对与系统回收站操作 |
 | [developer.go](../developer.go) | 开发工具缓存位置、未修改时长统计和逐项核对 |
@@ -63,13 +64,13 @@ open build/DiskKite.app
 
 ## 发行打包
 
-在 macOS 上运行 [打包脚本](../packaging/release.sh)，可以在 `build/v1.20.0/` 生成三平台、两种架构的压缩包及 SHA-256 校验清单。此命令仅写入本地文件。
+在 macOS 上运行 [打包脚本](../packaging/release.sh)，可以在 `build/v1.21.0/` 生成三平台、两种架构的压缩包及 SHA-256 校验清单。此命令仅写入本地文件。
 
 ```sh
-./packaging/release.sh v1.20.0
-(cd build/v1.20.0 && shasum -a 256 -c SHA256SUMS.txt)
+./packaging/release.sh v1.21.0
+(cd build/v1.21.0 && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-发布新版本时，同步更新 [应用版本](../packaging/Info.plist)、[发布说明](../packaging/notes.md) 和 [首页下载链接](../README.md#下载安装)。推送形如 `v1.20.0` 的标签会触发 [GitHub Actions 工作流](../.github/workflows/build.yml)。三平台测试和命令行检查通过后，工作流打包并创建 GitHub Release。带预发布后缀的版本会标记为预发布。
+发布新版本时，同步更新 [应用版本](../packaging/Info.plist)、[发布说明](../packaging/notes.md)、[Homebrew Cask](../Casks/diskkite.rb) 和 [首页下载链接](../README.md#下载安装)。推送形如 `v1.21.0` 的标签会触发 [GitHub Actions 工作流](../.github/workflows/build.yml)。三平台测试和命令行检查通过后，工作流打包并创建 GitHub Release。带预发布后缀的版本会标记为预发布。
 
 发布后请核对标签对应的提交、六个压缩包和 `SHA256SUMS.txt`，确认首页各平台链接指向同一版本。
