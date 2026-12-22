@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -580,9 +581,26 @@ func (d *Disk) TrashAIModels(ctx context.Context, ids []string) (ProjectResult, 
 				break
 			}
 			stamp, err := scan.Identify(target, ticket.isFolder)
-			if err != nil || stamp != ticket.stamps[target] || (busy != nil && busy(target)) {
+			if err != nil || stamp != ticket.stamps[target] {
 				valid = false
 				break
+			}
+			if busy != nil {
+				if ticket.isFolder {
+					inUse := runtime.GOOS == "darwin" && busy(target)
+					res, treeErr := scan.Tree(ctx, target, func(rel string, _ int64, _ int64, _ fs.FileMode) {
+						if !inUse && busy(filepath.Join(target, filepath.FromSlash(rel))) {
+							inUse = true
+						}
+					})
+					if treeErr != nil || res.Warnings != 0 || inUse {
+						valid = false
+						break
+					}
+				} else if busy(target) {
+					valid = false
+					break
+				}
 			}
 		}
 		if !valid {
