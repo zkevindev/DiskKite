@@ -26,7 +26,7 @@ DiskKite 是一款桌面磁盘空间分析与清理工具。你可以从应用�
 
 > **升级提醒**　从 v1.12.0 起，DiskKite 不再读取更早版本的回收区清单。需要找回旧文件时，请先用原版本恢复。新版不会迁移或删除旧文件。
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.15.0**。安装发行包无需 Go、Xcode 或 Node.js。
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.16.0**。安装发行包无需 Go、Xcode 或 Node.js。
 
 | 系统 | Intel / AMD 64 位 | ARM 64 位 | 解压后如何启动 |
 | --- | --- | --- | --- |
@@ -52,6 +52,7 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 | 旧项目的依赖和构建产物占了多少？ | 深度分析 → 项目清理 | 按项目和产物的修改时间筛选，逐个核对后移到系统回收站 |
 | 构建缓存能清理多少？ | 安全清理 | 按工具比较占用，筛选 7、30 或 90 天未修改的缓存 |
 | 刚才移走的文件怎么找回？ | 回收区 → 查看最近一批 | 检查原路径，整批恢复或挑选部分文件 |
+| 最近哪些目录、应用或项目变大了？ | 深度分析 → 空间趋势 | 记录基准，再按增长或减少筛选，定位变化最大的路径 |
 | 清理前后差了多少？ | 深度分析 → 空间趋势 | 前后各点一次「记录当前容量」，对比可用空间变化 |
 
 ### 找到占用最大的目录
@@ -73,6 +74,14 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 ![示例中只选中了 FilmShelf 的应用本体和缓存，日志和偏好设置仍保留](docs/images/uninstall.png)
 
 确认后，所选项目会进入系统废纸篓。应用支持目录、聊天数据所在的应用容器和共享容器不会列入卸载清单。[查看识别范围与限制](docs/guide.md#卸载应用macos)
+
+### 找出最近增长最快的目录
+
+在「深度分析 → 空间趋势」把「磁盘容量」切换为「目录变化」，点击「记录基准…」选择工作目录。几天后点击「对比现在」，即可看到占用变化最大的子目录。下图的示例中，视频剪辑目录增加了 84 MiB，设计素材减少了 56 MiB。把筛选切换为「占用增长」就能只看变大的项目。
+
+![空间趋势示例，向右的蓝条表示增长，向左的绿色条表示减少，每行显示前后占用和差值](docs/images/growth.png)
+
+也可以选择「应用变化」或「项目产物变化」，分别追踪常用应用和项目依赖。每种范围各自保留一份基准，可多次对比。[了解统计范围和数据保存方式](docs/guide.md#空间趋势)
 
 ### 清理开发工具缓存
 
@@ -144,7 +153,7 @@ Windows 和 Linux 的「空间分析」只读。macOS 仅在内置位置或应�
 
 扫描、文件比对和清理判断都在本机完成。DiskKite 不上传文件内容或扫描清单，也不调用云端模型。读取云盘占位文件时，系统同步服务可能下载内容，移动同步目录中的文件也可能影响其他设备。
 
-空间趋势仅在手动记录时保存容量和时间，最多 90 条。排除规则和回收区恢复清单也保存在本机。[查看本地文件位置](docs/guide.md#本地数据)
+磁盘容量历史最多保留 90 条。手动记录变化基准时会在本机保存所选范围的路径、名称、标识、时间和占用，可随时清除。排除规则和回收区恢复清单也保存在本机。[查看本地文件位置](docs/guide.md#本地数据)
 
 ## 文档与反馈
 
@@ -153,10 +162,10 @@ Windows 和 Linux 的「空间分析」只读。macOS 仅在内置位置或应�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.15.0/DiskKite-1.15.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.15.0/DiskKite-1.15.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.15.0/DiskKite-1.15.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.15.0/DiskKite-1.15.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.15.0/DiskKite-1.15.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.15.0/DiskKite-1.15.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.15.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.16.0/DiskKite-1.16.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.16.0/DiskKite-1.16.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.16.0/DiskKite-1.16.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.16.0/DiskKite-1.16.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.16.0/DiskKite-1.16.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.16.0/DiskKite-1.16.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.16.0/SHA256SUMS.txt

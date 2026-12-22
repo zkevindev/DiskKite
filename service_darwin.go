@@ -17,6 +17,8 @@ import (
 )
 
 type Disk struct {
+	growthPaths      map[string]bool
+	growthChoice     folderChoice
 	projects         projectState
 	duplicateChoice  folderChoice
 	files            fileState

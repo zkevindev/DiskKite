@@ -570,3 +570,35 @@ nav button {height:35px}
 .projectMeta .ready {color:var(--accent);font-weight:600}
 .projectMeta time {font-variant-numeric:tabular-nums;white-space:nowrap}
 #projectPaths div {padding:10px 0;border-top:1px solid var(--line)}
+
+#growthBar {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 var(--inset) 16px}
+#growthBar>div {display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;row-gap:2px}
+#growthNet {font-size:20px;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+#growthPeriod {font-size:12px;color:var(--muted)}
+#growthDialog {max-width:540px}
+#growthDialog .note {margin-top:10px;overflow-wrap:anywhere;white-space:pre-line}
+#growthDialog form {gap:10px}
+#growthSearch {width:100%;padding:8px 12px;border:1px solid var(--line);background:var(--hover);margin:12px 0 4px;border-radius:8px}
+#growthApps {max-height:40vh;overflow:auto}
+#growthApps label {display:flex;padding:9px 4px;border-bottom:1px solid var(--line);font-size:13px}
+#growthApps .identity {min-width:0}
+.growthRow {--change:var(--accent);font-variant-numeric:tabular-nums}
+.growthRow.decrease {--change:#087a69}
+@media (prefers-color-scheme:dark) {.growthRow.decrease {--change:#55d8ba}}
+.growthRow .delta {color:var(--change);font-size:14px;font-weight:600}
+.growthRow .delta.flat {color:var(--muted);font-weight:400}
+.growthPlot {height:22px;position:relative;width:31%;flex-shrink:0}
+.growthPlot::before {content:"";position:absolute;left:50%;height:100%;width:1px;background:var(--muted);opacity:.45}
+.growthPlot span {position:absolute;top:7px;left:50%;height:8px;background:var(--change);border-radius:0 4px 4px 0}
+.decrease .growthPlot span {left:auto;right:50%;border-radius:4px 0 0 4px}
+.growthRow .row-action {flex-shrink:0}
+#insightsView:has(#growthAction:not([hidden])) .where {padding-bottom:12px}
+@media (max-width:950px) {
+  #growthAction,#recordSpace {min-width:0;padding-inline:9px;font-size:12px}
+  #insightsView .scope {gap:7px}
+  #growthBar>div {display:grid}
+  .growthPlot {width:23%}
+}
+
+#trendMode,#growthFilter {width:auto;height:32px;padding:0 28px 0 10px;border:1px solid var(--line);border-radius:8px;font-size:12px;background:linear-gradient(45deg, transparent 47%,var(--muted) 50% 68%, transparent 70%) right 14px center / 5px 6px no-repeat, linear-gradient(-45deg, transparent 47%,var(--muted) 50% 68%, transparent 70%) right 10px center / 5px 6px no-repeat var(--control)}
+#trendMode:hover,#growthFilter:hover {background-color:var(--hover)}

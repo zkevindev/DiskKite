@@ -147,6 +147,15 @@ func appIdentifier(ctx context.Context, app string) string {
 
 func (d *Disk) AnalyzeApp(ctx context.Context, app string) (Breakdown, error) {
 	version := d.beginReview()
+	result, err := d.appFootprint(ctx, app)
+	if err != nil {
+		return Breakdown{}, err
+	}
+	return d.assess(ctx, version, result)
+}
+
+// Growth comparisons must not issue cleanup tickets or invalidate an open review.
+func (d *Disk) appFootprint(ctx context.Context, app string) (Breakdown, error) {
 	var selected bool
 	for _, loc := range d.Applications() {
 		if loc.Path == app {
@@ -181,7 +190,7 @@ func (d *Disk) AnalyzeApp(ctx context.Context, app string) (Breakdown, error) {
 	if err := measureApp(ctx, &result, parts, d.device); err != nil {
 		return Breakdown{}, err
 	}
-	return d.assess(ctx, version, result)
+	return result, nil
 }
 
 // Pass disjoint roots to a single du so a hard link contributes only once.

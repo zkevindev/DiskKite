@@ -40,6 +40,10 @@ func (d *Disk) Applications() []Location {
 }
 
 func (d *Disk) AnalyzeApp(ctx context.Context, path string) (Breakdown, error) {
+	return d.appFootprint(ctx, path)
+}
+
+func (d *Disk) appFootprint(ctx context.Context, path string) (Breakdown, error) {
 	if err := ctx.Err(); err != nil {
 		return Breakdown{}, err
 	}

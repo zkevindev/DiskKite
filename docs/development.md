@@ -31,9 +31,10 @@ go build .
 node --check web/app.js
 node --check web/files.js
 node --check web/space.js
-node --test web/space.test.cjs web/files.test.cjs
+node --test web/space.test.cjs web/files.test.cjs web/growth.test.cjs
+node --check web/growth.js
 node --check web/insights.js
-cat web/app.js web/files.js web/space.js web/insights.js | node --check
+cat web/app.js web/files.js web/space.js web/growth.js web/insights.js | node --check
 ```
 
 在 macOS 上运行以下命令，生成当前架构的应用包并验证临时签名。
@@ -50,6 +51,7 @@ open build/DiskKite.app
 | [main.go](../main.go) · [web](../web) | 命令行、MyGo 窗口、界面和本地方法调用 |
 | [internal/scan](../internal/scan) | 文件遍历、空间计量、排除规则和重复检测 |
 | [internal/rules](../internal/rules) · [internal/apps](../internal/apps) | 缓存规则和应用数据目录匹配 |
+| [growth.go](../growth.go) · [web/growth.js](../web/growth.js) | 目录、应用与项目产物的本地基准和只读对比 |
 | [projects.go](../projects.go) · [internal/scan/projects.go](../internal/scan/projects.go) | 项目依赖与产物识别、修改时间、二次核对与系统回收站操作 |
 | [developer.go](../developer.go) | 开发工具缓存位置、未修改时长统计和逐项核对 |
 | [duplicates.go](../duplicates.go) · [recovery.go](../recovery.go) | 保留项复核、批量移动与恢复 |
@@ -58,13 +60,13 @@ open build/DiskKite.app
 
 ## 发行打包
 
-在 macOS 上运行 [打包脚本](../packaging/release.sh)，可以在 `build/v1.15.0/` 生成三平台、两种架构的压缩包及 SHA-256 校验清单。此命令仅写入本地文件。
+在 macOS 上运行 [打包脚本](../packaging/release.sh)，可以在 `build/v1.16.0/` 生成三平台、两种架构的压缩包及 SHA-256 校验清单。此命令仅写入本地文件。
 
 ```sh
-./packaging/release.sh v1.15.0
-(cd build/v1.15.0 && shasum -a 256 -c SHA256SUMS.txt)
+./packaging/release.sh v1.16.0
+(cd build/v1.16.0 && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-发布新版本时，同步更新 [应用版本](../packaging/Info.plist)、[发布说明](../packaging/notes.md) 和 [首页下载链接](../README.md#下载安装)。推送形如 `v1.15.0` 的标签会触发 [GitHub Actions 工作流](../.github/workflows/build.yml)。三平台测试和命令行检查通过后，工作流打包并创建 GitHub Release。带预发布后缀的版本会标记为预发布。
+发布新版本时，同步更新 [应用版本](../packaging/Info.plist)、[发布说明](../packaging/notes.md) 和 [首页下载链接](../README.md#下载安装)。推送形如 `v1.16.0` 的标签会触发 [GitHub Actions 工作流](../.github/workflows/build.yml)。三平台测试和命令行检查通过后，工作流打包并创建 GitHub Release。带预发布后缀的版本会标记为预发布。
 
 发布后请核对标签对应的提交、六个压缩包和 `SHA256SUMS.txt`，确认首页各平台链接指向同一版本。

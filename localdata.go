@@ -30,10 +30,14 @@ func localDir(home string, create bool) (*os.Root, error) {
 }
 
 func readList[T any](root *os.Root, filename string) ([]T, error) {
+	return readLimitedList[T](root, filename, 32<<10)
+}
+
+func readLimitedList[T any](root *os.Root, filename string, limit int64) ([]T, error) {
 	items := []T{}
 	invalid := errors.New("本地文件异常，已保留原文件，请检查 ~/.diskkite/" + filename)
 	if st, err := root.Lstat(filename); err == nil {
-		if !st.Mode().IsRegular() || st.Size() > 32<<10 || scan.CheckPath(filepath.Join(root.Name(), filename)) != nil {
+		if !st.Mode().IsRegular() || st.Size() > limit || scan.CheckPath(filepath.Join(root.Name(), filename)) != nil {
 			return nil, invalid
 		}
 		data, err := root.ReadFile(filename)
@@ -50,11 +54,15 @@ func readList[T any](root *os.Root, filename string) ([]T, error) {
 }
 
 func writeList[T any](root *os.Root, filename string, items []T) error {
+	return writeLimitedList(root, filename, items, 32<<10)
+}
+
+func writeLimitedList[T any](root *os.Root, filename string, items []T, limit int) error {
 	data, err := json.Marshal(items)
 	if err != nil {
 		return err
 	}
-	if len(data) > 32<<10 {
+	if len(data) > limit {
 		return errors.New("本地记录过大，未保存")
 	}
 	name := ".tmp-" + rand.Text()

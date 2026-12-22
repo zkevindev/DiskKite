@@ -9,6 +9,8 @@ function setInsightBusy(active) {
   for (const button of $("projectAges").children) button.disabled = active;
   $("reviewProjects").disabled = active || !projectChecks.size || projectChecks.size > 10;
   if (view === "insights" && insightMode === "projects" && !projectRoot) $("refresh").hidden = true;
+  for (const id of ["trendMode","growthAction","growthReset","growthClear","growthFilter"]) $(id).disabled = active;
+  if (view === "insights" && trackingGrowth()) $("refresh").hidden = true;
   $("excludeButton").disabled = active;
   $("reviewCopies").disabled = active || !copyChecks.size || copyChecks.size > 500;
   if (view === "insights" && insightMode === "duplicates" && !duplicateRoot) $("refresh").hidden = true;
@@ -23,7 +25,10 @@ function openInsight(mode) {
   for (const id of insightModes) $(id).setAttribute("aria-pressed", String(id === mode));
   $("duplicateMinimum").hidden = $("chooseDuplicates").hidden = mode !== "duplicates";
   $("projectTools").hidden = $("chooseProjects").hidden = $("reviewProjects").hidden = mode !== "projects";
-  $("recordSpace").hidden = mode !== "history";
+  $("trendMode").hidden = mode !== "history";
+  $("recordSpace").hidden = mode !== "history" || trackingGrowth();
+  $("growthAction").hidden = !trackingGrowth();
+  $("growthBar").hidden = $("growthReset").hidden = $("growthClear").hidden = true;
   $("insightNote").textContent = {
     duplicates: "优先保留无副本后缀、修改较新、路径较短的文件。请逐组核对，默认不勾选。",
     projects: "按项目与产物的最近修改时间筛选。整目录移到系统回收站，可能需要重装依赖或重新构建。",
@@ -152,6 +157,7 @@ async function loadInsight(save = false) {
   if (busy) return;
   resetCopies();
   resetProjects();
+  if (trackingGrowth()) return growthTask("load");
   const projects = insightMode === "projects";
   if (projects && !projectRoot) return openInsight(insightMode);
   const duplicates = insightMode === "duplicates";

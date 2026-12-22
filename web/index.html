@@ -62,9 +62,21 @@
         </select>
         <button id="chooseDuplicates" class="subtle">选择目录…</button>
         <button id="chooseProjects" class="subtle" hidden>选择目录…</button>
+        <select id="trendMode" aria-label="空间趋势统计范围" hidden>
+          <option value="volume">磁盘容量</option><option value="folders">目录变化</option>
+          <option value="apps">应用变化</option><option value="projects">项目产物变化</option>
+        </select>
         <button id="recordSpace" class="primary" hidden>记录当前容量</button>
+        <button id="growthAction" class="primary" hidden>记录基准…</button>
       </div>
       <div class="where" id="insightScope"></div>
+      <div id="growthBar" hidden>
+        <div><strong id="growthNet"></strong><span id="growthPeriod"></span></div>
+        <select id="growthFilter" aria-label="按占用变化筛选">
+          <option value="changes">仅看变化</option><option value="up">占用增长</option>
+          <option value="down">占用减少</option><option value="all">全部项目</option>
+        </select>
+      </div>
       <div id="projectTools" hidden>
         <span>至少未修改</span>
         <div id="projectAges" role="group" aria-label="项目和产物至少未修改天数">
@@ -78,6 +90,8 @@
       <div class="scroll" id="insightRows"></div>
       <footer>
         <div class="analysisStatus"><div id="copyCount" aria-live="polite"></div><div class="note" id="insightNote"></div></div>
+        <button class="subtle" id="growthReset" hidden>重设基准…</button>
+        <button class="subtle" id="growthClear" hidden>清除基准…</button>
         <button id="reviewProjects" class="primary" hidden disabled>核对目录…</button>
         <button id="reviewCopies" class="primary" hidden disabled>核对副本…</button>
       </footer>
@@ -315,6 +329,16 @@
       <button class="subtle" id="largeBack">返回</button>
       <button type="button" id="moveLarge" class="primary">移到回收区…</button>
     </form>
+  </dialog>
+  <dialog id="growthDialog" aria-labelledby="growthTitle">
+    <h2 id="growthTitle"></h2>
+    <p class="note" id="growthPrompt"></p>
+    <div id="growthPicker" hidden>
+      <input type="search" id="growthSearch" placeholder="搜索应用" aria-label="搜索应用">
+      <div id="growthApps"></div>
+      <p class="note" aria-live="polite" id="growthSelected"></p>
+    </div>
+    <form method="dialog"><button class="subtle" autofocus>取消</button><button type="button" class="primary" id="growthConfirm"></button></form>
   </dialog>
   <dialog id="projectReview" aria-labelledby="projectTitle">
     <h2 id="projectTitle">核对项目目录</h2>

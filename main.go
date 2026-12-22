@@ -29,6 +29,9 @@ var filesScript string
 //go:embed web/space.js
 var spaceScript string
 
+//go:embed web/growth.js
+var growthScript string
+
 //go:embed web/insights.js
 var insightsScript string
 
@@ -77,13 +80,14 @@ func main() {
 	projects := flag.String("projects", "", "只读查找项目依赖和构建产物，默认核对 30 天未修改的目录")
 	developer := flag.Bool("developer", false, "只读汇总开发工具缓存及 7、30、90 天未修改的候选项，不含文件路径")
 	recovery := flag.Bool("recovery", false, "只读汇总回收区占用、存放时间和异常，不含文件路径")
+	growth := flag.String("growth", "", "与已保存基准只读对比，指定 folders、apps 或 projects")
 	history := flag.Bool("history", false, "只读列出本地空间记录")
 	minimum := flag.Int("min-mib", 100, "最低 MiB（--large 默认 100，--duplicates 默认 10）")
 	var excludes []string
 	flag.Func("exclude", "排除名称或相对路径（--large、--duplicates，可重复）", func(s string) error { excludes = append(excludes, s); return nil })
 	flag.Parse()
 	commands := 0
-	for _, enabled := range []bool{*cacheScan, *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
+	for _, enabled := range []bool{*cacheScan, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
 		if enabled {
 			commands++
 		}
@@ -143,6 +147,8 @@ func main() {
 				report, err = disk.DeveloperCaches(ctx)
 			case *recovery:
 				report, err = disk.readBatches(ctx, nil)
+			case *growth != "":
+				report, err = disk.CompareGrowth(ctx, *growth)
 			case *history:
 				report, err = disk.SpaceHistory()
 			case *apps:
@@ -188,7 +194,7 @@ func main() {
 			}
 		})
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
-		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript+"\n"+spaceScript+"\n"+insightsScript).Replace(page)
+		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript+"\n"+spaceScript+"\n"+growthScript+"\n"+insightsScript).Replace(page)
 		win.Page().LoadHTML(html, "")
 	})
 	if err := mygo.App.Run(); err != nil {

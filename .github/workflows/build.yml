@@ -28,9 +28,10 @@ jobs:
       - run: node --check web/app.js
       - run: node --check web/files.js
       - run: node --check web/space.js
-      - run: node --test web/space.test.cjs web/files.test.cjs
+      - run: node --test web/space.test.cjs web/files.test.cjs web/growth.test.cjs
+      - run: node --check web/growth.js
       - run: node --check web/insights.js
-      - run: cat web/app.js web/files.js web/space.js web/insights.js | node --check
+      - run: cat web/app.js web/files.js web/space.js web/growth.js web/insights.js | node --check
         shell: bash
       - run: go vet ./...
       - run: go test -count=1 ./...

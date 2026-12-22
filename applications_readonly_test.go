@@ -46,6 +46,14 @@ func TestUserApplicationReport(t *testing.T) {
 	if len(locations) != 1 || locations[0].Name != "Demo" || locations[0].Path != a {
 		t.Fatal(locations)
 	}
+	base, err := d.RecordGrowth(t.Context(), "apps", []string{a}, 0)
+	if err != nil || len(base.Entries) != 1 {
+		t.Fatal(base, err)
+	}
+	compared, err := d.CompareGrowth(t.Context(), "apps")
+	if err != nil || len(compared.Items) != 1 || compared.Items[0].State != "same" || compared.Before == 0 {
+		t.Fatal(compared, err)
+	}
 	one, err := scan.Tree(t.Context(), a, nil)
 	if err != nil {
 		t.Fatal(err)
