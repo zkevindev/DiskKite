@@ -51,5 +51,12 @@ func measure(root, rel string, _ fs.FileInfo) (metadata, error) {
 	if err != nil {
 		return metadata{}, err
 	}
-	return metadata{identity{uint64(id.VolumeSerialNumber), uint64(id.FileIndexHigh)<<32 | uint64(id.FileIndexLow)}, stat.AllocationSize, id.NumberOfLinks > 1}, nil
+	// NTFS directory listings may cache stale timestamps. Use the same handle
+	// as the file ID and allocation query, including for directories.
+	return metadata{
+		identity:   identity{uint64(id.VolumeSerialNumber), uint64(id.FileIndexHigh)<<32 | uint64(id.FileIndexLow)},
+		allocated:  stat.AllocationSize,
+		modifiedAt: id.LastWriteTime.Nanoseconds() / 1e6,
+		linked:     id.NumberOfLinks > 1,
+	}, nil
 }

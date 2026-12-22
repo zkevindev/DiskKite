@@ -29,8 +29,9 @@ type identity struct{ device, inode uint64 }
 
 type metadata struct {
 	identity
-	allocated int64
-	linked    bool
+	allocated  int64
+	modifiedAt int64
+	linked     bool
 }
 
 // Visit is called once per counted regular file. Relative paths use '/' on all systems.
@@ -130,7 +131,7 @@ func Tree(ctx context.Context, path string, visit Visit) (Result, error) {
 		if rel == "." {
 			return nil
 		}
-		modified := info.ModTime().UnixMilli()
+		modified := stat.modifiedAt
 		// WalkDir visits each top-level entry immediately before its subtree.
 		if !strings.Contains(rel, "/") {
 			result.Items = append(result.Items, Entry{Name: rel, ModifiedAt: modified, Folder: info.IsDir()})

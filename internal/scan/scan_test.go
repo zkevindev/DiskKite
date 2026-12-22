@@ -50,8 +50,11 @@ func TestTree(t *testing.T) {
 	}
 	for _, item := range result.Items {
 		st, err := os.Stat(filepath.Join(root, item.Name))
-		if err != nil || st.ModTime().UnixMilli() != item.ModifiedAt || item.Folder != st.IsDir() {
-			t.Fatal(item, err)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.ModTime().UnixMilli() != item.ModifiedAt || item.Folder != st.IsDir() {
+			t.Fatalf("got %+v, stat returned time=%d dir=%t", item, st.ModTime().UnixMilli(), st.IsDir())
 		}
 	}
 	if _, err := Tree(t.Context(), filepath.Join(root, "dir", "nested"), nil); err == nil {
