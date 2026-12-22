@@ -16,6 +16,8 @@ let checkupReport;
 let volumesList = [];
 let activeVolumePath = "";
 let updateInfo = null;
+let appSettings = {theme: "system", unit: "binary", startView: "checkup", autoCheckUpdates: true, developerDays: 7, projectDays: 30, largeMinMiB: 100};
+let lastVolume = null;
 let folderPath = "";
 let byApp = false;
 let mac = false;
@@ -48,9 +50,11 @@ function element(tag, className, text) {
 
 function format(bytes) {
   if (bytes === 0) return "0 B";
-  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
-  const order = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-  const value = bytes / (1024 ** order);
+  const decimal = appSettings.unit === "decimal";
+  const base = decimal ? 1000 : 1024;
+  const units = decimal ? ["B", "KB", "MB", "GB", "TB"] : ["B", "KiB", "MiB", "GiB", "TiB"];
+  const order = Math.min(Math.floor(Math.log(bytes) / Math.log(base)), units.length - 1);
+  const value = bytes / (base ** order);
   return value.toFixed(order === 0 ? 0 : value < 10 ? 2 : 1) + " " + units[order];
 }
 
@@ -109,9 +113,13 @@ function showError(error) {
 }
 
 function showVolume(volume) {
+  lastVolume = volume;
   const other = Math.max(0, volume.total - volume.available - volume.data);
+  const decimal = appSettings.unit === "decimal";
+  const unitDiv = decimal ? 1000 ** 3 : gib;
   $("capacity").textContent = format(volume.total);
-  $("free").textContent = (volume.available / gib).toFixed(1);
+  $("free").textContent = (volume.available / unitDiv).toFixed(1);
+  $("freeUnit").textContent = (decimal ? "GB" : "GiB") + " 可用";
   $("available").textContent = format(volume.available);
   $("others").textContent = format(other);
   $("data").textContent = format(volume.data);
@@ -150,7 +158,7 @@ function setBusy(active, text = "") {
   $("progress").hidden = !active;
   $("stop").hidden = !active || !pendingScan;
   $("refresh").hidden = !$("stop").hidden;
-  for (const id of ["refresh", "checkup", "checkupSpace", "space", "caches", "roots", "apps", "back", "choose", "eligibleOnly", "query", "uninstall", "volumeSelect", "analyzeVolume"]) $(id).disabled = active;
+  for (const id of ["refresh", "checkup", "checkupSpace", "space", "caches", "roots", "apps", "back", "choose", "eligibleOnly", "query", "uninstall", "volumeSelect", "analyzeVolume", "settingsBtn"]) $(id).disabled = active;
   for (const button of document.querySelectorAll(".checkup-card")) button.disabled = active;
   for (const id of ["byFolder", "byApp"]) $(id).disabled = active && !pendingScan;
   for (const input of document.querySelectorAll("#items input, #directories input, #ranking input")) {
@@ -799,20 +807,26 @@ async function switchView(next) {
   view = next;
   $("excludeButton").hidden = next !== "large";
   resetCopies();
-  $("refresh").hidden = false;
+  $("refresh").hidden = next === "settings";
   $("feedback").hidden = true;
   $("checkupView").hidden = next !== "checkup";
+  $("settingsView").hidden = next !== "settings";
   $("cleanup").hidden = next !== "cleanup";
   $("analysis").hidden = next !== "analysis";
   $("insightsView").hidden = next !== "insights";
   $("checkup").setAttribute("aria-pressed", String(next === "checkup"));
+  $("settingsBtn").setAttribute("aria-pressed", String(next === "settings"));
   $("insights").setAttribute("aria-pressed", String(next === "insights"));
   $("fileView").hidden = !fileViews[next];
   for (const id of Object.keys(fileViews)) $(id).setAttribute("aria-pressed", String(next === id));
   $("analysisMode").hidden = next !== "analysis";
   $("caches").setAttribute("aria-pressed", String(next === "cleanup"));
   $("space").setAttribute("aria-pressed", String(next === "analysis"));
-  $("heading").textContent = fileViews[next] || (next === "checkup" ? "空间体检" : next === "cleanup" ? cacheTitle() : "空间分析");
+  $("heading").textContent = fileViews[next] || (next === "checkup" ? "空间体检" : next === "settings" ? "设置" : next === "cleanup" ? cacheTitle() : "空间分析");
+  if (next === "settings") {
+    $("status").textContent = "本机偏好";
+    return loadSettingsView();
+  }
   if (next === "checkup") {
     if (!checkupReport) await runCheckup();
     else $("status").textContent = "体检完成 · " + dateTime(checkupReport.scannedAt);
@@ -1016,6 +1030,137 @@ async function checkUpdates(manual = false) {
 $("versionBadge").onclick = () => checkUpdates(true);
 $("checkup").onclick = () => switchView("checkup");
 $("checkupSpace").onclick = () => switchView("analysis");
+$("settingsBtn").onclick = () => switchView("settings");
+
+function applySettings(s, rerender = false) {
+  appSettings = {...appSettings, ...s};
+  if (appSettings.theme === "light" || appSettings.theme === "dark") {
+    document.documentElement.dataset.theme = appSettings.theme;
+  } else {
+    delete document.documentElement.dataset.theme;
+  }
+  // Sync default thresholds into respective views when loaded
+  if (typeof devAge !== "undefined") {
+    devAge = appSettings.developerDays;
+    for (const button of $("devAges").children) {
+      button.setAttribute("aria-pressed", String(button.id === "dev" + devAge));
+    }
+  }
+  if (typeof projectDays !== "undefined") {
+    projectDays = appSettings.projectDays;
+    for (const button of $("projectAges").children) {
+      button.setAttribute("aria-pressed", String(Number(button.dataset.days) === projectDays));
+    }
+  }
+  if ($("largeMinimum")) $("largeMinimum").value = String(appSettings.largeMinMiB);
+  renderSettingsControls();
+  if (rerender) {
+    if (lastVolume) showVolume(lastVolume);
+    if (checkupReport && view === "checkup") renderCheckup(checkupReport);
+    if (view === "settings") loadSettingsView();
+  }
+}
+
+function renderSettingsControls() {
+  for (const button of $("setTheme").children) {
+    button.setAttribute("aria-pressed", String(button.dataset.value === appSettings.theme));
+  }
+  for (const button of $("setUnit").children) {
+    button.setAttribute("aria-pressed", String(button.dataset.value === appSettings.unit));
+  }
+  for (const button of $("setDevDays").children) {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.value) === appSettings.developerDays));
+  }
+  for (const button of $("setProjDays").children) {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.value) === appSettings.projectDays));
+  }
+  $("setStartView").value = appSettings.startView;
+  $("setLargeMin").value = String(appSettings.largeMinMiB);
+  $("setAutoUpdate").checked = !!appSettings.autoCheckUpdates;
+}
+
+async function saveSettingsPatch(patch) {
+  const next = {...appSettings, ...patch};
+  try {
+    const saved = await call("SaveSettings", next);
+    applySettings(saved, true);
+    $("settingsSaved").textContent = "已保存设置 · " + dateTime(Date.now(), true);
+  } catch (error) {
+    showError(error);
+    renderSettingsControls();
+  }
+}
+
+async function loadSettingsView() {
+  renderSettingsControls();
+  $("setFdaRow").hidden = !mac;
+  $("setRevealConfig").textContent = "在" + fileManager + "中显示";
+  try {
+    const status = await call("LocalData");
+    $("setAboutVersion").textContent = "DiskKite v" + status.version;
+    $("setExclusionsSummary").textContent = "用于「大文件」和「重复文件」，当前 " + status.exclusionCount + " 条规则";
+    $("setConfigDetail").textContent = shorten(status.configDir) + " · 占用 " + format(status.configBytes) +
+      " · 容量历史 " + status.historyCount + " 条 · 趋势基准 " + status.growthCount + " 份";
+    $("setClearHistory").disabled = status.historyCount === 0;
+    $("setRecoveryDetail").textContent = shorten(status.recoveryDir) + " · 当前占用 " + format(status.recoveryBytes);
+    if (mac) {
+      const ok = status.fullDiskAccess === "granted";
+      $("setFdaBadge").textContent = ok ? "已授权" : "部分受限";
+      $("setFdaBadge").className = "status-pill " + (ok ? "ok" : "warn");
+      $("setFdaDetail").textContent = ok
+        ? "可读取系统废纸篓与应用容器，获得完整统计结果。"
+        : "目前无法读取系统废纸篓等受保护目录，授权后可显示完整隐形空间与应用占用。";
+    }
+  } catch (error) {
+    showError(error);
+  }
+}
+
+for (const button of $("setTheme").children) {
+  button.onclick = () => saveSettingsPatch({theme: button.dataset.value});
+}
+for (const button of $("setUnit").children) {
+  button.onclick = () => saveSettingsPatch({unit: button.dataset.value});
+}
+for (const button of $("setDevDays").children) {
+  button.onclick = () => saveSettingsPatch({developerDays: Number(button.dataset.value)});
+}
+for (const button of $("setProjDays").children) {
+  button.onclick = () => saveSettingsPatch({projectDays: Number(button.dataset.value)});
+}
+$("setStartView").onchange = () => saveSettingsPatch({startView: $("setStartView").value});
+$("setLargeMin").onchange = () => saveSettingsPatch({largeMinMiB: Number($("setLargeMin").value)});
+$("setAutoUpdate").onchange = () => saveSettingsPatch({autoCheckUpdates: $("setAutoUpdate").checked});
+$("setEditExclusions").onclick = () => $("excludeButton").click();
+$("setOpenPrivacy").onclick = () => call("OpenPrivacySettings").catch(showError);
+$("setRevealConfig").onclick = () => call("RevealLocalData").catch(showError);
+$("setOpenBin").onclick = () => switchView("bin");
+$("setClearHistory").onclick = async () => {
+  try {
+    const cleared = await call("ClearSpaceHistory");
+    if (cleared) await loadSettingsView();
+  } catch (error) { showError(error); }
+};
+$("setCheckUpdate").onclick = async () => {
+  $("setUpdateStatus").textContent = "正在查询 GitHub Releases…";
+  await checkUpdates(true);
+  if (updateInfo?.hasUpdate) {
+    $("setUpdateStatus").textContent = "发现新版本 v" + updateInfo.latest + "，点击右上角或左侧版本标签前往下载。";
+  } else if (updateInfo) {
+    $("setUpdateStatus").textContent = "当前已是最新版本 v" + updateInfo.current + "。";
+  } else {
+    $("setUpdateStatus").textContent = "检查失败，请确认网络连接后重试。";
+  }
+};
+$("setDocGuide").onclick = () => call("OpenDocs", "guide").catch(showError);
+$("setDocIssues").onclick = () => call("OpenDocs", "issues").catch(showError);
+$("setReset").onclick = async () => {
+  try {
+    const reset = await call("ResetSettings");
+    applySettings(reset, true);
+    $("settingsSaved").textContent = "已恢复默认设置";
+  } catch (error) { showError(error); }
+};
 
 async function clean() {
   if (busy || !selected.size) return;
@@ -1158,8 +1303,11 @@ async function start() {
   $("xcode").hidden = !mac;
   $("trendHidden").hidden = !mac;
   call("AppVersion").then(v => { $("versionBadge").textContent = "v" + v; }).catch(() => {});
+  try {
+    applySettings(await call("Settings"), false);
+  } catch {}
   loadVolumes();
-  checkUpdates(false);
+  if (appSettings.autoCheckUpdates) checkUpdates(false);
   if (!mac) {
     document.body.classList.add("portable");
     $("volumeName").textContent = "个人目录所在卷";
@@ -1170,5 +1318,7 @@ async function start() {
     $("allLabel").textContent = "缓存来源";
     $("clean").hidden = $("all").hidden = true;
   }
+  const initial = appSettings.startView || "checkup";
+  if (initial !== "checkup") return switchView(initial);
   return runCheckup();
 }

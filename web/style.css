@@ -20,7 +20,7 @@
   --shadow-md: 0 6px 20px rgba(15, 29, 52, .08);
 }
 @media (prefers-color-scheme:dark) {
-  :root {
+  :root:not([data-theme=light]) {
     --ink: #f1f5fc;
     --muted: #9eaabf;
     --line: #323843;
@@ -39,6 +39,27 @@
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, .24);
     --shadow-md: 0 8px 24px rgba(0, 0, 0, .35);
   }
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --ink: #f1f5fc;
+  --muted: #9eaabf;
+  --line: #323843;
+  --bg: #1d2025;
+  --surface: #23272e;
+  --rail: #171a1f;
+  --hover: #272c34;
+  --control: #2b3039;
+  --accent: #7cb2ff;
+  --selected: #213757;
+  --used: #548aff;
+  --free: #36cbb5;
+  --other: #b0a2ef;
+  --warning: #f7c381;
+  --warn-bg: #44311d;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .24);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, .35);
 }
 * { box-sizing: border-box }
 [hidden] { display:none !important }
@@ -97,9 +118,14 @@ dd {margin:0;font-weight:550}
 .privacy {margin-top:auto;padding:12px 14px 14px;color:var(--muted);font-size:11.5px;justify-content:space-between}
 .privacy > span {display:inline-flex;align-items:center;gap:6px}
 .privacy i {width:12px;height:12px}
+.privacy-actions {display:inline-flex;align-items:center;gap:5px}
 .version-badge {height:22px;padding:0 7px;font-size:11px;border-radius:999px;color:var(--muted);background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .version-badge:hover {background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
 .version-badge.has-update {background:var(--selected);color:var(--accent);font-weight:600}
+.settings-trigger {width:26px;height:26px;padding:0;border-radius:7px;color:var(--muted)}
+.settings-trigger i {width:15px;height:15px}
+.settings-trigger:hover {background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+.settings-trigger[aria-pressed=true] {background:var(--selected);color:var(--accent)}
 main, section {display:flex;flex-direction:column;min-height:0;min-width:0}
 main {position:relative;--inset:clamp(22px,3.15vw,38px)}
 header,footer,.summary,.table-head,.scope,.actions {display:flex;align-items:center;justify-content:space-between;gap:14px}
@@ -696,3 +722,48 @@ aside {overflow-y:auto;scrollbar-width:thin}
   #insightsView .scope {gap:6px}
   #trendMode {padding-left:6px}
 }
+
+/* Settings View */
+.settings-scroll {padding-top:16px;padding-bottom:24px}
+.settings-section {margin-bottom:20px;max-width:780px}
+.settings-section:last-child {margin-bottom:0}
+.settings-heading {font-size:12px;font-weight:650;color:var(--muted);letter-spacing:.02em;margin:0 0 8px 4px}
+.settings-card {background:var(--surface);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow-sm);overflow:hidden}
+.setting-row {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.setting-row:last-child {border-bottom:0}
+.setting-info {display:flex;flex-direction:column;gap:2px;min-width:0}
+.setting-info strong {font-size:13.5px;font-weight:560;color:var(--ink)}
+.setting-actions {display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+.seg {display:inline-flex;background:var(--rail);padding:3px;border-radius:9px;border:1px solid var(--line);flex-shrink:0}
+.seg button {height:26px;font-size:12px;color:var(--muted);padding-inline:11px;border-radius:6px}
+.seg button[aria-pressed=true] {background:var(--control);box-shadow:0 1px 3px rgba(9,27,61,.14);color:var(--ink);font-weight:600}
+.setting-select {width:auto;min-width:128px;height:32px;padding:0 28px 0 11px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;background:linear-gradient(45deg, transparent 47%,var(--muted) 50% 68%, transparent 70%) right 14px center / 5px 6px no-repeat, linear-gradient(-45deg, transparent 47%,var(--muted) 50% 68%, transparent 70%) right 10px center / 5px 6px no-repeat var(--control)}
+.setting-select:hover {background-color:var(--hover)}
+.switch {position:relative;display:inline-flex;align-items:center;cursor:pointer;flex-shrink:0}
+.switch input {position:absolute;opacity:0;width:1px;height:1px}
+.switch-track {width:40px;height:23px;border-radius:999px;background:var(--line);position:relative;transition:background .15s ease}
+.switch-track::after {content:"";position:absolute;top:2.5px;left:2.5px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform .15s ease}
+.switch input:checked + .switch-track {background:var(--accent)}
+.switch input:checked + .switch-track::after {transform:translateX(17px)}
+.switch input:focus-visible + .switch-track {outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px}
+.status-pill {font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--rail);color:var(--muted)}
+.status-pill.ok {background:color-mix(in srgb,var(--free) 16%,transparent);color:#00765f}
+.status-pill.warn {background:var(--warn-bg);color:var(--warning)}
+:root[data-theme=dark] .status-pill.ok {color:#56d8ba}
+@media (prefers-color-scheme:dark) {
+  :root:not([data-theme=light]) .status-pill.ok {color:#56d8ba}
+  :root:not([data-theme=light]) [data-kind=go] {--tone:#60bdff}
+  :root:not([data-theme=light]) [data-kind=temp] {--tone:#38c9b8}
+  :root:not([data-theme=light]) [data-kind=npm] {--tone:#ff8684}
+  :root:not([data-theme=light]) [data-kind=brew] {--tone:#efaa4b}
+  :root:not([data-theme=light]) [data-kind=docker] {--tone:#a698ff}
+  :root:not([data-theme=light]) .verdict:is([data-level=ready],[data-level=partial]) {color:#56d8ba}
+  :root:not([data-theme=light]) .growthRow.decrease {--change:#55d8ba}
+}
+:root[data-theme=dark] [data-kind=go] {--tone:#60bdff}
+:root[data-theme=dark] [data-kind=temp] {--tone:#38c9b8}
+:root[data-theme=dark] [data-kind=npm] {--tone:#ff8684}
+:root[data-theme=dark] [data-kind=brew] {--tone:#efaa4b}
+:root[data-theme=dark] [data-kind=docker] {--tone:#a698ff}
+:root[data-theme=dark] .verdict:is([data-level=ready],[data-level=partial]) {color:#56d8ba}
+:root[data-theme=dark] .growthRow.decrease {--change:#55d8ba}

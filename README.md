@@ -26,7 +26,7 @@ DiskKite 是一款面向日常用户与开发者的跨平台桌面磁盘空间�
 
 ## 下载安装
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)，或直接下载 **v1.19.0**。安装发行包无需 Go、Xcode 或 Node.js。
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)，或直接下载 **v1.20.0**。安装发行包无需 Go、Xcode 或 Node.js。
 
 | 系统 | Intel / AMD 64 位 | ARM 64 位 | 解压后如何启动 |
 | --- | --- | --- | --- |
@@ -132,6 +132,12 @@ DiskKite 是一款面向日常用户与开发者的跨平台桌面磁盘空间�
 - **空间趋势**：手动记录目录、应用或项目产物基准，几天后一键对比[占用增减变化](docs/images/growth.png)。
 - **回收区与整批恢复**：随时查看[回收区占用明细](docs/images/recovery-details.png)或[按批次恢复原位](docs/images/recovery-batch.png)，遇到原路径同名冲突会自动提示并保留两份文件。
 
+### 偏好设置、权限与本地数据
+
+点击侧栏右下角的齿轮图标打开「设置」，可切换浅色/深色主题、二进制（`GiB`）或与访达一致的十进制（`GB`）单位、启动默认页、各视图默认筛选阈值以及全局排除规则；也可一键关闭启动自动检查更新实现完全离线运行，或查看 macOS 完全磁盘访问权限状态与本地数据目录。
+
+![DiskKite 设置页面示例，包含主题外观、空间单位、默认阈值、离线隐私开关与本机数据管理](docs/images/settings.png)
+
 ## 清理后，文件去了哪里？
 
 | 操作入口 | 文件去向 | 如何恢复 |
@@ -153,8 +159,8 @@ Windows 和 Linux 的「空间分析」以及三平台的自选目录、外接�
 ## 隐私、网络与本地数据
 
 - **完全本机分析**：扫描、哈希比对、容器套接字查询和清理判断全部在本机完成，不上传任何路径、文件内容、清单或使用统计，也不调用云端模型。
-- **唯一的网络访问**：应用会向 GitHub Releases API 查询最新版本号以提示更新（也可手动点击侧栏版本号检查），不会在后台自动下载或安装程序。
-- **本地数据透明**：磁盘容量历史（最多 90 条）、空间趋势基准、排除规则和回收区恢复清单均保存在个人目录的 `.diskkite/` 与 `.diskkite-recovery/` 下，可随时查看或清除。[查看本地文件位置](docs/guide.md#本地数据)
+- **唯一的网络访问**：应用默认会在启动时向 GitHub Releases API 查询最新版本号以提示更新；可在「设置 → 隐私与网络」中随时关闭，实现完全离线零网络运行。不会在后台自动下载或安装程序。
+- **本地数据透明**：偏好设置（`settings.json`）、磁盘容量历史（最多 90 条）、空间趋势基准、排除规则和回收区恢复清单均保存在个人目录的 `.diskkite/` 与 `.diskkite-recovery/` 下，可在「设置」中随时查看或清除。[查看本地文件位置](docs/guide.md#本地数据)
 - **云同步提醒**：读取云盘占位文件时，系统同步服务可能触发下载；移动同步目录中的文件也可能同步到其他设备。
 
 ## 文档与反馈
@@ -164,10 +170,10 @@ Windows 和 Linux 的「空间分析」以及三平台的自选目录、外接�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.19.0/DiskKite-1.19.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.19.0/DiskKite-1.19.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.19.0/DiskKite-1.19.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.19.0/DiskKite-1.19.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.19.0/DiskKite-1.19.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.19.0/DiskKite-1.19.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.19.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.20.0/DiskKite-1.20.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.20.0/DiskKite-1.20.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.20.0/DiskKite-1.20.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.20.0/DiskKite-1.20.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.20.0/DiskKite-1.20.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.20.0/DiskKite-1.20.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.20.0/SHA256SUMS.txt

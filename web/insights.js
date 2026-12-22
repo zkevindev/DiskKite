@@ -562,6 +562,7 @@ $("saveExclusions").onclick = async () => {
     $("excludeDialog").close();
     if (view === "large") await loadFiles();
     else if (view === "insights") await loadInsight();
+    else if (view === "settings") await loadSettingsView();
   } catch (error) {
     $("excludeError").textContent = error?.message || String(error);
   } finally {
