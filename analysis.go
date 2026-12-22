@@ -141,6 +141,10 @@ func webCaches() []rules.Root {
 // Read-only suggestions never carry a review ID. Only the guarded macOS
 // analysis can produce a ticket for the native confirmation dialog.
 func readOnly(ctx context.Context, path, home string) (Breakdown, error) {
+	return inspectReadOnly(ctx, path, home, new(scan.Session), false)
+}
+
+func inspectReadOnly(ctx context.Context, path, home string, session *scan.Session, summary bool) (Breakdown, error) {
 	caches := developerCaches(home)
 	browsers := webCaches()
 	hints := make(map[string]Advice)
@@ -176,6 +180,9 @@ func readOnly(ctx context.Context, path, home string) (Breakdown, error) {
 			return
 		}
 		name, _, _ := strings.Cut(rel, "/")
+		if summary {
+			name = filepath.Base(path)
+		}
 		hint := hints[name]
 		hint.State = "candidate"
 		hint.Reason = "路径和文件名符合已知缓存格式，修改时间已满 7 天。未核验占用和所有者，仅供查看。"
@@ -183,11 +190,16 @@ func readOnly(ctx context.Context, path, home string) (Breakdown, error) {
 		hint.Bytes += size
 		hints[name] = hint
 	}
-	tree, err := scan.Tree(ctx, path, visit)
+	tree, err := session.Tree(ctx, path, visit)
 	if err != nil {
 		return Breakdown{}, err
 	}
-	result := rows(path, tree)
+	var result Breakdown
+	if summary {
+		result = Breakdown{Bytes: tree.Bytes, Warnings: tree.Warnings, Items: []Directory{{Name: filepath.Base(path), Path: path, Folder: true, Bytes: tree.Bytes, ModifiedAt: tree.ModifiedAt}}}
+	} else {
+		result = rows(path, tree)
+	}
 	result.ReadOnly = true
 	for i, row := range result.Items {
 		hint, ok := hints[row.Name]

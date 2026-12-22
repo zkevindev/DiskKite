@@ -20,9 +20,10 @@ type Entry struct {
 }
 
 type Result struct {
-	Items    []Entry
-	Bytes    int64
-	Warnings int
+	Items      []Entry
+	Bytes      int64
+	Warnings   int
+	ModifiedAt int64
 }
 
 type identity struct{ device, inode uint64 }
@@ -62,6 +63,16 @@ func CheckPath(path string) error {
 // Tree attributes a hard-linked file to its first name in lexical walk order.
 // Root directory blocks count towards the total but have no row of their own.
 func Tree(ctx context.Context, path string, visit Visit) (Result, error) {
+	return new(Session).Tree(ctx, path, visit)
+}
+
+// Session counts a physical file only once across the locations of one app.
+// Use it sequentially and discard it after the report.
+type Session struct {
+	seen map[identity]struct{}
+}
+
+func (s *Session) Tree(ctx context.Context, path string, visit Visit) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
@@ -78,7 +89,9 @@ func Tree(ctx context.Context, path string, visit Visit) (Result, error) {
 
 	result := Result{Items: []Entry{}}
 	var device uint64
-	seen := make(map[identity]struct{})
+	if s.seen == nil {
+		s.seen = make(map[identity]struct{})
+	}
 	err = fs.WalkDir(root.FS(), ".", func(rel string, entry fs.DirEntry, walkErr error) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -117,15 +130,16 @@ func Tree(ctx context.Context, path string, visit Visit) (Result, error) {
 		}
 		if rel == "." {
 			device = stat.device
+			result.ModifiedAt = stat.modifiedAt
 		}
 		if stat.device != device {
 			return skip()
 		}
 		if info.IsDir() || stat.linked {
-			if _, exists := seen[stat.identity]; exists {
+			if _, exists := s.seen[stat.identity]; exists {
 				return skip()
 			}
-			seen[stat.identity] = struct{}{}
+			s.seen[stat.identity] = struct{}{}
 		}
 		result.Bytes += stat.allocated
 		if rel == "." {

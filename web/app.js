@@ -18,6 +18,9 @@ let mac = false;
 let separator = "/";
 let pickedRoot;
 let fileManager = "文件管理器";
+let catalog = [];
+let appQuery = "";
+const browsingApps = () => byApp && !folderPath && !$("apps").value;
 const cacheTitle = () => mac ? "缓存清理" : "缓存统计";
 const custom = () => !byApp && $("roots").value === "chosen";
 const readOnly = () => !mac || custom();
@@ -46,7 +49,7 @@ function format(bytes) {
 }
 
 function shorten(path) {
-  return path.replace(/^\/Users\/[^/]+\//, "~/");
+  return path.replace(/^\/(Users|home)\/[^/]+\//, "~/").replace(/^[a-z]:\\Users\\[^\\]+\\/i, "~\\");
 }
 
 function dateTime(ms, exact = false) {
@@ -291,11 +294,15 @@ function renderAppUsage() {
   $("appSummary").hidden = false;
   $("appSize").textContent = format(breakdown.bytes);
   const usage = app.lastUsedAt ? "系统记录的最近使用 " + dateTime(app.lastUsedAt) : "暂无使用时间";
-  $("where").textContent = [app.bundleID || $("apps").value, usage].join("  ·  ");
+  $("where").textContent = mac ? [app.bundleID || $("apps").value, usage].join("  ·  ") :
+    "按用户目录关联 · 仅统计已识别位置，可能包含已卸载应用的残留";
   $("where").title = $("apps").value + "\n" + usage;
   $("appLegend").replaceChildren();
   $("appBar").replaceChildren();
-  for (const [key, name] of [["binary", "程序"], ["data", "数据"], ["shared", "共享"]]) {
+  const parts = mac ? [["binary", "程序"], ["data", "数据"], ["shared", "共享"]] :
+    [["binary", "用户安装"], ["data", "应用数据"], ["cache", "缓存"]];
+  for (const [key, name] of parts) {
+    if (!mac && !breakdown.items.some(item => item.category === key)) continue;
     if (app[key]) {
       const part = element("span");
       part.style.flex = String(app[key] / breakdown.bytes);
@@ -306,25 +313,58 @@ function renderAppUsage() {
     label.dataset.part = key;
     $("appLegend").append(label);
   }
-  $("analysisNote").textContent = "仅统计已识别的位置。共享容器可能由多个应用使用。";
+  $("analysisNote").textContent = mac ? "仅统计已识别的位置。共享容器可能由多个应用使用。" :
+    "点击目录查看明细。时间为目录修改时间，不代表应用使用时间。";
 }
 
 async function loadApps() {
   const last = $("apps").value;
   const apps = await call("Applications");
-  const rank = name => name === "企业微信" ? 0 : name === "WeChat" ? 1 : 2;
+  catalog = apps;
+  const rank = name => name === "企业微信" ? 0 : name === "WeChat" || name === "微信" ? 1 : 2;
   apps.sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, "zh-CN"));
-  $("apps").replaceChildren(new Option("选择要分析的应用", ""));
+  $("apps").replaceChildren(new Option("全部应用", ""));
   for (const app of apps) {
     const name = app.name === "WeChat" ? "微信 (WeChat)" : app.name;
-    const suffix = app.path.startsWith("/Users/") ? " · 个人" : "";
+    const suffix = mac && app.path.startsWith("/Users/") ? " · 个人" : "";
+    app.title = name + suffix;
     $("apps").add(new Option(name + suffix, app.path));
   }
   if (apps.some(app => app.path === last)) $("apps").value = last;
-  if (!apps.length) throw new Error("未发现可分析的本机应用");
+}
+
+function renderCatalog() {
+  appQuery = $("query").value;
+  const query = appQuery.trim().toLowerCase();
+  const list = $("directories");
+  list.replaceChildren();
+  const matches = catalog.filter(app => (app.title + " " + app.path).toLowerCase().includes(query));
+  $("analyzed").textContent = matches.length + (mac ? " 个应用" : " 组应用目录");
+  if (!matches.length) {
+    placeholder("directories", query ? "没有匹配的应用或路径" : "未发现可分析的应用目录，可切换到「按目录」查看。");
+    return;
+  }
+  for (const app of matches) {
+    const row = element("button", "row app-entry");
+    const meta = element("span", "meta");
+    meta.append(element("span", "name", app.title), element("span", "path", shorten(app.path)));
+    row.append(element("i", "i-folder"), meta, element("i", "i-right"));
+    row.title = app.path;
+    row.onclick = () => {
+      if (busy) return;
+      $("apps").value = app.path;
+      resetAnalysis();
+    };
+    list.append(row);
+  }
 }
 
 function updateReview() {
+  if (browsingApps()) {
+    $("review").hidden = true;
+    $("reviewCount").textContent = "";
+    return;
+  }
   $("review").hidden = readOnly();
   if (readOnly()) {
     const bytes = matchingRows.reduce((sum, item) => sum + (item.advice.bytes || 0), 0);
@@ -520,7 +560,9 @@ function renderDirectories(visible = 100) {
           analyze();
         };
       }
-      meta.append(label, bar);
+      meta.append(label);
+      if (breakdown.app) meta.append(element("span", "path", shorten(item.path)));
+      meta.append(bar);
       const {control, verdict} = reviewControls(item);
       row.append(control, element("i", item.folder ? "i-folder" : "i-file"), meta, verdict, updateCell(item),
         element("span", "value", format(item.bytes)), revealButton(item.path));
@@ -547,12 +589,15 @@ async function analyze(previous) {
   pendingScan = new AbortController();
   setBusy(true, summary ? "正在统计应用…" : "正在分析目录…");
   $("appSummary").hidden = true;
-  $("back").hidden = !folderPath;
+  $("back").hidden = !folderPath && !summary;
+  $("analysis").classList.remove("catalog");
+  $("query").placeholder = "筛选名称";
+  $("query").setAttribute("aria-label", "筛选名称");
   $("showRoot").disabled = true;
   $("where").textContent = "";
   $("query").value = "";
   $("analyzed").textContent = "正在统计…";
-  $("analysisNote").textContent = summary ? "macOS 可能请求访问其他应用的数据。拒绝后仅统计可访问的部分。" :
+  $("analysisNote").textContent = summary && mac ? "macOS 可能请求访问其他应用的数据。拒绝后仅统计可访问的部分。" :
     mac ? "按磁盘分配块统计，APFS 副本可能共享空间。" : "按已分配空间统计，跳过链接和其他卷。点击标签查看判断依据。";
   placeholder("directories", summary ? "正在统计程序、应用数据和共享容器…" : "正在扫描所选目录，文件较多时需要稍等片刻。");
   try {
@@ -561,11 +606,17 @@ async function analyze(previous) {
       roots.forEach((root, index) => $("roots").add(new Option(root.name, index)));
     }
     if (summary && !previous?.breakdown) await loadApps();
-    if (summary && !$("apps").value) {
-      $("analyzed").textContent = "关联位置";
-      $("where").textContent = "仅在选择应用后扫描";
+    if (browsingApps()) {
+      $("back").hidden = true;
+      $("analysis").classList.add("catalog");
+      $("where").textContent = "选择应用后统计占用";
       $("where").title = "";
-      placeholder("directories", "从上方选择应用，查看程序、应用数据和共享容器的占用。");
+      $("analysisNote").textContent = mac ? "仅列出系统和个人应用程序目录中的应用。" :
+        "按目录名关联用户数据，可能包含已卸载的应用。";
+      $("query").placeholder = "搜索应用或路径";
+      $("query").setAttribute("aria-label", "搜索应用或路径");
+      $("query").value = appQuery;
+      renderCatalog();
       return;
     }
     const path = folderPath || (byApp ? $("apps").value : custom() ? pickedRoot.path : roots[$("roots").selectedIndex].path);
@@ -590,7 +641,7 @@ async function analyze(previous) {
     }
     if (breakdown.app) renderAppUsage();
     if (breakdown.warnings) {
-      $("analysisNote").textContent = breakdown.app ?
+      $("analysisNote").textContent = mac && breakdown.app ?
         "统计可能不完整，部分位置或应用信息无法读取。共享数据可能由多个应用使用。" :
         breakdown.warnings + " 条读取提示，仅统计可访问的内容。";
     }
@@ -615,7 +666,7 @@ async function switchView(next) {
   $("feedback").hidden = true;
   $("cleanup").hidden = next !== "cleanup";
   $("analysis").hidden = next !== "analysis";
-  $("analysisMode").hidden = !mac || next !== "analysis";
+  $("analysisMode").hidden = next !== "analysis";
   $("caches").setAttribute("aria-pressed", String(next === "cleanup"));
   $("space").setAttribute("aria-pressed", String(next === "analysis"));
   $("heading").textContent = next === "cleanup" ? cacheTitle() : "空间分析";
@@ -741,11 +792,19 @@ $("choose").onclick = async () => {
 };
 $("apps").onchange = resetAnalysis;
 $("back").onclick = () => {
+  if (byApp && !folderPath) {
+    $("apps").value = "";
+    resetAnalysis();
+    return;
+  }
   const previous = parents.pop();
   folderPath = previous?.folderPath || "";
   analyze(previous);
 };
-$("query").oninput = () => renderDirectories();
+$("query").oninput = () => browsingApps() ? renderCatalog() : renderDirectories();
+$("query").onkeydown = event => {
+  if (event.key === "Enter" && browsingApps()) document.querySelector(".app-entry")?.click();
+};
 sortButtons("cleanup");
 sortButtons("analysis");
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => call("Volume").then(showVolume).catch(showError));

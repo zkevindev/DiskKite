@@ -45,6 +45,7 @@ type AppUsage struct {
 	Binary     int64  `json:"binary"`
 	Data       int64  `json:"data"`
 	Shared     int64  `json:"shared"`
+	Cache      int64  `json:"cache"`
 }
 
 type Report struct {

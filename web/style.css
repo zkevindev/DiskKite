@@ -185,6 +185,14 @@ select {width:100%;height:100%;padding:0 35px;appearance:none;-webkit-appearance
 [data-part=binary] {--part:var(--used)}
 [data-part=data] {--part:var(--free)}
 [data-part=shared] {--part:var(--other)}
+[data-part=cache] {--part:var(--other)}
+#analysis.catalog :is(.sort, #eligibleOnly, #showRoot) {display:none}
+.app-entry {width:100%;height:auto;min-height:60px;text-align:left;border-radius:0;padding:10px 5px;justify-content:flex-start}
+.app-entry:hover,.app-entry:focus-visible {background:var(--hover)}
+.app-entry .i-folder {color:var(--used);width:20px;height:20px}
+.app-entry .i-right {color:var(--muted);width:12px}
+.dir[data-part] .path {font-size:11px;text-align:left}
+.dir[data-part] .meta {white-space:nowrap;overflow:hidden}
 .dir[data-part] .bar span {background:var(--part)}
 .dir {min-height:55px;padding-block:9px}
 .dir button.meta {display:block;text-align:left;height:auto;padding:3px 0;border-radius:3px}

@@ -49,6 +49,7 @@ func newDisk() (*Disk, error) {
 	add("临时目录", os.TempDir())
 	add("下载目录", filepath.Join(home, "Downloads"))
 	add("应用配置", config)
+	add("应用数据", userDataDir(home))
 	add("个人目录", home)
 	if len(d.roots) == 0 {
 		return nil, errors.New("未找到可访问的用户目录")

@@ -9,8 +9,8 @@ DiskKite 帮你找出哪些目录占用了磁盘空间，查看最近修改时�
 | 系统 | 启动方式 | 功能范围 |
 | --- | --- | --- |
 | macOS 15 或更高版本 | 将解压后的 `DiskKite.app` 拖到「应用程序」，双击打开 | 目录和应用分析、缓存清理、核对后移到废纸篓 |
-| Linux | 解压后运行 `./DiskKite`。窗口依赖 GTK 3 和 WebKitGTK 4.1 或 4.0 | 只读目录分析、Go 和 npm 缓存统计 |
-| Windows | 双击 `DiskKite.exe`，窗口依赖 WebView2。命令行使用 `DiskKite-cli.exe` | 只读目录分析、Go 和 npm 缓存统计 |
+| Linux | 解压后运行 `./DiskKite`。窗口依赖 GTK 3 和 WebKitGTK 4.1 或 4.0 | 只读目录和应用分析、Go 和 npm 缓存统计 |
+| Windows | 双击 `DiskKite.exe`，窗口依赖 WebView2。命令行使用 `DiskKite-cli.exe` | 只读目录和应用分析、Go 和 npm 缓存统计 |
 
 跨平台版本从 1.3.0 开始提供。macOS 发行包使用临时签名，未经 Apple 公证，Windows 发行包未做发布者签名，系统可能提示无法验证开发者。
 
@@ -22,28 +22,49 @@ DiskKite 帮你找出哪些目录占用了磁盘空间，查看最近修改时�
 
 只读模式可标记默认位置中符合文件格式且修改已满 7 天的 Go、npm 和 Chromium 系浏览器缓存。点击「旧缓存」查看依据。只读分析没有检查文件是否正被占用，不能据此认定文件可以安全删除。
 
+### 按应用分析
+
+进入「空间分析 → 按应用」，搜索名称或路径，按回车打开第一项。选中后才递归统计，点击关联目录可继续查看明细。回到应用列表时保留搜索词。
+
+- macOS 根据已安装的应用包、标识符和共享容器归属统计。
+- Linux 按同名目录归组 XDG 配置、数据和缓存，默认对应 `~/.config`、`~/.local/share` 和 `~/.cache`。另外列出 `~/.var/app` 下的 Flatpak 数据与 `~/snap` 下的 Snap 数据。
+- Windows 按名称关联 AppData 中的 Roaming、Local 和 Local 下的 Programs 目录。Packages 下的应用包数据独立列出。微信、企业微信和常用浏览器按已识别的产品子目录统计。
+
+Linux 和 Windows 的列表基于用户目录推断，可能包含残留数据和同名目录。系统级安装、聊天附件的自定义保存位置等可能未计入。可通过每一行显示的路径核对归属。单个应用汇总中，跨目录硬链接只计入首次遇到的位置。进入子目录后会单独统计该目录。关联占用不能直接作为可清理空间。
+
+### 命令行
+
+用 `--apps` 列出应用，再将输出中的 `name` 或 `path` 传给 `--app`。有同名应用时使用完整路径。请将示例名称替换为本机列表中的值。
+
 以下命令输出 JSON，不执行清理。时间字段为 Unix 毫秒，0 表示没有记录。`--scan` 统计本机支持的缓存，`--analyze` 统计指定目录。示例中的 `.` 表示当前目录。
 
 ```sh
 # macOS
 /Applications/DiskKite.app/Contents/MacOS/DiskKite --analyze .
 /Applications/DiskKite.app/Contents/MacOS/DiskKite --scan
+/Applications/DiskKite.app/Contents/MacOS/DiskKite --apps
+/Applications/DiskKite.app/Contents/MacOS/DiskKite --app "WeChat"
 
 # Linux
 ./DiskKite --analyze .
 ./DiskKite --scan
+./DiskKite --apps
+./DiskKite --app "Code"
 ```
 
 ```powershell
 # Windows
 .\DiskKite-cli.exe --analyze .
 .\DiskKite-cli.exe --scan
+.\DiskKite-cli.exe --apps
+.\DiskKite-cli.exe --app "企业微信"
 ```
 
 ## macOS 应用分析与清理
 
 - **缓存清理** 启动时只读扫描。按名称旁的复选框选择，检查原生确认框中的路径。确认后直接删除识别出的缓存文件，不经过废纸篓。下次编译或安装可能需要重新构建或下载。
 - **空间分析 → 按应用** 从列表选择企业微信、微信或其他应用。应用列表来自系统和个人的应用程序目录顶层。选中应用后才统计占用。点击某一行的名称可继续查看子目录。若 macOS 提示 DiskKite 访问其他应用数据，拒绝时受保护的目录可能无法计入总量。
+
 ### 空间分析中的手动删除
 
 1. 打开「空间分析」，选择内置位置或应用。点击「智能分析」列标题筛选可删项，点击每行的标签查看判断理由。
@@ -83,4 +104,4 @@ open build/DiskKite.app
 
 ## 发布
 
-推送形如 `v1.3.0` 的版本标签会触发 [发布工作流](.github/workflows/build.yml)。三个系统的测试和命令行检查全部通过后，工作流会创建对应的 GitHub Release，附上各平台的 arm64、amd64 压缩包和 SHA-256 校验文件。带预发布后缀的标签会标为预发布。可在 Mac 上运行 `./packaging/release.sh v1.3.0` 在 `build/v1.3.0/` 复现打包过程，该命令只生成本地文件。
+推送形如 `v1.4.0` 的版本标签会触发 [发布工作流](.github/workflows/build.yml)。三个系统的测试和命令行检查全部通过后，工作流会创建对应的 GitHub Release，附上各平台的 arm64、amd64 压缩包和 SHA-256 校验文件。带预发布后缀的标签会标为预发布。可在 Mac 上运行 `./packaging/release.sh v1.4.0` 在 `build/v1.4.0/` 复现打包过程，该命令只生成本地文件。

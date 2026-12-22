@@ -32,6 +32,8 @@ jobs:
         shell: bash
         run: |
           go build -trimpath -o build/check.exe .
+          ./build/check.exe --apps > build/catalog.json
+          node -e 'if (!Array.isArray(require("./build/catalog.json"))) process.exit(1)'
           ./build/check.exe --analyze internal > build/report.json
           node -e 'const r=require("./build/report.json"); if (!r.readOnly || r.items.length < 2 || r.items.some(i=>i.advice.id)) process.exit(1)'
 
