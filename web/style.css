@@ -1,6 +1,6 @@
 :root {
   color-scheme: light dark;
-  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --ink: #16243b;
   --muted: #647185;
   --line: #e4e9f0;
@@ -204,6 +204,16 @@ select {width:100%;height:100%;padding:0 35px;appearance:none;-webkit-appearance
 .verdict:hover span {box-shadow:0 0 0 1px currentColor}
 .verdict[data-level=ready],.verdict[data-level=partial] {color:#00765f}
 .verdict[data-level=busy] {color:var(--warning)}
+.verdict[data-level=candidate] {color:var(--accent)}
+body.portable .brand {padding-left:26px}
+body.portable .drag {--app-region:no-drag}
+body.portable .table-head label {cursor:default}
+body.portable select option {background:var(--control);color:var(--ink)}
+@media (max-width:910px) {
+  .search input {width:85px}
+  .scope {gap:7px}
+  .scope .subtle {padding:0 8px}
+}
 .verdict:is([data-level=ready],[data-level=partial]) span {background:color-mix(in srgb,var(--free) 13%,transparent)}
 @media (prefers-color-scheme:dark) {
   .verdict[data-level=ready],.verdict[data-level=partial] {color:#56d8ba}

@@ -17,14 +17,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-type AppUsage struct {
-	BundleID   string `json:"bundleID"`
-	LastUsedAt int64  `json:"lastUsedAt"`
-	Binary     int64  `json:"binary"`
-	Data       int64  `json:"data"`
-	Shared     int64  `json:"shared"`
-}
-
 // The list is cheap to build. No other application's data is scanned when
 // a user selects one bundle.
 func (d *Disk) Applications() []Location {

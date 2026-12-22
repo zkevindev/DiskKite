@@ -1,0 +1,152 @@
+// Package scan measures a single volume without opening regular file contents.
+package scan
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+type Entry struct {
+	Name       string
+	Bytes      int64
+	ModifiedAt int64
+	Folder     bool
+}
+
+type Result struct {
+	Items    []Entry
+	Bytes    int64
+	Warnings int
+}
+
+type identity struct{ device, inode uint64 }
+
+type metadata struct {
+	identity
+	allocated int64
+	linked    bool
+}
+
+// Visit is called once per counted regular file. Relative paths use '/' on all systems.
+type Visit func(relative string, bytes, modifiedAt int64, mode fs.FileMode)
+
+// CheckPath rejects links including directory junctions in any component.
+// The caller must explicitly resolve trusted OS aliases before entering the scanner.
+func CheckPath(path string) error {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return errors.New("请选择有效的绝对路径")
+	}
+	for {
+		info, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if link(info) {
+			return errors.New("已跳过链接或重解析点")
+		}
+		parent := filepath.Dir(path)
+		if parent == path {
+			return nil
+		}
+		path = parent
+	}
+}
+
+// Tree attributes a hard-linked file to its first name in lexical walk order.
+// Root directory blocks count towards the total but have no row of their own.
+func Tree(ctx context.Context, path string, visit Visit) (Result, error) {
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
+	if err := CheckPath(path); err != nil {
+		return Result{}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Minute)
+	defer cancel()
+	root, err := os.OpenRoot(path)
+	if err != nil {
+		return Result{}, err
+	}
+	defer root.Close()
+
+	result := Result{Items: []Entry{}}
+	var device uint64
+	seen := make(map[identity]struct{})
+	err = fs.WalkDir(root.FS(), ".", func(rel string, entry fs.DirEntry, walkErr error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if walkErr != nil {
+			if rel == "." {
+				return walkErr
+			}
+			result.Warnings++
+			return nil
+		}
+		skip := func() error {
+			if entry.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil {
+			if rel == "." {
+				return err
+			}
+			result.Warnings++
+			return skip()
+		}
+		if link(info) || (!info.IsDir() && !info.Mode().IsRegular()) {
+			return skip()
+		}
+		stat, err := measure(path, rel, info)
+		if err != nil {
+			if rel == "." {
+				return err
+			}
+			result.Warnings++
+			return skip()
+		}
+		if rel == "." {
+			device = stat.device
+		}
+		if stat.device != device {
+			return skip()
+		}
+		if info.IsDir() || stat.linked {
+			if _, exists := seen[stat.identity]; exists {
+				return skip()
+			}
+			seen[stat.identity] = struct{}{}
+		}
+		result.Bytes += stat.allocated
+		if rel == "." {
+			return nil
+		}
+		modified := info.ModTime().UnixMilli()
+		// WalkDir visits each top-level entry immediately before its subtree.
+		if !strings.Contains(rel, "/") {
+			result.Items = append(result.Items, Entry{Name: rel, ModifiedAt: modified, Folder: info.IsDir()})
+		}
+		result.Items[len(result.Items)-1].Bytes += stat.allocated
+		if visit != nil && !info.IsDir() {
+			visit(rel, stat.allocated, modified, info.Mode())
+		}
+		return nil
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
+	sort.SliceStable(result.Items, func(i, j int) bool { return result.Items[i].Bytes > result.Items[j].Bytes })
+	return result, nil
+}

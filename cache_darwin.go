@@ -8,23 +8,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
+	"github.com/zkevindev/DiskKite/internal/rules"
 	"golang.org/x/sys/unix"
 )
-
-type Item struct {
-	ID         string `json:"id"`
-	Kind       string `json:"kind"`
-	Name       string `json:"name"`
-	Path       string `json:"path"`
-	Impact     string `json:"impact"`
-	Bytes      int64  `json:"bytes"`
-	Count      int    `json:"count"`
-	Blocked    string `json:"blocked"`
-	ModifiedAt int64  `json:"modifiedAt"`
-}
 
 type candidate struct {
 	Item
@@ -39,14 +27,6 @@ type cacheFile struct {
 }
 
 const goMarker = "This directory holds cached build artifacts from the Go build system."
-
-var (
-	shard       = regexp.MustCompile(`^[0-9a-f]{2}$`)
-	goArtifact  = regexp.MustCompile(`^[0-9a-f]{64}-[ad]$`)
-	brewArchive = regexp.MustCompile(`^[0-9a-f]{64}--.+\.(tar\.(gz|xz|bz2|zst)|zip|dmg|pkg|bottle\.gz)$`)
-	npmFile     = regexp.MustCompile(`^(content-v2/sha512/([0-9a-f]{2}/){2}[0-9a-f]{124}|index-v5/([0-9a-f]{2}/){2}[0-9a-f]{60})$`)
-	npmDir      = regexp.MustCompile(`^(content-v2|content-v2/sha512|index-v5)(/[0-9a-f]{2}){0,2}$`)
-)
 
 func ownedDir(path string, dev int32) (uint64, error) {
 	if err := localDirectory(path, dev); err != nil {
@@ -131,38 +111,6 @@ func cacheLocations(ctx context.Context, home, temp string, device int32) ([]Ite
 	return items, skipped
 }
 
-// Only explicitly recognised files are candidates. Directory names alone
-// never grant permission to recursively remove their contents.
-func matches(kind, relative string, directory bool, mode uint16) bool {
-	switch kind {
-	case "brew":
-		return !directory && !strings.Contains(relative, "/") && brewArchive.MatchString(relative)
-	case "npm":
-		if directory {
-			return npmDir.MatchString(relative)
-		}
-		return npmFile.MatchString(relative)
-	case "go", "temp":
-		part, rest, found := strings.Cut(relative, "/")
-		if !shard.MatchString(part) {
-			return false
-		}
-		if !found {
-			return directory
-		}
-		key, child, nested := strings.Cut(rest, "/")
-		if !goArtifact.MatchString(key) || !strings.HasPrefix(key, part) {
-			return false
-		}
-		if !nested {
-			return !directory || strings.HasSuffix(key, "-d")
-		}
-		return !directory && strings.HasSuffix(key, "-d") && !strings.Contains(child, "/") &&
-			!strings.HasPrefix(child, ".") && mode&0111 != 0
-	}
-	return false
-}
-
 func inspectCache(ctx context.Context, item Item, dev int32) (*candidate, error) {
 	ino, err := ownedDir(item.Path, dev)
 	if err != nil {
@@ -212,7 +160,7 @@ func inspectCache(ctx context.Context, item Item, dev int32) (*candidate, error)
 				return err
 			}
 			directory := st.Mode&unix.S_IFMT == unix.S_IFDIR
-			if !matches(item.Kind, path, directory, st.Mode) {
+			if !rules.CacheEntry(item.Kind, path, directory, st.Mode) {
 				continue
 			}
 			if st.Dev != dev || st.Uid != uint32(os.Getuid()) {

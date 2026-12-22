@@ -6,22 +6,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
+	"github.com/zkevindev/DiskKite/internal/rules"
 	"golang.org/x/sys/unix"
 )
-
-// A row may contain private data as well as removable files. Only individual
-// regular files get tickets. The row itself can never be a trash target.
-type Advice struct {
-	State  string `json:"state"`
-	Reason string `json:"reason"`
-	ID     string `json:"id,omitempty"`
-	Count  int    `json:"count,omitempty"`
-	Bytes  int64  `json:"bytes,omitempty"`
-}
 
 type trashFile struct {
 	ID            string `json:"id"`
@@ -51,35 +41,18 @@ func (d *Disk) beginReview() uint64 {
 }
 
 const (
-	wechatRoot = "Library/Containers/com.tencent.xinWeChat"
-	wecomRoot  = "Library/Containers/com.tencent.WeWorkMac"
-	oldLog     = "历史日志"
-	codeCache  = "网页编译缓存"
-	webCache   = "网页资源缓存"
-	archive    = "安装包缓存"
-)
-
-var (
-	wechatLogName  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*_[0-9]{8}\.(xlog|clog)$`)
-	archiveLogName = regexp.MustCompile(`(?i)^[^/]+\.(log|log\.[0-9]+)(\.gz)?$`)
-	chromiumName   = regexp.MustCompile(`^[a-f0-9]{16}_[01]$`)
-	chromiumDir    = regexp.MustCompile(`^(?:[^/]+/){0,4}(Code Cache/(js|wasm)|Cache/Cache_Data)$`)
+	wechatRoot = rules.WechatRoot
+	wecomRoot  = rules.WecomRoot
 )
 
 func beneath(path, root string) bool { return path == root || strings.HasPrefix(path, root+"/") }
 
-type ruleRoot struct {
-	anchor, base string
-	depth        int
-	kind         string
-}
-
 // Keep matching anchored. A user document named "cache" or "old.log" is
 // insufficient. In particular, the WeChat Documents tree is not disposable.
-func reviewRoots(home string) []ruleRoot {
-	var rules []ruleRoot
+func reviewRoots(home string) []rules.Root {
+	var roots []rules.Root
 	add := func(anchor, base string, depth int, kind string) {
-		rules = append(rules, ruleRoot{filepath.Join(home, anchor), filepath.Join(home, base), depth, kind})
+		roots = append(roots, rules.Root{Anchor: filepath.Join(home, anchor), Base: filepath.Join(home, base), Depth: depth, Kind: kind})
 	}
 	for _, app := range []string{wechatRoot, wecomRoot} {
 		add(app, app+"/Data/Documents/log", 0, "chatLog")
@@ -92,12 +65,12 @@ func reviewRoots(home string) []ruleRoot {
 	for _, area := range []string{"Google/Chrome", "Microsoft Edge", "BraveSoftware/Brave-Browser", "Chromium"} {
 		add("Library/Caches/"+strings.Split(area, "/")[0], "Library/Caches/"+area, 6, "web")
 	}
-	return rules
+	return roots
 }
 
 // Only use conventional Library locations in a third-party app's container.
 // Do not expand the rules to arbitrary subtrees of Documents or shared stores.
-func appRules(home, path string) []ruleRoot {
+func appRules(home, path string) []rules.Root {
 	base := filepath.Join(home, "Library/Containers") + "/"
 	if !strings.HasPrefix(path, base) {
 		return nil
@@ -107,56 +80,10 @@ func appRules(home, path string) []ruleRoot {
 		return nil
 	}
 	app := base + id
-	return []ruleRoot{
-		{app, app + "/Data/Library/Logs", 2, "log"},
-		{app, app + "/Data/Library/Caches", 6, "web"},
+	return []rules.Root{
+		{Anchor: app, Base: app + "/Data/Library/Logs", Depth: 2, Kind: "log"},
+		{Anchor: app, Base: app + "/Data/Library/Caches", Depth: 6, Kind: "web"},
 	}
-}
-
-func (r ruleRoot) classify(path string) (string, int) {
-	if !beneath(path, r.base) || path == r.base {
-		return "", 0
-	}
-	rel := strings.TrimPrefix(path, r.base+"/")
-	if strings.Count(rel, "/") > r.depth {
-		return "", 0
-	}
-	for _, part := range strings.Split(rel, "/") {
-		if strings.HasPrefix(part, ".") || strings.HasSuffix(strings.ToLower(part), ".app") {
-			return "", 0
-		}
-	}
-	name := filepath.Base(rel)
-	switch r.kind {
-	case "chatLog":
-		if wechatLogName.MatchString(name) {
-			return oldLog, 7
-		}
-	case "log":
-		if archiveLogName.MatchString(name) {
-			return oldLog, 14
-		}
-	case "brew":
-		if brewArchive.MatchString(name) {
-			return archive, 7
-		}
-	case "web":
-		dir := filepath.Dir(rel)
-		if !chromiumName.MatchString(name) || !chromiumDir.MatchString(dir) {
-			return "", 0
-		}
-		for _, part := range strings.Split(dir, "/") {
-			switch strings.ToLower(part) {
-			case "service worker", "cachestorage", "indexeddb", "databases", "local storage", "session storage", "xwechat_files", "mmkv", "blob_storage":
-				return "", 0
-			}
-		}
-		if strings.HasSuffix(dir, "Cache/Cache_Data") {
-			return webCache, 7
-		}
-		return codeCache, 7
-	}
-	return "", 0
 }
 
 func preserve(home string, row Directory) Advice {
@@ -222,15 +149,15 @@ type rowCheck struct {
 	days            int
 }
 
-func (d *Disk) inspectRow(ctx context.Context, root ruleRoot, item Directory, now time.Time, check *rowCheck) {
+func (d *Disk) inspectRow(ctx context.Context, root rules.Root, item Directory, now time.Time, check *rowCheck) {
 	start := item.Path
-	if !beneath(start, root.anchor) {
+	if !beneath(start, root.Anchor) {
 		return
 	}
-	if beneath(root.base, start) && item.Folder {
-		start = root.base
+	if beneath(root.Base, start) && item.Folder {
+		start = root.Base
 	}
-	if !beneath(start, root.base) {
+	if !beneath(start, root.Base) {
 		return
 	}
 	if _, err := os.Lstat(start); os.IsNotExist(err) {
@@ -250,10 +177,10 @@ func (d *Disk) inspectRow(ctx context.Context, root ruleRoot, item Directory, no
 			return nil
 		}
 		if e.IsDir() {
-			if path != root.base && (strings.Count(strings.TrimPrefix(path, root.base+"/"), "/") >= root.depth || strings.HasPrefix(e.Name(), ".") || strings.HasSuffix(e.Name(), ".app")) {
+			if path != root.Base && (strings.Count(strings.TrimPrefix(path, root.Base+"/"), "/") >= root.Depth || strings.HasPrefix(e.Name(), ".") || strings.HasSuffix(e.Name(), ".app")) {
 				return filepath.SkipDir
 			}
-			if root.kind == "web" {
+			if root.Kind == "web" {
 				switch e.Name() {
 				case "Service Worker", "IndexedDB", "databases", "Local Storage", "CacheStorage", "Session Storage", "blob_storage", "WebStorage":
 					return filepath.SkipDir
@@ -270,7 +197,7 @@ func (d *Disk) inspectRow(ctx context.Context, root ruleRoot, item Directory, no
 			}
 			return nil
 		}
-		kind, days := root.classify(path)
+		kind, days := root.Classify(path)
 		if kind == "" {
 			return nil
 		}
@@ -284,7 +211,7 @@ func (d *Disk) inspectRow(ctx context.Context, root ruleRoot, item Directory, no
 			check.blocked = true
 			return nil
 		}
-		if modifiedAt(&st) > now.Add(-time.Duration(days)*24*time.Hour).UnixMilli() {
+		if !rules.Expired(modifiedAt(&st), now, days) {
 			check.recent = true
 			return nil
 		}
@@ -322,7 +249,7 @@ func (f trashFile) busy(open map[string]bool) bool {
 	if open[strings.ToLower(f.Path)] {
 		return true
 	}
-	if f.Kind == webCache || f.Kind == codeCache {
+	if f.Kind == rules.WebCache || f.Kind == rules.CodeCache {
 		dir := strings.ToLower(filepath.Dir(f.Path))
 		return open[dir+"/index"] || open[dir+"/index-dir/the-real-index"]
 	}
@@ -331,7 +258,7 @@ func (f trashFile) busy(open map[string]bool) bool {
 
 func (d *Disk) assess(ctx context.Context, version uint64, result Breakdown) (Breakdown, error) {
 	now := time.Now()
-	rules := reviewRoots(d.home)
+	roots := reviewRoots(d.home)
 	rows := map[string][]trashFile{}
 	var opened map[string]bool
 	var openErr error
@@ -342,7 +269,7 @@ func (d *Disk) assess(ctx context.Context, version uint64, result Breakdown) (Br
 		item := &result.Items[i]
 		item.Advice = preserve(d.home, *item)
 		check := rowCheck{}
-		for _, rule := range rules {
+		for _, rule := range roots {
 			d.inspectRow(ctx, rule, *item, now, &check)
 		}
 		for _, rule := range appRules(d.home, item.Path) {
@@ -395,10 +322,10 @@ func (d *Disk) assess(ctx context.Context, version uint64, result Breakdown) (Br
 		if item.Folder {
 			reason += "目录和其余内容保留。"
 		}
-		if seen[oldLog] {
+		if seen[rules.OldLog] {
 			reason += "移除旧日志会减少可供排障的历史记录。"
 		}
-		if !seen[oldLog] || len(kinds) > 1 {
+		if !seen[rules.OldLog] || len(kinds) > 1 {
 			reason += "下次使用时可能需要重新下载或生成。"
 		}
 		item.Advice = Advice{State: state, ID: id, Reason: reason, Count: len(rows[id]), Bytes: total}

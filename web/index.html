@@ -15,14 +15,14 @@
       <button id="space" aria-pressed="false"><i class="i-storage"></i>空间分析</button>
     </nav>
     <div class="disk">
-      <div class="disk-title"><i class="i-drive"></i>内置磁盘 <span id="capacity"></span></div>
+      <div class="disk-title"><i class="i-drive"></i><b id="volumeName">内置磁盘</b><span id="capacity"></span></div>
       <div class="meter">
         <canvas id="ring" width="480" height="480" aria-hidden="true"></canvas>
         <div><strong id="free">—</strong><small>GiB 可用</small></div>
       </div>
       <dl>
-        <div><dt>数据卷</dt><dd id="data">—</dd></div>
-        <div><dt>系统及其他</dt><dd id="others">—</dd></div>
+        <div><dt id="usedLabel">数据卷</dt><dd id="data">—</dd></div>
+        <div><dt id="otherLabel">系统及其他</dt><dd id="others">—</dd></div>
         <div><dt>可用空间</dt><dd id="available">—</dd></div>
       </dl>
     </div>
@@ -55,7 +55,7 @@
         </div>
       </div>
       <div class="table-head">
-        <label><input type="checkbox" id="all" disabled>全选可清理项</label>
+        <label><input type="checkbox" id="all" disabled><span id="allLabel">全选可清理项</span></label>
         <button class="sort updated" data-field="modifiedAt" title="按本组缓存的最近更新时间排序">最近更新<i class="i-chevron"></i></button>
         <button class="sort size" data-field="bytes" title="按占用空间排序">占用空间<i class="i-chevron"></i></button>
       </div>
@@ -69,6 +69,7 @@
       <div class="scope">
         <button id="back" class="subtle" hidden><i class="i-right"></i>上一级</button>
         <label><i class="i-folder"></i><select id="roots" aria-label="选择分析目录"></select><select id="apps" aria-label="选择应用" hidden></select><i class="i-chevron"></i></label>
+        <button id="choose" class="subtle" title="通过系统对话框添加只读目录">选择目录…</button>
         <div class="search"><i class="i-search"></i><input id="query" type="search" placeholder="筛选名称" aria-label="筛选名称"></div>
       </div>
       <div class="where" id="where"></div>

@@ -17,6 +17,7 @@ import (
 )
 
 type Disk struct {
+	choice       folderChoice
 	home, temp   string
 	device       int32
 	mu           sync.Mutex
@@ -27,14 +28,6 @@ type Disk struct {
 	moving       atomic.Bool
 	confirmTrash func(context.Context, []trashFile) (bool, error)
 	trash        func(string) error
-}
-
-type Report struct {
-	Volume        Volume `json:"volume"`
-	Items         []Item `json:"items"`
-	Skipped       int    `json:"skipped"`
-	ScannedAt     int64  `json:"scannedAt"`
-	LastCleanedAt int64  `json:"lastCleanedAt"`
 }
 
 type Outcome struct {
@@ -108,50 +101,28 @@ func (d *Disk) Analyze(ctx context.Context, index int, relative string) (Breakdo
 	if index < 0 || index >= len(roots) {
 		return Breakdown{}, errors.New("无效目录")
 	}
-	root := roots[index]
-	if relative != "" {
-		if !filepath.IsLocal(relative) || filepath.Clean(relative) != relative {
-			return Breakdown{}, errors.New("请选择当前目录下的文件夹")
-		}
-		root = Location{filepath.Base(relative), filepath.Join(root.Path, relative)}
+	path, err := resolve(roots[index].Path, relative)
+	if err != nil {
+		return Breakdown{}, err
 	}
-	result, err := analyze(ctx, root, d.device)
+	result, err := analyze(ctx, Location{Path: path}, d.device)
 	if err != nil {
 		return Breakdown{}, err
 	}
 	return d.assess(ctx, version, result)
 }
 
-// The page can reveal a cache or a descendant of an analysis root.
-// Displayed paths are never used as cleanup instructions.
-func (d *Disk) Reveal(path string) error {
-	if path != filepath.Clean(path) || !filepath.IsAbs(path) {
-		return errors.New("目录无效")
-	}
-	allowed := false
-	for _, loc := range d.Locations() {
-		if path == loc.Path || strings.HasPrefix(path, loc.Path+"/") {
-			allowed = true
-			break
+func (d *Disk) resetReview() { d.beginReview() }
+
+func (d *Disk) cachePath(path string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for _, plan := range d.plans {
+		if plan.Path == path && plan.Kind != "docker" {
+			return true
 		}
 	}
-	if !allowed {
-		d.mu.Lock()
-		for _, plan := range d.plans {
-			if plan.Path == path && plan.Kind != "docker" {
-				allowed = true
-				break
-			}
-		}
-		d.mu.Unlock()
-	}
-	resolved, err := filepath.EvalSymlinks(path)
-	var st unix.Stat_t
-	if !allowed || err != nil || resolved != path || unix.Lstat(path, &st) != nil || st.Dev != d.device {
-		return errors.New("该位置已变化或无法访问")
-	}
-	mygo.Shell.ShowItemInFolder(path)
-	return nil
+	return false
 }
 
 func (d *Disk) Scan(ctx context.Context) (Report, error) {
