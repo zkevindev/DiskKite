@@ -35,7 +35,15 @@ func (d *Disk) ChooseFolder() (Location, error) {
 	return d.choice.pick()
 }
 
-func (d *Disk) ChooseLargeFolder() (Location, error) { return d.largeChoice.pick() }
+func (d *Disk) ChooseLargeFolder() (Location, error) {
+	d.files.mu.Lock()
+	defer d.files.mu.Unlock()
+	loc, err := d.largeChoice.pickDirectory("选择大文件扫描目录")
+	if loc.Path != "" {
+		d.files.tickets = nil
+	}
+	return loc, err
+}
 
 func (c *folderChoice) pick() (Location, error) {
 	loc, err := c.pickDirectory("选择只读分析目录")

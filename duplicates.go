@@ -5,10 +5,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"path/filepath"
-	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/zkevindev/DiskKite/internal/scan"
 )
@@ -32,50 +28,6 @@ func (d *Disk) ChooseDuplicateFolder() (Location, error) {
 		d.files.copies = nil
 	}
 	return loc, err
-}
-
-// Never extend the write scope to arbitrary picker roots. Restrict moves to
-// visible personal files, outside packages, hidden paths and managed data.
-func duplicateLocation(rel string) bool {
-	if !filepath.IsLocal(rel) || filepath.Clean(rel) != rel || !utf8.ValidString(rel) || strings.IndexFunc(rel, unicode.IsControl) >= 0 {
-		return false
-	}
-	parts := strings.Split(filepath.ToSlash(rel), "/")
-	if len(parts) < 2 || len(parts[len(parts)-1]) > 251 {
-		return false
-	}
-	switch parts[0] {
-	case "Desktop", "Documents", "Downloads", "Pictures", "Music", "Movies", "Videos":
-	default:
-		return false
-	}
-	for _, part := range parts[1:] {
-		if strings.HasPrefix(part, ".") || strings.Contains(part, ":") {
-			return false
-		}
-		switch strings.ToLower(filepath.Ext(part)) {
-		case ".app", ".bundle", ".framework", ".photoslibrary", ".photolibrary", ".musiclibrary", ".logicx", ".pages", ".key", ".numbers", ".rtfd", ".xcodeproj", ".pkg", ".exe", ".dll", ".msi", ".bat", ".cmd", ".lnk":
-			return false
-		}
-	}
-	return true
-}
-
-func (d *Disk) copyFile(path string) (cacheTicket, error) {
-	rel, err := filepath.Rel(d.home, path)
-	if err != nil || !duplicateLocation(rel) {
-		return cacheTicket{}, staleFiles
-	}
-	parent, err := d.checkedDir(filepath.Dir(path))
-	if err != nil {
-		return cacheTicket{}, staleFiles
-	}
-	st, err := scan.Identify(path, false)
-	if err != nil || parent.Volume != st.Volume {
-		return cacheTicket{}, staleFiles
-	}
-	return cacheTicket{record: recoveryRecord{Relative: rel, File: st, Parent: parent, Duplicate: true},
-		row: FileRow{Path: path, Kind: "重复文件", ModifiedAt: st.Modified / 1e6, Bytes: st.Allocated}}, nil
 }
 
 func (d *Disk) DuplicateFiles(ctx context.Context, minimum int) (scan.DuplicateReport, error) {
@@ -113,10 +65,12 @@ func (d *Disk) DuplicateFiles(ctx context.Context, minimum int) (scan.DuplicateR
 			if err := ctx.Err(); err != nil {
 				return scan.DuplicateReport{}, err
 			}
-			t, err := d.copyFile(c.Path)
+			t, err := d.personalFile(c.Path)
 			if err != nil || !c.Matches(t.record.File) {
 				continue
 			}
+			t.record.Duplicate = true
+			t.row.Kind = "重复文件"
 			eligible = append(eligible, c)
 			matches = append(matches, match{j, t})
 		}
@@ -174,7 +128,8 @@ func (d *Disk) StoreDuplicates(ctx context.Context, picks []CopySelection) (File
 
 func (d *Disk) verifyPair(ctx context.Context, source cacheTicket, keeper copyTicket, busy func(string) bool) bool {
 	check := func(t cacheTicket) bool {
-		current, err := d.copyFile(t.row.Path)
+		current, err := d.personalFile(t.row.Path)
+		current.record.Duplicate = true
 		return err == nil && current.record == t.record
 	}
 	for _, t := range []cacheTicket{source, keeper.file} {

@@ -74,13 +74,24 @@
       <div class="scope">
         <label id="largeLocation"><i class="i-folder"></i><select id="largeRoots" aria-label="扫描范围"><option value="">选择扫描范围</option></select><i class="i-chevron"></i></label>
         <button id="largeChoose" class="subtle">选择目录…</button>
-        <select id="largeMinimum" aria-label="最低占用">
+        <div class="largeSelect"><select id="largeMinimum" aria-label="最低占用">
           <option value="10">≥ 10 MiB</option><option value="100" selected>≥ 100 MiB</option>
           <option value="500">≥ 500 MiB</option><option value="1024">≥ 1 GiB</option>
-        </select>
-        <div class="search"><i class="i-search"></i><input id="fileQuery" type="search" placeholder="搜索名称或路径" aria-label="搜索名称或路径"></div>
+        </select><i class="i-chevron"></i></div>
+        <div class="search"><i class="i-search"></i><input id="fileQuery" type="search" placeholder="搜索文件" aria-label="搜索名称或路径"></div>
       </div>
       <div class="where" id="fileWhere"></div>
+      <div id="largeFilters" hidden>
+        <div class="largeSelect"><select id="largeType" aria-label="文件类型"><option value="">全部类型</option></select><i class="i-chevron"></i></div>
+        <div class="largeSelect"><select id="largeAge" aria-label="距上次修改的时间">
+          <option value="0">全部修改时间</option>
+          <option value="30">30 天未修改</option>
+          <option value="90">90 天未修改</option>
+          <option value="180">180 天未修改</option>
+          <option value="365">365 天未修改</option>
+        </select><i class="i-chevron"></i></div>
+        <label><input id="largeEligible" type="checkbox">仅看可移入项</label>
+      </div>
       <div class="table-head">
         <label id="pageSelect"><input type="checkbox" id="fileAll">本页</label>
         <span id="fileSummary"></span>
@@ -200,6 +211,17 @@
     <p class="note">名称匹配任意层级。含 / 的规则从所选目录开始匹配。* 和 ? 不跨目录。清空后保存可重置。</p>
     <p id="excludeError" role="alert"></p>
     <form method="dialog"><button class="subtle">取消</button><button type="button" class="primary" id="saveExclusions">保存并应用</button></form>
+  </dialog>
+  <dialog id="largeReview" aria-labelledby="largeTitle">
+    <h2 id="largeTitle">核对大文件</h2>
+    <p class="note">这些文件可能是唯一副本。移入回收区后原路径将不可用，云同步目录中的变更可能同步到其他设备。</p>
+    <div id="largePaths"></div>
+    <p class="note">可以从回收区恢复原位。移入后仍占用磁盘空间。</p>
+    <form method="dialog">
+      <strong id="largeTotal" aria-live="polite"></strong>
+      <button class="subtle" id="largeBack">返回</button>
+      <button type="button" id="moveLarge" class="primary">移到回收区…</button>
+    </form>
   </dialog>
   <dialog id="copyReview" aria-labelledby="copyReviewTitle">
     <h2 id="copyReviewTitle">核对副本</h2>

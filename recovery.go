@@ -36,6 +36,7 @@ type fileState struct {
 
 type recoveryRecord struct {
 	Duplicate    bool `json:",omitempty"`
+	Large        bool `json:",omitempty"`
 	Relative     string
 	File, Parent scan.Stamp
 }
@@ -333,9 +334,12 @@ func (d *Disk) readBatches(ctx context.Context, accept func(cacheTicket)) (int, 
 			}
 			original := filepath.Join(d.home, r.Relative)
 			var kind string
-			if r.Duplicate {
-				if duplicateLocation(r.Relative) {
+			if r.Duplicate || r.Large {
+				if r.Duplicate != r.Large && personalLocation(r.Relative) {
 					kind = "重复文件"
+					if r.Large {
+						kind = "大文件"
+					}
 				}
 			} else {
 				for _, item := range d.safeCaches() {
@@ -360,8 +364,9 @@ func confirmFileAction(ctx context.Context, action string, rows []FileRow) (bool
 	if parent == nil {
 		return false, errors.New("只能在应用内确认")
 	}
-	label := map[string]string{"duplicate": "移到回收区", "store": "移到回收区", "restore": "恢复到原位置", "trash": "移到系统回收站"}[action]
+	label := map[string]string{"large": "移到回收区", "duplicate": "移到回收区", "store": "移到回收区", "restore": "恢复到原位置", "trash": "移到系统回收站"}[action]
 	note := map[string]string{
+		"large":     "这些文件可能是唯一副本。移入后原路径将不可用，云端可能同步此变更。回收区仍占用空间，可在 DiskKite 中恢复。",
 		"duplicate": "仅移动勾选的副本，保留指定文件。云同步目录的变动可能同步到其他设备。移入后仍占用空间，可在回收区恢复。",
 		"store":     "缓存可能需要重新生成或下载。移入后仍占用磁盘空间，可在 DiskKite 中恢复。",
 		"restore":   "原目录已变化或存在同名文件时会跳过，不覆盖现有文件。",
@@ -384,6 +389,19 @@ func confirmFileAction(ctx context.Context, action string, rows []FileRow) (bool
 	return answer.Button == 1, err
 }
 
+func (t cacheTicket) allows(action string) bool {
+	switch {
+	case t.stored != "":
+		return action == "restore" || action == "trash"
+	case t.record.Duplicate:
+		return false // StoreDuplicates must also verify a keeper.
+	case t.record.Large:
+		return action == "large"
+	default:
+		return action == "store"
+	}
+}
+
 // Abort on stale tickets before displaying the native confirmation. The UI
 // never supplies a source path, a destination path or a recovery manifest.
 func (d *Disk) ApplyFiles(ctx context.Context, action string, ids []string) (FileOutcome, error) {
@@ -391,7 +409,7 @@ func (d *Disk) ApplyFiles(ctx context.Context, action string, ids []string) (Fil
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var result FileOutcome
-	if len(ids) == 0 || len(ids) > maxFiles || (action != "store" && action != "restore" && action != "trash") {
+	if len(ids) == 0 || len(ids) > maxFiles {
 		return result, staleFiles
 	}
 	seen := map[string]bool{}
@@ -399,7 +417,7 @@ func (d *Disk) ApplyFiles(ctx context.Context, action string, ids []string) (Fil
 
 	for _, id := range ids {
 		f, ok := s.tickets[id]
-		if !ok || seen[id] || (f.stored == "") != (action == "store") {
+		if !ok || seen[id] || !f.allows(action) {
 			return result, staleFiles
 		}
 		seen[id] = true
@@ -442,7 +460,7 @@ func (d *Disk) applyBatch(ctx context.Context, action string, files []cacheTicke
 	defer d.moving.Store(false)
 	batch := ""
 	batches := map[string]bool{}
-	if action == "store" || action == "duplicate" {
+	if action == "store" || action == "duplicate" || action == "large" {
 		batch, err = d.saveBatch(files)
 		if err != nil {
 			return result, err
@@ -490,7 +508,7 @@ func (d *Disk) applyBatch(ctx context.Context, action string, files []cacheTicke
 func (d *Disk) applyOne(action, batch string, index int, t cacheTicket, busy func(string) bool) error {
 	original := t.row.Path
 	from, to := t.stored, original
-	if action == "duplicate" || action == "store" {
+	if action == "duplicate" || action == "store" || action == "large" {
 		from, to = original, payload(batch, index, t.record)
 	}
 	if action == "store" {
@@ -511,7 +529,7 @@ func (d *Disk) applyOne(action, batch string, index int, t cacheTicket, busy fun
 		return staleFiles
 	}
 	file, err := scan.Identify(from, false)
-	if err != nil || file != t.record.File || src.Volume != file.Volume || action == "duplicate" && src != t.record.Parent {
+	if err != nil || file != t.record.File || src.Volume != file.Volume || (action == "duplicate" || action == "large") && src != t.record.Parent {
 		return staleFiles
 	}
 	if busy(from) {

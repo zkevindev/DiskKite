@@ -4,6 +4,7 @@ import (
 	"container/heap"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"sort"
@@ -44,6 +45,12 @@ func (h *largest) Push(v any)   { *h = append(*h, v.(FileRow)) }
 func (h *largest) Pop() any     { last := len(*h) - 1; v := (*h)[last]; *h = (*h)[:last]; return v }
 
 func (d *Disk) LargeFiles(ctx context.Context, index, minimum int) (FileReport, error) {
+	s := &d.files
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tickets = nil
+	s.copies = nil
+	s.generation++
 	roots := d.Locations()
 	path := d.largeChoice.current()
 	if index >= 0 && index < len(roots) {
@@ -55,7 +62,34 @@ func (d *Disk) LargeFiles(ctx context.Context, index, minimum int) (FileReport, 
 	if err != nil {
 		return FileReport{}, err
 	}
-	return largeFiles(ctx, path, minimum, rules...)
+	report, err := largeFiles(ctx, path, minimum, rules...)
+	if err != nil {
+		return FileReport{}, err
+	}
+	// Only issue tickets for visible personal files in the returned top 500.
+	// The command line calls largeFiles directly and never receives tickets.
+	tickets := map[string]cacheTicket{}
+	for i := range report.Items {
+		if err := ctx.Err(); err != nil {
+			return FileReport{}, err
+		}
+		row := &report.Items[i]
+		row.Kind = fileKind(filepath.ToSlash(row.Path))
+		t, err := d.personalFile(row.Path)
+		if err != nil || t.row.Bytes != row.Bytes || t.row.ModifiedAt != row.ModifiedAt {
+			continue
+		}
+		row.ID = fmt.Sprintf("large-%d-%d", s.generation, i)
+		t.row = *row
+		t.record.Large = true
+		tickets[row.ID] = t
+	}
+	if err := ctx.Err(); err != nil {
+		return FileReport{}, err
+	}
+	report.ReadOnly = len(tickets) == 0
+	s.tickets = tickets
+	return report, nil
 }
 
 func largeFiles(ctx context.Context, path string, minimum int, patterns ...string) (FileReport, error) {

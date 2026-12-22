@@ -292,7 +292,7 @@ nav button {height:35px}
 #fileView .scope .search {margin-left:auto}
 #fileView.managed .search {width:100%;margin:0}
 #fileView.managed .search input {width:100%}
-:is(#largeMinimum,#duplicateMinimum) {width:auto;height:34px;padding:0 9px;appearance:auto;-webkit-appearance:auto;border:1px solid var(--line);border-radius:8px;background:var(--control);font-size:12px}
+#duplicateMinimum {width:auto;height:34px;padding:0 9px;appearance:auto;-webkit-appearance:auto;border:1px solid var(--line);border-radius:8px;background:var(--control);font-size:12px}
 #fileView .table-head {padding-right:var(--inset)}
 #fileView .table-head #pageSelect {flex:0 0 auto}
 #fileSummary {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -314,7 +314,7 @@ nav button {height:35px}
   #fileView .table-head,#fileRows .row {gap:7px}
   #fileView footer {gap:6px}
   #fileView footer button {font-size:12px;padding:0 8px}
-  :is(#largeMinimum,#duplicateMinimum) {padding-inline:2px}
+  #duplicateMinimum {padding-inline:2px}
 }
 
 #insightsView .table-head {padding-right:var(--inset)}
@@ -472,3 +472,17 @@ nav button {height:35px}
   #chartReview {height:28px}
   .byType #chartBottom:has(#chartActions:not([hidden]))::before {display:none}
 }
+
+#largeFilters {display:flex;gap:10px;align-items:center;padding:0 var(--inset) 14px}
+.largeSelect {display:flex;align-items:center;position:relative;flex:none}
+.largeSelect select {font-size:12px;border-radius:8px;padding:0 28px 0 10px;height:30px;background:var(--control);border:1px solid var(--line);width:auto}
+.largeSelect .i-chevron {position:absolute;right:10px;width:11px;pointer-events:none;color:var(--muted)}
+#largeMinimum {height:34px}
+#fileRows .locked {color:var(--muted);width:16px;height:15px}
+#largeFilters label {flex-shrink:0;white-space:nowrap;margin-left:auto;font-size:12px;color:var(--muted);gap:7px}
+#largeReview {width:min(660px,90%);max-width:none}
+#largeReview form {gap:10px;align-items:center}
+#largeTotal {margin-right:auto;font-size:13px}
+#largePaths {overflow:auto;max-height:44vh;margin:12px 0;border-block:1px solid var(--line)}
+#largePaths .row {display:flex;padding:10px 0;min-height:60px}
+#largePaths .path {white-space:normal;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}

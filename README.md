@@ -24,7 +24,7 @@ DiskKite 是一款桌面磁盘空间分析与清理工具。你可以从应用�
 
 ## 下载安装
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.9.0**。安装发行包无需 Go、Xcode 或 Node.js。
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.10.0**。安装发行包无需 Go、Xcode 或 Node.js。
 
 | 系统 | Intel / AMD 64 位 | ARM 64 位 | 解压后如何启动 |
 | --- | --- | --- | --- |
@@ -43,7 +43,7 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 | 哪个文件夹占用最多？ | 空间分析 → 按目录 | 切换到「空间图」，点击色块逐层查看目录与占用排行 |
 | 视频和图片各占多少？ | 空间分析 → 文件类型 | 汇总所有子目录，查看每一类占用最大的 10 个文件 |
 | 应用本身和数据各占多少？ | 空间分析 → 按应用 | 搜索应用，查看关联目录、大小和最近修改时间 |
-| 下载目录里有哪些大文件？ | 大文件 | 按大小筛选，搜索文件名或路径，排除备份目录 |
+| 下载目录里有哪些大文件？ | 大文件 | 组合筛选类型、大小和修改时间，手动核对后移入回收区 |
 | 哪些文件内容相同？ | 深度分析 → 重复文件 | 核对相同内容的文件，指定保留项，批量移走副本 |
 | 卸载应用后还留下了什么？ | 深度分析 → 疑似残留 | 查看至少 30 天未修改、未匹配到安装记录的目录，仅供核实 |
 | 构建缓存能清理多少？ | 安全清理 | 核对默认位置中已满 7 天的 Go 构建缓存和 npm 包内容 |
@@ -61,7 +61,13 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 
 ![文件类型视图示例，勾选日志中的 2 个可清理文件](docs/images/file-types.png)
 
-### 整理一次下载目录
+### 整理长期未修改的大文件
+
+选择「大文件 → 下载目录」，把文件类型设为「视频」，再选「90 天未修改」。逐项勾选后点「核对所选…」，确认完整路径，再决定是否移入回收区。**可移入的文件可能是唯一副本。** 如果只想移走有副本的文件，可以用下方的查重流程。
+
+![大文件界面示例，手动勾选了两个文件，应用包内的文件显示为只读](docs/images/large-files.png)
+
+### 查找下载目录中的重复文件
 
 假设同一段视频下载了三次，有一份还被剪辑项目引用。DiskKite 会先比较文件大小，再用 SHA-256 核对内容。即使三份文件内容相同，**保留哪条路径仍由你决定**。
 
@@ -80,14 +86,14 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 
 | 操作入口 | 文件去向 | 如何恢复 |
 | --- | --- | --- |
-| 安全清理、重复文件 | DiskKite 回收区 | 在「回收区」恢复原位，重启后仍可操作 |
+| 大文件、安全清理、重复文件 | DiskKite 回收区 | 在「回收区」恢复原位，重启后仍可操作 |
 | 回收区 → 移到系统回收站 | 系统回收站或废纸篓 | 通过系统管理，DiskKite 不再提供恢复 |
 | macOS 空间分析 → 删除所选 | 系统废纸篓中的独立批次目录 | 清倒前可按原路径手动移回 |
 | macOS 工具缓存 → 直接删除所选 | **直接删除，跳过两处回收区** | 无法撤销，相关工具可能需要重新构建或下载 |
 
 **移入回收区或系统回收站后，文件仍占磁盘空间。** 确认不再需要后，再通过系统清空回收站。共享磁盘块和其他程序的写入也会影响实际释放量。
 
-Windows 和 Linux 的「空间分析」只读。macOS 仅在内置位置或应用分析中提供符合规则的清理选项。三个系统的「大文件」「疑似残留」以及「空间分析」中的自选目录均只读。
+Windows 和 Linux 的「空间分析」只读。macOS 仅在内置位置或应用分析中提供符合规则的清理选项。三个系统的「大文件」只允许手动移入[指定个人目录](docs/guide.md#大文件与排除规则)中的普通文件。「疑似残留」以及「空间分析」中的自选目录均只读。
 
 ## 隐私与本地数据
 
@@ -102,10 +108,10 @@ Windows 和 Linux 的「空间分析」只读。macOS 仅在内置位置或应�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.9.0/DiskKite-1.9.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.9.0/DiskKite-1.9.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.9.0/DiskKite-1.9.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.9.0/DiskKite-1.9.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.9.0/DiskKite-1.9.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.9.0/DiskKite-1.9.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.9.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.10.0/DiskKite-1.10.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.10.0/DiskKite-1.10.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.10.0/DiskKite-1.10.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.10.0/DiskKite-1.10.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.10.0/DiskKite-1.10.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.10.0/DiskKite-1.10.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.10.0/SHA256SUMS.txt

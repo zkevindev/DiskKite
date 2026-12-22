@@ -36,5 +36,6 @@ func (d *Disk) SaveExclusions(lines []string) ([]string, error) {
 		return nil, err
 	}
 	d.files.copies = nil
+	d.files.tickets = nil
 	return rules, nil
 }

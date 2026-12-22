@@ -171,11 +171,11 @@ func TestExclusionsSharedAndPersistent(t *testing.T) {
 
 func TestDuplicateLocation(t *testing.T) {
 	for _, rel := range []string{"../Downloads/z", "Library/Data/foo", "Documents/.secret", "Downloads/Tool.app/a", "Desktop/setup.exe", "Pictures/a.photoslibrary/1", "Documents", "Downloads/a\nb"} {
-		if duplicateLocation(filepath.FromSlash(rel)) {
+		if personalLocation(filepath.FromSlash(rel)) {
 			t.Fatal("allowed", rel)
 		}
 	}
-	if !duplicateLocation(filepath.Join("Documents", "合同", "文档.pdf")) {
+	if !personalLocation(filepath.Join("Documents", "合同", "文档.pdf")) {
 		t.Fatal("ordinary document blocked")
 	}
 }
