@@ -373,18 +373,18 @@ nav button {height:35px}
 #chartScope {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .chartBody {flex:1;min-height:0;margin:14px 0}
 #tiles {position:relative;min-height:0;overflow:hidden;border-radius:11px}
-.tile {position:absolute;display:block;overflow:hidden;border:1.5px solid var(--bg);border-radius:7px;padding:0;color:white;background:var(--tone);text-align:left;line-height:1.35}
-.tile span {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin:0 11px}
-.tileName {font-weight:600;font-size:14px}
-.tile .tileInfo {font-size:12px;margin-top:4px;opacity:.94;font-variant-numeric:tabular-nums}
-.tile .tileDetail {display:none}
-.tile.roomy .tileName {font-size:16px}
-.tile.roomy .tileInfo {font-size:19px;font-weight:600}
-.tile.roomy .tileDetail {display:block;font-size:11px;margin-top:12px;opacity:.9}
+.tile {position:absolute;display:block;overflow:hidden;border:2px solid var(--bg);border-radius:9px;padding:0;text-align:left;line-height:1.35;color:var(--ink);background:color-mix(in srgb,var(--tone) 23%,var(--bg))}
+.tile:first-child {background:color-mix(in srgb,var(--tone) 32%,var(--bg))}
+.tile span {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin:0 13px}
+.tile i {display:none}
+.tileName {font-weight:550;font-size:13px}
+.tile .tileInfo {font-size:12px;margin-top:4px;opacity:.8;font-variant-numeric:tabular-nums}
+.tile.roomy .tileName {font-size:15px}
+.tile.roomy .tileInfo {font-size:14px}
+.tile.roomy i {display:block;margin:0 13px 12px;width:20px;height:20px;color:color-mix(in srgb,var(--tone) 66%,var(--ink))}
 .tile.compact .tileName {font-size:12px;margin-inline:6px}
 .tile.compact .tileInfo,.tile.tiny span {display:none}
-.tile.lit {box-shadow:inset 0 0 0 2px white;filter:brightness(1.09)}
-.tile:focus-visible {outline:2px solid white;outline-offset:-5px}
+.tile.lit,.tile:focus-visible {box-shadow:inset 0 0 0 2px var(--tone);outline:none}
 #ranking {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .rankEntry {display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;text-align:left;width:100%;height:auto;padding:9px 5px;border-bottom:1px solid var(--line);border-radius:0}
 .rankEntry:first-child {padding-top:4px}
@@ -410,4 +410,43 @@ nav button {height:35px}
   .analysisBar {margin-block:6px}
   .chartBody {margin-block:9px}
   #chartBottom {padding-block:8px;min-height:50px}
+}
+
+/* File type summary and its aligned, keyboard-accessible legend. */
+#spaceChart.byType {--chart-gap:clamp(14px,2.4vw,36px);--rank-width:56%}
+.typeColumns,.byType .rankHeading,.byType #chartFocus {display:none}
+.byType .chartTop {background:var(--bg);border-top:0}
+.byType .typeColumns,.byType .rankEntry {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(53px,16%) minmax(73px,24%) minmax(46px,16%);column-gap:6px;
+  text-align:right;padding-inline:7px;
+}
+.typeColumns span:first-child {text-align:left}
+.byType .rankEntry {height:46px;border-bottom:1px solid var(--line);padding-block:0;border-radius:0}
+.byType .rankEntry:last-child {border-bottom:0}
+.byType .rankTitle {grid-column:1;gap:9px}
+.byType .rankKey {width:9px;height:9px;border-radius:50%}
+.byType .rankSize {margin:0;font-weight:550;color:var(--ink)}
+.byType .rankCount {color:var(--muted);font-size:12px}
+.byType #chartBottom {display:flex;align-items:center;gap:8px;min-height:50px}
+.byType #chartBottom::before {content:"i";font:600 11px Georgia,serif;color:var(--muted);border:1px solid var(--muted);border-radius:50%;width:13px;height:13px;line-height:13px;text-align:center;flex-shrink:0}
+.byType .chartBody {margin-block:4px 12px}
+#distribution {position:relative;display:grid;place-items:center;min-height:0;container-type:size}
+#typeWheel {position:absolute;width:100%;height:100%;max-width:380px;max-height:380px;overflow:visible}
+#typeWheel > * {fill:none;stroke:var(--tone);stroke-width:36;cursor:pointer;pointer-events:visibleStroke}
+#typeWheel > .lit {stroke-width:44}
+#wheelLabel {pointer-events:none;display:flex;flex-direction:column;align-items:center;font-size:12px;gap:5px;color:var(--muted)}
+#wheelSize {font-size:clamp(16px,9cqmin,32px);font-weight:600;letter-spacing:-.5px;color:var(--ink);line-height:1.25}
+#wheelCount {font-size:12px}
+@media (max-width:950px) {
+  #spaceChart.byType {--rank-width:59%;--chart-gap:10px}
+  .byType .typeColumns,.byType .rankEntry {padding-inline:3px;column-gap:4px}
+  .byType .rankTitle {gap:6px}
+  .byType .rankName {font-size:12px}
+}
+@media (max-height:690px) {
+  .byType .rankEntry {height:36px}
+  .byType #chartBottom {min-height:41px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  #typeWheel > * {transition:stroke-width .13s ease}
 }

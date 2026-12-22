@@ -4,8 +4,13 @@ const typeLabels = {
   apps:"应用与安装包", code:"代码与配置", databases:"数据库", models:"模型文件",
   logs:"日志", noExtension:"无扩展名", other:"其他文件"
 };
-const mapColors = ["#245dbc","#09796e","#7352af","#a54c27","#386f91","#99456c",
-  "#3c7170","#4b5fa0","#7d5f29","#734479","#32698b","#586635","#804953","#495f82","#465c68"];
+const typeColors = {
+  video:"#5485f5", images:"#32bca7", audio:"#e78a76", documents:"#9d8ae6",
+  archives:"#eab266", apps:"#779bed", code:"#61becf", databases:"#99a6ba",
+  models:"#c58fd2", logs:"#8fb787", noExtension:"#a5adb8", other:"#768296"
+};
+const mapColors = ["#447fee","#26a89a","#8870d6","#609dcc","#d69b4c","#7490c4",
+  "#5fa8aa","#9b96cc","#8eacc9","#81aabb","#789cb8","#68a0bd","#74a3bf","#879bb3","#8598b0"];
 
 // Split the longer edge at the prefix closest to half the remaining weight.
 // Each partition owns its parent's exact area, including on narrow windows.
@@ -63,6 +68,7 @@ function syncSpaceMode() {
   $("query").parentElement.hidden = chartVisible() && spaceMode === "types";
   if (!chartVisible()) {
     $("tiles").replaceChildren();
+    $("typeWheel").replaceChildren();
     $("ranking").replaceChildren();
   }
 }
@@ -127,6 +133,37 @@ function placeTiles() {
   });
 }
 
+// Use a small angular gap only where the two segments can afford it.
+function ringArcs(entries,total) {
+  let offset = 0;
+  const full = 2*Math.PI;
+  const multiple = entries.filter(entry => entry.bytes > 0).length > 1;
+  return entries.map(({bytes}) => {
+    if (!total || !bytes) return null;
+    const span = full*(bytes/total);
+    const gap = multiple ? Math.min(0.021,span/5) : 0;
+    const start = offset + gap/2;
+    offset += span;
+    return {start, span:span-gap};
+  });
+}
+
+function segment(arc) {
+  const svg = "http://www.w3.org/2000/svg";
+  const circle = arc.span >= 2*Math.PI;
+  const el = document.createElementNS(svg, circle ? "circle" : "path");
+  if (circle) {
+    el.setAttribute("cx","160");
+    el.setAttribute("cy","160");
+    el.setAttribute("r","127");
+  } else {
+    const point = a => (160+127*Math.sin(a)) + " " + (160-127*Math.cos(a));
+    el.setAttribute("d","M"+point(arc.start)+" A127 127 0 "+(arc.span>Math.PI ? 1 : 0)+" 1 "+point(arc.start+arc.span));
+  }
+  $("typeWheel").append(el);
+  return el;
+}
+
 function renderSpaceChart(query) {
   const types = spaceMode === "types";
   const entries = types ? (breakdown.fileTypes || []).map(t => ({...t,name:typeLabels[t.kind] || t.kind})) :
@@ -134,57 +171,88 @@ function renderSpaceChart(query) {
   const total = entries.reduce((sum,item) => sum + item.bytes,0);
   const count = types ? entries.reduce((sum,t) => sum+t.count,0) : 0;
   const tiles = $("tiles"), ranking = $("ranking");
+  $("spaceChart").classList.toggle("byType",types);
+  $("distribution").hidden = !types || !total;
+  tiles.hidden = types && !!total;
   tiles.replaceChildren();
+  $("typeWheel").replaceChildren();
   ranking.replaceChildren();
   ranking.scrollTop = 0;
-  const scope = types ? count + " 个文件" : query ? "匹配项" : breakdown.app ? "关联位置" : "当前层级";
-  $("chartScope").textContent = scope + " · " + format(total) + (breakdown.warnings ? " · 统计不完整" : "");
-  const hint = types ? "按扩展名归类，含子目录。点击类型查看占用最大的文件。" :
+  const scope = types ? "文件占用分布" : (query ? "匹配项" : breakdown.app ? "关联位置" : "当前层级") + " · " + format(total);
+  $("chartScope").textContent = scope + (breakdown.warnings ? " · 统计不完整" : "");
+  const hint = types ? "按扩展名归类，含子目录。点击类型查看占用最大的 10 个文件。" :
     "点击文件夹进入下一级，点击文件在" + fileManager + "中定位。";
   function describe(entry) {
-    $("chartFocus").textContent = entry ? (entry.path ? shorten(entry.path) : entry.name) :
-      types ? "文件占用 · 不含目录自身的分配空间" : "面积表示占用比例";
+    if (types) {
+      $("wheelName").textContent = entry ? entry.name : "全部文件";
+      $("wheelSize").textContent = format(entry ? entry.bytes : total);
+      $("wheelCount").textContent = (entry ? entry.count : count) + " 个文件";
+      return;
+    }
+    $("chartFocus").textContent = entry ? (entry.path ? shorten(entry.path) : entry.name) : "面积表示占用比例";
     $("chartFocus").title = entry?.path || $("chartFocus").textContent;
     $("chartHint").textContent = entry ? format(entry.bytes) + " · " + share(entry.bytes) +
-      (entry.kind ? " · " + entry.count + " 个文件" : entry.more ? " · 在列表中查看" : " · " + dateTime(entry.modifiedAt)) : hint;
+      (entry.more ? " · 在列表中查看" : " · " + dateTime(entry.modifiedAt)) : hint;
   }
   function share(bytes) {
     const pct = total ? 100 * bytes / total : 0;
     return pct > 0 && pct < 0.1 ? "<0.1%" : pct.toFixed(1) + "%";
   }
+  const arcs = types ? ringArcs(entries,total) : [];
   describe();
+  $("chartHint").textContent = hint;
   if (!total) placeholder("tiles",query && !types ? "没有匹配的占用项" : "没有已分配的文件空间");
   if (!entries.length) placeholder("ranking","暂无排行");
+  let activeMark, activeRank;
   entries.forEach((entry,index) => {
-    const colorIndex = entry.kind ? Object.keys(typeLabels).indexOf(entry.kind) : index;
-    const tone = entry.more || colorIndex < 0 ? "#596878" : mapColors[colorIndex % mapColors.length];
-    const tile = element("button","tile");
-    tile.dataset.bytes = entry.bytes;
-    const name = element("span","tileName",entry.name);
-    const info = element("span","tileInfo",format(entry.bytes));
-    const detail = entry.kind ? entry.count + " 个文件" : entry.more ? "查看列表" : entry.folder ? "进入目录" : "定位文件";
-    tile.append(name, info, element("span","tileDetail",detail));
-    if (entry.bytes) tiles.append(tile);
+    const tone = types ? typeColors[entry.kind] || typeColors.other :
+      entry.more ? "#8996a9" : mapColors[index];
     const rank = element("button","rankEntry");
     const title = element("span","rankTitle");
     title.append(element("i","rankKey"), element("span","rankName",entry.name));
-    rank.append(title, element("span","rankSize",format(entry.bytes)), element("span","rankPct",share(entry.bytes)));
+    rank.append(title);
+    let mark;
+    if (types) {
+      const number = entry.count.toLocaleString("zh-CN", entry.count >= 1e6 ? {notation:"compact"} : {});
+      rank.append(element("span","rankCount",number));
+      if (arcs[index]) mark = segment(arcs[index]);
+    } else {
+      mark = element("button","tile");
+      mark.dataset.bytes = entry.bytes;
+      const name = element("span","tileName",entry.name);
+      const info = element("span","tileInfo",format(entry.bytes));
+      mark.append(element("i",entry.more ? "i-storage" : entry.folder ? "i-folder" : "i-file"),name,info);
+      tiles.append(mark);
+    }
+    rank.append(element("span","rankSize",format(entry.bytes)),element("span","rankPct",share(entry.bytes)));
     ranking.append(rank);
+    const detail = entry.kind ? entry.count + " 个文件" : entry.more ? "查看列表" : entry.folder ? "进入目录" : "定位文件";
+    const label = (entry.path || entry.name) + " · " + format(entry.bytes) + " · " + share(entry.bytes) + " · " + detail;
+    rank.title = label;
+    rank.setAttribute("aria-label",label);
+    if (!types) {
+      mark.title = label;
+      mark.setAttribute("aria-label",label);
+    }
     const highlight = active => {
-      tile.classList.toggle("lit",active);
+      if (!active && activeRank !== rank) return;
+      activeMark?.classList.remove("lit");
+      activeRank?.classList.remove("lit");
+      activeMark = active ? mark : null;
+      activeRank = active ? rank : null;
+      mark?.classList.toggle("lit",active);
       rank.classList.toggle("lit",active);
       describe(active ? entry : undefined);
     };
-    for (const button of [tile,rank]) {
-      button.style.setProperty("--tone",tone);
-      button.title = (entry.path || entry.name) + "\n" + format(entry.bytes) + " · " + share(entry.bytes) + " · " + detail;
-      button.setAttribute("aria-label",button.title);
-      button.onclick = () => openChartEntry(entry);
-      button.onmouseenter = button.onfocus = () => highlight(true);
-      button.onmouseleave = button.onblur = () => highlight(false);
+    for (const target of [mark,rank]) {
+      if (!target) continue;
+      target.style.setProperty("--tone",tone);
+      target.onclick = () => openChartEntry(entry);
+      target.onmouseenter = target.onfocus = () => highlight(true);
+      target.onmouseleave = target.onblur = () => highlight(false);
     }
   });
-  placeTiles();
+  if (!types) placeTiles();
 }
 
 function initSpaceChart() {

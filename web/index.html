@@ -151,10 +151,15 @@
       <div class="scroll" id="directories"></div>
       <div id="spaceChart" hidden>
         <div class="chartTop">
-          <span id="chartScope"></span><span>占用排行</span>
+          <span id="chartScope"></span><span class="rankHeading">占用排行</span>
+          <div class="typeColumns"><span>文件类型</span><span>数量</span><span>占用</span><span>占比</span></div>
         </div>
         <div class="chartBody">
           <div id="tiles" aria-label="按占用比例绘制的矩形树图"></div>
+          <div id="distribution" hidden>
+            <svg id="typeWheel" viewBox="0 0 320 320" aria-hidden="true"></svg>
+            <div id="wheelLabel"><span id="wheelName"></span><strong id="wheelSize"></strong><span id="wheelCount"></span></div>
+          </div>
           <div id="ranking" aria-label="占用排行"></div>
         </div>
         <div id="chartBottom">

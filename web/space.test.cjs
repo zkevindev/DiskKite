@@ -36,3 +36,27 @@ test("ranking filters before grouping, ignores zero sizes and preserves totals",
   assert.equal(rankedEntries(items,"not found").length,0);
   assert.equal(items[0].bytes,0);
 });
+
+test("a single allocated category makes a complete ring, even with empty files", () => {
+  const arcs = context.ringArcs([{bytes:0},{bytes:11000},{bytes:0}],11000);
+  assert.equal(arcs[0],null);
+  assert.equal(arcs[1].start,0);
+  assert.equal(arcs[1].span,2*Math.PI);
+  assert.equal(arcs[2],null);
+  assert.equal(context.ringArcs([{bytes:0}],0)[0],null);
+  assert.equal(context.ringArcs([],0).length,0);
+});
+
+test("ring gaps stay within each category's share, including tiny segments", () => {
+  const entries = [{bytes:900000000},{bytes:99999999},{bytes:1}];
+  const arcs = context.ringArcs(entries,1e9);
+  let offset = 0;
+  arcs.forEach(({start,span},i) => {
+    const share = 2*Math.PI*entries[i].bytes/1e9;
+    assert.ok(span > 0 && span < share);
+    assert.ok(start >= offset && start+span <= offset+share);
+    assert.ok(Math.abs(start+span/2-offset-share/2)<1e-12);
+    offset += share;
+  });
+  assert.ok(Math.abs(offset-2*Math.PI)<1e-12);
+});
