@@ -17,20 +17,22 @@ import (
 )
 
 type Disk struct {
-	duplicateChoice folderChoice
-	files           fileState
-	largeChoice     folderChoice
-	choice          folderChoice
-	home, temp      string
-	device          int32
-	mu              sync.Mutex
-	generation      int
-	plans           map[string]*candidate
-	confirm         func(context.Context, []Item) (bool, error)
-	review          reviewState
-	moving          atomic.Bool
-	confirmTrash    func(context.Context, []trashFile) (bool, error)
-	trash           func(string) error
+	duplicateChoice  folderChoice
+	files            fileState
+	largeChoice      folderChoice
+	choice           folderChoice
+	home, temp       string
+	device           int32
+	mu               sync.Mutex
+	generation       int
+	plans            map[string]*candidate
+	confirm          func(context.Context, []Item) (bool, error)
+	review           reviewState
+	moving           atomic.Bool
+	confirmUninstall func(context.Context, []Item) (bool, error)
+	verifySigner     func(context.Context, string, string) bool
+	confirmTrash     func(context.Context, []trashFile) (bool, error)
+	trash            func(string) error
 }
 
 type Outcome struct {
@@ -92,6 +94,7 @@ func newDisk() (*Disk, error) {
 		return nil, err
 	}
 	return &Disk{home: home, temp: "/private/tmp", device: st.Dev, confirm: confirmCleanup,
+		confirmUninstall: confirmUninstall, verifySigner: verifySigner,
 		confirmTrash: confirmTrash, trash: mygo.Shell.TrashItem}, nil
 }
 

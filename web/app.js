@@ -144,7 +144,7 @@ function setBusy(active, text = "") {
   $("progress").hidden = !active;
   $("stop").hidden = !active || !pendingScan;
   $("refresh").hidden = !$("stop").hidden;
-  for (const id of ["refresh", "space", "caches", "roots", "apps", "back", "choose", "eligibleOnly", "query"]) $(id).disabled = active;
+  for (const id of ["refresh", "space", "caches", "roots", "apps", "back", "choose", "eligibleOnly", "query", "uninstall"]) $(id).disabled = active;
   for (const id of ["byFolder", "byApp"]) $(id).disabled = active && !pendingScan;
   for (const input of document.querySelectorAll("#items input, #directories input, #ranking input")) {
     input.disabled = active || input.dataset.locked === "true";
@@ -295,6 +295,8 @@ async function scan() {
 function renderAppUsage() {
   const app = breakdown.app;
   $("appSummary").hidden = false;
+  const id = app.bundleID?.toLowerCase();
+  $("uninstall").hidden = !mac || !id || id.startsWith("com.apple.") || id === "io.github.zkevindev.diskkite";
   $("appSize").textContent = format(breakdown.bytes);
   const usage = app.lastUsedAt ? "系统记录的最近使用 " + dateTime(app.lastUsedAt) : "暂无使用时间";
   $("where").textContent = mac ? [app.bundleID || $("apps").value, usage].join("  ·  ") :
@@ -318,6 +320,95 @@ function renderAppUsage() {
   }
   $("analysisNote").textContent = mac ? "仅统计已识别的位置。共享容器可能由多个应用使用。" :
     "点击目录查看明细。时间为目录修改时间，不代表应用使用时间。";
+}
+
+$("uninstall").onclick = async () => {
+  if (busy || !mac || !byApp || !breakdown?.app || folderPath) return;
+  pendingScan = new AbortController();
+  setBusy(true,"正在核对应用和关联文件…");
+  try {
+    const review = await window.mygo.callWith("Disk.PreviewUninstall",[$("apps").value],{signal:pendingScan.signal});
+    if (pendingScan.signal.aborted) return;
+    if (review.bundleID !== breakdown.app.bundleID) throw new Error("应用已变化，请重新扫描。");
+    showUninstall(review);
+  } catch (error) {
+    if (!pendingScan.signal.aborted) showError(error);
+  } finally {
+    pendingScan = undefined;
+    setBusy(false,analysisStatus());
+    if (nextMode !== undefined) changeMode(nextMode);
+  }
+};
+
+function showUninstall(review) {
+  const list = $("uninstallList");
+  list.replaceChildren();
+  $("uninstallTitle").textContent = "卸载「" + review.name + "」";
+  $("uninstallID").textContent = review.bundleID;
+  $("uninstallNote").textContent = review.note || (review.items.length === 1 ?
+    "没有找到可单独移走的关联文件。" : "关联文件可选。保留应用支持目录、应用容器和共享数据。");
+  const inputs = [];
+  const selectedItems = () => review.items.filter((item,i) => item.id && inputs[i].checked);
+  const update = () => {
+    const enabled = inputs[0].checked;
+    inputs.forEach((input,i) => {
+      input.disabled = !review.items[i].id || (i > 0 && !enabled);
+      if (input.disabled) input.checked = false;
+    });
+    const chosen = selectedItems();
+    $("uninstallConfirm").disabled = !enabled;
+    $("uninstallTotal").textContent = enabled ?
+      "已选 " + chosen.length + " 项 · " + format(chosen.reduce((sum,item) => sum + item.bytes,0)) :
+      "请先勾选应用本体";
+  };
+  for (const [i,item] of review.items.entries()) {
+    if (i === 1) list.append(element("div","note","关联文件（可选）"));
+    const row = element("label","row");
+    const input = element("input");
+    input.type = "checkbox";
+    input.onchange = update;
+    inputs.push(input);
+    const meta = element("span","meta");
+    meta.append(element("span","name",item.name),element("span","path",shorten(item.path)));
+    row.title = item.path;
+    if (item.blocked || item.impact) meta.append(element("span","warning",item.blocked || item.impact));
+    row.append(input,meta,element("span","value",item.blocked ? "保留" : format(item.bytes)));
+    list.append(row);
+  }
+  update();
+  $("uninstallConfirm").onclick = () => uninstallSelected(selectedItems().map(item => item.id));
+  $("uninstallDialog").showModal();
+  list.scrollTop = 0;
+}
+
+async function uninstallSelected(ids) {
+  if (busy || !ids.length) return;
+  $("uninstallDialog").close();
+  setBusy(true,"正在复核卸载清单…");
+  let result;
+  try {
+    result = await call("Uninstall",ids);
+  } catch (error) {
+    setBusy(false,analysisStatus());
+    showError(error);
+    return;
+  }
+  if (result.cancelled) {
+    setBusy(false,analysisStatus());
+    $("uninstallDialog").showModal();
+    $("uninstallBack").focus();
+    return;
+  }
+  invalidateReports();
+  $("apps").value = "";
+  await analyze();
+  $("resultTitle").textContent = "已移到废纸篓";
+  $("delta").textContent = result.moved.length + " 项 · " + format(result.bytes) + "，清倒废纸篓后才会释放空间。";
+  const results = $("results");
+  results.replaceChildren();
+  for (const path of result.moved) results.append(element("p","",shorten(path)));
+  for (const path of result.skipped) results.append(element("p","warning","未能移走，请检查 " + shorten(path)));
+  $("receipt").showModal();
 }
 
 async function loadApps() {
@@ -618,7 +709,7 @@ async function analyze(previous) {
   syncSpaceMode();
   pendingScan = new AbortController();
   setBusy(true, summary ? "正在统计应用…" : "正在分析目录…");
-  $("appSummary").hidden = true;
+  $("appSummary").hidden = $("uninstall").hidden = true;
   $("back").hidden = !folderPath && !summary;
   $("analysis").classList.remove("catalog");
   $("query").placeholder = "筛选名称";

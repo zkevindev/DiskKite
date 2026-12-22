@@ -24,9 +24,9 @@ DiskKite 是一款桌面磁盘空间分析与清理工具。你可以从应用�
 
 ## 下载安装
 
-> **升级提醒**　v1.12.0 不兼容旧版回收区。需要找回旧文件时，请先用原版本恢复。新版不会迁移或删除旧文件。
+> **升级提醒**　从 v1.12.0 起，DiskKite 不再读取更早版本的回收区清单。需要找回旧文件时，请先用原版本恢复。新版不会迁移或删除旧文件。
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.12.0**。安装发行包无需 Go、Xcode 或 Node.js。
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.13.0**。安装发行包无需 Go、Xcode 或 Node.js。
 
 | 系统 | Intel / AMD 64 位 | ARM 64 位 | 解压后如何启动 |
 | --- | --- | --- | --- |
@@ -45,6 +45,7 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 | 哪个文件夹占用最多？ | 空间分析 → 按目录 | 切换到「空间图」，点击色块逐层查看目录与占用排行 |
 | 视频和图片各占多少？ | 空间分析 → 文件类型 | 汇总所有子目录，查看每一类占用最大的 10 个文件 |
 | 应用本身和数据各占多少？ | 空间分析 → 按应用 | 搜索应用，查看关联目录、大小和最近修改时间 |
+| 怎样卸载应用并保留设置？ | 空间分析 → 按应用 → 卸载应用 | 在 macOS 上只勾选应用本体，也可以另选缓存、日志或偏好设置 |
 | 下载目录里有哪些大文件？ | 大文件 | 组合筛选类型、大小和修改时间，手动核对后移入回收区 |
 | 哪些文件内容相同？ | 深度分析 → 重复文件 | 核对相同内容的文件，指定保留项，批量移走副本 |
 | 卸载应用后还留下了什么？ | 深度分析 → 疑似残留 | 查看至少 30 天未修改、未匹配到安装记录的目录，仅供核实 |
@@ -63,6 +64,14 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 打开「空间分析 → 用户日志 → 文件类型」。下图中有 3 个日志文件，其中 2 个符合清理规则，共 4.89 MiB。点击绿色文字可查看依据，勾选后点「核对所选…」可逐个查看文件名、路径和修改时间。只有手动确认的文件才会移到废纸篓。
 
 ![文件类型视图示例，勾选日志中的 2 个可清理文件](docs/images/file-types.png)
+
+### 卸载应用，自己决定保留什么（macOS）
+
+先退出目标应用，再从「空间分析 → 按应用」选择它，点击「卸载应用…」。如果打算以后重装，可以只勾选应用本体，保留偏好设置。想同时移走缓存或日志时，按路径逐项选择。
+
+![示例中只选中了 FilmShelf 的应用本体和缓存，日志和偏好设置仍保留](docs/images/uninstall.png)
+
+确认后，所选项目会进入系统废纸篓。应用支持目录、聊天数据所在的应用容器和共享容器不会列入卸载清单。[查看识别范围与限制](docs/guide.md#卸载应用macos)
 
 ### 整理长期未修改的大文件
 
@@ -105,6 +114,7 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 | --- | --- | --- |
 | 大文件、安全清理、重复文件 | DiskKite 回收区 | 在「回收区」恢复原位，重启后仍可操作 |
 | 回收区 → 移到系统回收站 | 系统回收站或废纸篓 | 通过系统管理，DiskKite 不再提供恢复 |
+| macOS 按应用 → 卸载应用 | 系统废纸篓中的独立项目 | 清倒前可在访达中按原路径移回 |
 | macOS 空间分析 → 删除所选 | 系统废纸篓中的独立批次目录 | 清倒前可按原路径手动移回 |
 | macOS 工具缓存 → 直接删除所选 | **直接删除，跳过两处回收区** | 无法撤销，相关工具可能需要重新构建或下载 |
 
@@ -125,10 +135,10 @@ Windows 和 Linux 的「空间分析」只读。macOS 仅在内置位置或应�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.12.0/DiskKite-1.12.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.12.0/DiskKite-1.12.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.12.0/DiskKite-1.12.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.12.0/DiskKite-1.12.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.12.0/DiskKite-1.12.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.12.0/DiskKite-1.12.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.12.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.13.0/DiskKite-1.13.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.13.0/DiskKite-1.13.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.13.0/DiskKite-1.13.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.13.0/DiskKite-1.13.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.13.0/DiskKite-1.13.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.13.0/DiskKite-1.13.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.13.0/SHA256SUMS.txt

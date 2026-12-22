@@ -124,17 +124,25 @@ func appParts(home, app, id string, groups []string) ([]appPart, int) {
 	return parts, warnings
 }
 
-func appIdentifier(ctx context.Context, app string) string {
+func bundleValue(ctx context.Context, app, key string) string {
 	info := filepath.Join(app, "Contents", "Info.plist")
 	if canonical, err := filepath.EvalSymlinks(info); err == nil && canonical == info {
 		if st, err := os.Lstat(info); err == nil && st.Mode().IsRegular() {
-			raw, err := exec.CommandContext(ctx, "/usr/bin/plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", info).Output()
-			if id := strings.TrimSpace(string(raw)); err == nil && bundleIdentifier.MatchString(id) {
-				return id
+			raw, err := exec.CommandContext(ctx, "/usr/bin/plutil", "-extract", key, "raw", "-o", "-", info).Output()
+			if err == nil {
+				return strings.TrimSpace(string(raw))
 			}
 		}
 	}
 	return ""
+}
+
+func appIdentifier(ctx context.Context, app string) string {
+	id := bundleValue(ctx, app, "CFBundleIdentifier")
+	if !bundleIdentifier.MatchString(id) {
+		return ""
+	}
+	return id
 }
 
 func (d *Disk) AnalyzeApp(ctx context.Context, app string) (Breakdown, error) {

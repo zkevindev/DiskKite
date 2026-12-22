@@ -151,6 +151,7 @@
           <button id="mapMode" aria-pressed="false">空间图</button>
           <button id="typeMode" aria-pressed="false">文件类型</button>
         </div>
+        <button id="uninstall" class="subtle" aria-haspopup="dialog" hidden>卸载应用…</button>
       </div>
       <div id="appSummary" hidden>
         <div class="appTotal">
@@ -203,6 +204,17 @@
       </footer>
     </section>
   </main>
+  <dialog id="uninstallDialog" aria-labelledby="uninstallTitle" aria-describedby="uninstallNote">
+    <h2 id="uninstallTitle"></h2>
+    <div class="note" id="uninstallID"></div>
+    <div id="uninstallList"></div>
+    <div class="note" id="uninstallNote"></div>
+    <form method="dialog">
+      <span class="selected" id="uninstallTotal" aria-live="polite"></span>
+      <button class="subtle" id="uninstallBack" autofocus>取消</button>
+      <button class="primary" type="button" id="uninstallConfirm" disabled>移到废纸篓…</button>
+    </form>
+  </dialog>
   <dialog id="typeDialog" aria-labelledby="typeHeading">
     <h2 id="typeHeading"></h2>
     <p class="note" id="typeSummary"></p>

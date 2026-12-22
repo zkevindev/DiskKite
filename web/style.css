@@ -514,3 +514,19 @@ nav button {height:35px}
 #binSources span:first-child {height:9px;border-radius:3px}
 #binSources strong {font-weight:550;text-align:right}
 #binWarnings {font-size:12px;margin-top:10px;padding:10px 12px;border-radius:8px;line-height:1.6}
+#uninstall {height:30px;font-size:12px}
+#uninstallDialog {width:min(580px,88%);max-width:none}
+#uninstallDialog[open] {display:flex;flex-direction:column;max-height:90vh}
+#uninstallTitle,#uninstallID {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;flex-shrink:0}
+#uninstallID {margin:3px 0 14px}
+#uninstallList {overflow:auto;overscroll-behavior:contain;min-height:64px;border-block:1px solid var(--line)}
+#uninstallList .row {padding:10px 2px;min-height:58px}
+#uninstallList .row:last-child {border-bottom:none}
+#uninstallList .row:has(input:disabled) {cursor:default}
+#uninstallList .row:has(input:checked) .name {color:var(--accent)}
+#uninstallList .path {white-space:normal;overflow-wrap:anywhere}
+#uninstallList .warning {font-size:12px}
+#uninstallList .note {padding:12px 2px 2px;font-weight:550}
+#uninstallNote {margin-top:12px;line-height:1.6}
+#uninstallDialog form {align-items:center;gap:10px}
+#uninstallTotal {margin-right:auto}

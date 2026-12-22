@@ -24,13 +24,15 @@ type trashFile struct {
 }
 
 type reviewState struct {
-	version uint64
-	rows    map[string][]trashFile
-	types   map[string][]*trashFile
+	uninstall *uninstallPlan
+	version   uint64
+	rows      map[string][]trashFile
+	types     map[string][]*trashFile
 }
 
 func (r *reviewState) invalidate() {
 	r.version++
+	r.uninstall = nil
 	r.rows = nil
 	r.types = nil
 }
