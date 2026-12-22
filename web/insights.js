@@ -337,5 +337,6 @@ $("saveExclusions").onclick = async () => {
   }
 };
 
+initSpaceChart();
 start().catch(showError);
 call("Exclusions").then(displayRules).catch(showError);

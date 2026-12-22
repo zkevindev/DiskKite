@@ -26,6 +26,9 @@ var script string
 //go:embed web/files.js
 var filesScript string
 
+//go:embed web/space.js
+var spaceScript string
+
 //go:embed web/insights.js
 var insightsScript string
 
@@ -172,7 +175,7 @@ func main() {
 			}
 		})
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
-		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript+"\n"+insightsScript).Replace(page)
+		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript+"\n"+spaceScript+"\n"+insightsScript).Replace(page)
 		win.Page().LoadHTML(html, "")
 	})
 	if err := mygo.App.Run(); err != nil {

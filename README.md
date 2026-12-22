@@ -24,7 +24,7 @@ DiskKite 是一款桌面磁盘空间分析与清理工具。你可以从应用�
 
 ## 下载安装
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.7.0**。安装发行包无需 Go、Xcode 或 Node.js。
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.8.0**。安装发行包无需 Go、Xcode 或 Node.js。
 
 | 系统 | Intel / AMD 64 位 | ARM 64 位 | 解压后如何启动 |
 | --- | --- | --- | --- |
@@ -40,13 +40,20 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 
 | 想解决的问题 | 打开哪里 | 可以做什么 |
 | --- | --- | --- |
-| 哪个文件夹占用最多？ | 空间分析 → 按目录 | 按大小排序，逐层展开，在系统文件管理器中定位 |
+| 哪个文件夹占用最多？ | 空间分析 → 按目录 | 切换到「空间图」，点击色块逐层查看目录与占用排行 |
+| 视频和图片各占多少？ | 空间分析 → 文件类型 | 汇总所有子目录，查看每一类占用最大的 10 个文件 |
 | 应用本身和数据各占多少？ | 空间分析 → 按应用 | 搜索应用，查看关联目录、大小和最近修改时间 |
 | 下载目录里有哪些大文件？ | 大文件 | 按大小筛选，搜索文件名或路径，排除备份目录 |
 | 哪些文件内容相同？ | 深度分析 → 重复文件 | 核对相同内容的文件，指定保留项，批量移走副本 |
 | 卸载应用后还留下了什么？ | 深度分析 → 疑似残留 | 查看至少 30 天未修改、未匹配到安装记录的目录，仅供核实 |
 | 构建缓存能清理多少？ | 安全清理 | 核对默认位置中已满 7 天的 Go 构建缓存和 npm 包内容 |
 | 清理前后差了多少？ | 深度分析 → 空间趋势 | 前后各点一次「记录当前容量」，对比可用空间变化 |
+
+### 找到占用最大的目录
+
+在「空间分析」选择目录，点击「空间图」。下图中「旅行视频」占了约三分之一，点进蓝色色块就能继续查找。切到「文件类型」，还可以跨子目录查看视频、图片、文档等各占多少空间。[查看图表用法和统计范围](docs/guide.md#空间图与文件类型)
+
+![空间图示例，左侧色块按空间占比排列，右侧显示目录与文件的占用排行](docs/images/space-map.png)
 
 ### 整理一次下载目录
 
@@ -89,10 +96,10 @@ Windows 和 Linux 的「空间分析」只读。macOS 仅在内置位置或应�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.7.0/DiskKite-1.7.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.7.0/DiskKite-1.7.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.7.0/DiskKite-1.7.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.7.0/DiskKite-1.7.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.7.0/DiskKite-1.7.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.7.0/DiskKite-1.7.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.7.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.8.0/DiskKite-1.8.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.8.0/DiskKite-1.8.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.8.0/DiskKite-1.8.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.8.0/DiskKite-1.8.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.8.0/DiskKite-1.8.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.8.0/DiskKite-1.8.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.8.0/SHA256SUMS.txt

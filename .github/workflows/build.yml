@@ -27,8 +27,10 @@ jobs:
           go-version-file: go.mod
       - run: node --check web/app.js
       - run: node --check web/files.js
+      - run: node --check web/space.js
+      - run: node --test web/space.test.cjs
       - run: node --check web/insights.js
-      - run: cat web/app.js web/files.js web/insights.js | node --check
+      - run: cat web/app.js web/files.js web/space.js web/insights.js | node --check
         shell: bash
       - run: go vet ./...
       - run: go test -count=1 ./...
@@ -50,6 +52,8 @@ jobs:
           node -e 'const r=require("./build/large.json"); if (!r.readOnly || !Array.isArray(r.items)) process.exit(1)'
           ./build/check.exe --apps > build/catalog.json
           node -e 'if (!Array.isArray(require("./build/catalog.json"))) process.exit(1)'
+          ./build/check.exe --analyze build/copies > build/types.json
+          node -e 'const r=require("./build/types.json"); const t=r.fileTypes[0]; if (t.kind!=="noExtension" || t.count!==2 || t.largest.length!==2 || t.largest.some(f=>f.id) || t.bytes+(r.directoryBytes||0)!==r.bytes) process.exit(1)'
           ./build/check.exe --analyze internal > build/report.json
           node -e 'const r=require("./build/report.json"); if (!r.readOnly || r.items.length < 2 || r.items.some(i=>i.advice.id)) process.exit(1)'
 

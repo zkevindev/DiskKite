@@ -1,0 +1,38 @@
+const {test} = require("node:test");
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const context = vm.createContext({});
+vm.runInContext(fs.readFileSync(__dirname + "/space.js", "utf8"), context);
+const {tileLayout, rankedEntries} = context;
+
+test("treemap conserves area with no overlaps in narrow and wide windows", () => {
+  for (const weights of [[], [9], [6, 3, 1], [99, 1, 0.1, 0.01], Array(16).fill(7)]) {
+    for (const [width, height] of [[220,480], [470,320], [1000,140]]) {
+      const rects = tileLayout(weights,width,height);
+      const total = weights.reduce((a,b) => a+b,0);
+      assert.equal(rects.length,weights.length);
+      rects.forEach(({x,y,w,h},i) => {
+        assert.ok(x>=0 && y>=0 && w>0 && h>0);
+        assert.ok(x+w<=width+1e-8 && y+h<=height+1e-8);
+        assert.ok(Math.abs(w*h/(width*height)-weights[i]/total)<1e-9);
+        for (const r of rects.slice(0,i)) {
+          assert.ok(x+w<=r.x+1e-8 || r.x+r.w<=x+1e-8 || y+h<=r.y+1e-8 || r.y+r.h<=y+1e-8);
+        }
+      });
+    }
+  }
+});
+
+test("ranking filters before grouping, ignores zero sizes and preserves totals", () => {
+  const items = Array.from({length:21},(_,i) => ({name:"Item"+i,bytes:i}));
+  const result = rankedEntries(items,"");
+  assert.equal(result.length,16);
+  assert.equal(result[0].name,"Item20");
+  assert.equal(result.at(-1).more,true);
+  assert.equal(result.at(-1).bytes,15);
+  assert.equal(result.reduce((n,r) => n+r.bytes,0),210);
+  assert.equal(rankedEntries(items,"item1").length,11);
+  assert.equal(rankedEntries(items,"not found").length,0);
+  assert.equal(items[0].bytes,0);
+});

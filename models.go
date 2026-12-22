@@ -22,11 +22,13 @@ type Directory struct {
 }
 
 type Breakdown struct {
-	ReadOnly bool        `json:"readOnly"`
-	App      *AppUsage   `json:"app,omitempty"`
-	Items    []Directory `json:"items"`
-	Bytes    int64       `json:"bytes"`
-	Warnings int         `json:"warnings"`
+	FileTypes      []FileType  `json:"fileTypes,omitempty"`
+	DirectoryBytes int64       `json:"directoryBytes,omitempty"`
+	ReadOnly       bool        `json:"readOnly"`
+	App            *AppUsage   `json:"app,omitempty"`
+	Items          []Directory `json:"items"`
+	Bytes          int64       `json:"bytes"`
+	Warnings       int         `json:"warnings"`
 }
 
 // A row may contain private data as well as removable files. Only individual

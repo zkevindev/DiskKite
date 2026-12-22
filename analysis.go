@@ -204,15 +204,19 @@ func inspectReadOnly(ctx context.Context, path, home string, session *scan.Sessi
 		hint.Bytes += size
 		hints[name] = hint
 	}
-	tree, err := session.Tree(ctx, path, visit)
-	if err != nil {
-		return Breakdown{}, err
-	}
 	var result Breakdown
 	if summary {
+		tree, err := session.Tree(ctx, path, visit)
+		if err != nil {
+			return Breakdown{}, err
+		}
 		result = Breakdown{Bytes: tree.Bytes, Warnings: tree.Warnings, Items: []Directory{{Name: filepath.Base(path), Path: path, Folder: true, Bytes: tree.Bytes, ModifiedAt: tree.ModifiedAt}}}
 	} else {
-		result = rows(path, tree)
+		var err error
+		result, err = measureDirectory(ctx, session, path, visit)
+		if err != nil {
+			return Breakdown{}, err
+		}
 	}
 	result.ReadOnly = true
 	for i, row := range result.Items {

@@ -104,9 +104,5 @@ func analyze(ctx context.Context, loc Location, device int32) (Breakdown, error)
 	if err := localDirectory(loc.Path, device); err != nil {
 		return Breakdown{}, err
 	}
-	tree, err := scan.Tree(ctx, loc.Path, nil)
-	if err != nil {
-		return Breakdown{}, err
-	}
-	return rows(loc.Path, tree), nil
+	return measureDirectory(ctx, new(scan.Session), loc.Path, nil)
 }

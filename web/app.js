@@ -24,7 +24,7 @@ const browsingApps = () => byApp && !folderPath && !$("apps").value;
 const cacheTitle = () => mac ? "工具缓存" : "缓存统计";
 const custom = () => !byApp && $("roots").value === "chosen";
 const readOnly = () => !mac || custom();
-const analysisStatus = () => readOnly() ? "只读分析" : "智能分析";
+const analysisStatus = () => chartVisible() || readOnly() ? "只读分析" : "智能分析";
 let nextMode;
 const parents = [];
 const order = {
@@ -150,6 +150,7 @@ function setBusy(active, text = "") {
     input.disabled = active || input.dataset.locked === "true";
   }
   if (active) $("feedback").hidden = true;
+  for (const button of $("spaceModes").children) button.disabled = active;
   setFileBusy(active);
   setInsightBusy(active);
   updateSelection();
@@ -519,9 +520,20 @@ async function trashSelection() {
   if (failure) showError(failure);
 }
 
+function enterDirectory(item) {
+  if (busy) return;
+  const list = $("directories");
+  parents.push({folderPath, breakdown, query: $("query").value, mode:spaceMode,
+    scroll:list.scrollTop, visible:chartVisible() ? 100 : list.querySelectorAll(".row").length});
+  folderPath = item.path;
+  return analyze();
+}
+
 function renderDirectories(visible = 100) {
   const query = $("query").value.trim().toLowerCase();
   if (!breakdown) return;
+  syncSpaceMode();
+  if (chartVisible()) return renderSpaceChart(query);
   const filtered = sorted(breakdown.items.filter(item => (!onlyEligible || item.advice.id || item.advice.state === "candidate") &&
     (item.name.toLowerCase().includes(query) || (breakdown.app && item.path.toLowerCase().includes(query)))), "analysis");
   matchingRows = filtered;
@@ -554,13 +566,7 @@ function renderDirectories(visible = 100) {
       if (item.folder) {
         label.append(element("i", "i-right"));
         meta.title = "查看目录占用 · " + item.path;
-        meta.onclick = () => {
-          if (busy) return;
-          parents.push({folderPath, breakdown, query: $("query").value,
-            scroll: list.scrollTop, visible: list.querySelectorAll(".row").length});
-          folderPath = item.path;
-          analyze();
-        };
+        meta.onclick = () => enterDirectory(item);
       }
       meta.append(label);
       if (breakdown.app) meta.append(element("span", "path", shorten(item.path)));
@@ -588,6 +594,8 @@ async function analyze(previous) {
   onlyEligible = false;
   renderFilter();
   breakdown = undefined;
+  if (previous?.mode) spaceMode = previous.mode;
+  syncSpaceMode();
   pendingScan = new AbortController();
   setBusy(true, summary ? "正在统计应用…" : "正在分析目录…");
   $("appSummary").hidden = true;
