@@ -49,6 +49,7 @@ type cacheTicket struct {
 
 type FileOutcome struct {
 	Cancelled bool   `json:"cancelled"`
+	BatchID   string `json:"batchId,omitempty"`
 	Completed int    `json:"completed"`
 	Skipped   int    `json:"skipped"`
 	Bytes     int64  `json:"bytes"`
@@ -353,7 +354,7 @@ func (d *Disk) readBatches(ctx context.Context, accept func(cacheTicket)) (int, 
 				warnings++
 				continue
 			}
-			accept(cacheTicket{record: r, stored: source, row: FileRow{Path: original, Kind: kind, Bytes: st.Allocated, ModifiedAt: st.Modified / 1e6, StoredAt: storedAt}})
+			accept(cacheTicket{record: r, stored: source, row: FileRow{Path: original, Kind: kind, Bytes: st.Allocated, ModifiedAt: st.Modified / 1e6, StoredAt: storedAt, BatchID: entry.Name()}})
 		}
 	}
 	return warnings, nil
@@ -402,26 +403,70 @@ func (t cacheTicket) allows(action string) bool {
 	}
 }
 
-// Abort on stale tickets before displaying the native confirmation. The UI
-// never supplies a source path, a destination path or a recovery manifest.
+// Resolve only current tickets. Batch IDs are display metadata, never paths
+// or authorization to move the contents of a directory. Caller holds s.mu.
+func (s *fileState) selected(action string, ids []string) ([]cacheTicket, error) {
+	if len(ids) == 0 || len(ids) > maxFiles {
+		return nil, staleFiles
+	}
+	seen := map[string]bool{}
+	files := make([]cacheTicket, 0, len(ids))
+	for _, id := range ids {
+		f, ok := s.tickets[id]
+		if !ok || seen[id] || !f.allows(action) {
+			return nil, staleFiles
+		}
+		seen[id] = true
+		files = append(files, f)
+	}
+	return files, nil
+}
+
+// PreviewRestore only inspects the requested files. A successful preview does
+// not bypass the identity, usage and destination checks after confirmation.
+func (d *Disk) PreviewRestore(ctx context.Context, ids []string) (map[string]string, error) {
+	s := &d.files
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	files, err := s.selected("restore", ids)
+	if err != nil {
+		return nil, err
+	}
+	issues := map[string]string{}
+	targets := map[string]int{}
+	for _, f := range files {
+		targets[f.row.Path]++
+	}
+	for _, f := range files {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if targets[f.row.Path] > 1 {
+			issues[f.row.ID] = "多个版本指向同一路径，请返回仅选一份。"
+			continue
+		}
+		if _, err := d.checkedDir(filepath.Dir(f.stored)); err != nil {
+			issues[f.row.ID] = "回收区目录已变化或不可访问。"
+			continue
+		}
+		if st, err := scan.Identify(f.stored, false); err != nil || st != f.record.File {
+			issues[f.row.ID] = "回收区文件已变化或不可访问。"
+			continue
+		}
+		if err := d.checkDestination(f.row.Path, f.record, true); err != nil {
+			issues[f.row.ID] = err.Error()
+		}
+	}
+	return issues, nil
+}
+
 func (d *Disk) ApplyFiles(ctx context.Context, action string, ids []string) (FileOutcome, error) {
 	s := &d.files
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var result FileOutcome
-	if len(ids) == 0 || len(ids) > maxFiles {
-		return result, staleFiles
-	}
-	seen := map[string]bool{}
-	files := make([]cacheTicket, 0, len(ids))
-
-	for _, id := range ids {
-		f, ok := s.tickets[id]
-		if !ok || seen[id] || !f.allows(action) {
-			return result, staleFiles
-		}
-		seen[id] = true
-		files = append(files, f)
+	files, err := s.selected(action, ids)
+	if err != nil {
+		return FileOutcome{}, err
 	}
 	return d.applyBatch(ctx, action, files, nil)
 }
@@ -487,6 +532,9 @@ func (d *Disk) applyBatch(ctx context.Context, action string, files []cacheTicke
 			}
 			continue
 		}
+		if batch != "" {
+			result.BatchID = filepath.Base(batch)
+		}
 		result.Completed++
 		result.Bytes += t.row.Bytes
 	}
@@ -542,12 +590,8 @@ func (d *Disk) applyOne(action, batch string, index int, t cacheTicket, busy fun
 		}
 		return recycle(from)
 	}
-	dest, err := d.checkedDir(filepath.Dir(to))
-	if err != nil || dest.Volume != file.Volume || (action == "restore" && dest != t.record.Parent) {
-		return errors.New("原目录已变化或不可访问，文件保留在原处。")
-	}
-	if _, err := os.Lstat(to); !os.IsNotExist(err) {
-		return errors.New("目标位置已有同名文件或不可访问，已跳过。")
+	if err := d.checkDestination(to, t.record, action == "restore"); err != nil {
+		return err
 	}
 	if err := moveExclusive(from, to); err != nil {
 		return err
@@ -557,6 +601,19 @@ func (d *Disk) applyOne(action, batch string, index int, t cacheTicket, busy fun
 			return fmt.Errorf("无法回滚，请检查 %s", to)
 		}
 		return staleFiles
+	}
+	return nil
+}
+
+func (d *Disk) checkDestination(to string, record recoveryRecord, restore bool) error {
+	dest, err := d.checkedDir(filepath.Dir(to))
+	if err != nil || dest.Volume != record.File.Volume || (restore && dest != record.Parent) {
+		return errors.New("目标目录已变化或不可访问，文件保留在原处。")
+	}
+	if _, err := os.Lstat(to); err == nil {
+		return errors.New("目标位置已有同名文件，不会覆盖。")
+	} else if !os.IsNotExist(err) {
+		return errors.New("无法核实目标位置，已跳过。")
 	}
 	return nil
 }

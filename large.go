@@ -21,6 +21,7 @@ type FileRow struct {
 	Bytes      int64  `json:"bytes"`
 	ModifiedAt int64  `json:"modifiedAt"`
 	StoredAt   int64  `json:"storedAt,omitempty"`
+	BatchID    string `json:"batchId,omitempty"`
 }
 
 type FileReport struct {

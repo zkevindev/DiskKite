@@ -480,9 +480,23 @@ nav button {height:35px}
 #largeMinimum {height:34px}
 #fileRows .locked {color:var(--muted);width:16px;height:15px}
 #largeFilters label {flex-shrink:0;white-space:nowrap;margin-left:auto;font-size:12px;color:var(--muted);gap:7px}
-#largeReview {width:min(660px,90%);max-width:none}
-#largeReview form {gap:10px;align-items:center}
-#largeTotal {margin-right:auto;font-size:13px}
-#largePaths {overflow:auto;max-height:44vh;margin:12px 0;border-block:1px solid var(--line)}
-#largePaths .row {display:flex;padding:10px 0;min-height:60px}
-#largePaths .path {white-space:normal;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+:is(#largeReview,#restoreReview) {width:min(660px,90%);max-width:none}
+:is(#largeReview,#restoreReview) form {gap:10px;align-items:center}
+#largeTotal,#restoreTotal {margin-right:auto;font-size:13px}
+:is(#largePaths,#restorePaths) {overflow:auto;max-height:44vh;margin:12px 0;border-block:1px solid var(--line)}
+:is(#largePaths,#restorePaths) .row {display:flex;padding:10px 0;min-height:60px}
+:is(#largePaths,#restorePaths) .path {white-space:normal;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+
+#batchLocation .i-storage {position:absolute;left:11px;color:var(--used);pointer-events:none}
+#batchLocation select {font-size:13px;text-overflow:ellipsis}
+#fileView.managed:has(#batchLocation:not([hidden])) .search {width:34%}
+#batchBar {display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px var(--inset) 14px;padding:12px 14px;border-radius:10px;background:var(--hover);border:1px solid var(--line)}
+#batchName {font-size:14px;font-weight:600}
+#batchDetail {margin-top:3px;white-space:pre-wrap}
+#batchAction {flex-shrink:0;color:var(--accent)}
+#restorePaths .row:has(input:disabled) {cursor:default}
+.restoreIssue {display:block;font-size:12px;color:var(--warning);margin-top:3px}
+#results .subtle {color:var(--accent);margin-top:6px}
+@media (max-height:640px) {
+  #batchBar {margin-block:8px;padding:8px 12px}
+}

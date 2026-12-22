@@ -24,7 +24,7 @@ DiskKite 是一款桌面磁盘空间分析与清理工具。你可以从应用�
 
 ## 下载安装
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.10.0**。安装发行包无需 Go、Xcode 或 Node.js。
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)。也可以从下表直接下载 **v1.11.0**。安装发行包无需 Go、Xcode 或 Node.js。
 
 | 系统 | Intel / AMD 64 位 | ARM 64 位 | 解压后如何启动 |
 | --- | --- | --- | --- |
@@ -47,6 +47,7 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 | 哪些文件内容相同？ | 深度分析 → 重复文件 | 核对相同内容的文件，指定保留项，批量移走副本 |
 | 卸载应用后还留下了什么？ | 深度分析 → 疑似残留 | 查看至少 30 天未修改、未匹配到安装记录的目录，仅供核实 |
 | 构建缓存能清理多少？ | 安全清理 | 核对默认位置中已满 7 天的 Go 构建缓存和 npm 包内容 |
+| 刚才移走的文件怎么找回？ | 回收区 → 查看最近一批 | 检查原路径，整批恢复或挑选部分文件 |
 | 清理前后差了多少？ | 深度分析 → 空间趋势 | 前后各点一次「记录当前容量」，对比可用空间变化 |
 
 ### 找到占用最大的目录
@@ -78,9 +79,17 @@ macOS 版采用临时签名，未经 Apple 公证。Windows 版未做发布者�
 1. 在「重复文件」中选择下载目录。可先打开「排除规则」，填入 `备份` 或 `*.zip`，跳过不想扫描的内容。
 2. 展开一组文件，检查「建议保留」的路径。如果项目引用了另一份，点击它旁边的「改为保留」。
 3. 勾选多余副本，点击「核对副本」。看清「保留」和「移入」对应的路径后，在系统对话框中确认。
-4. 到「回收区」查看已移入的文件。需要撤销时选择「恢复原位」，已有同名文件时会跳过。
+4. 点击「查看本次移入」核对这一批文件。需要恢复时，在回收区里选择「核对整批…」或手动勾选。
 
 三个系统都支持这套流程。可移动范围限于个人目录下常用的下载、桌面、文档和媒体文件夹。其他位置仍可查重。[查看完整范围与保护规则](docs/guide.md#整理重复文件)
+
+### 找回刚才移走的文件
+
+在「回收区」点击「查看最近一批」，或按移入时间和来源选择更早的批次。点击「核对整批…」可以一次查看跨页的所有文件。只想找回一个文件时，勾选它再点「核对恢复…」。
+
+![回收区示例，按批次查看五个大文件的原路径、修改时间和占用空间](docs/images/recovery-batch.png)
+
+如果原位置已有同名文件，DiskKite 会在确认前指出冲突，保留两份文件。[查看恢复步骤及冲突处理](docs/guide.md#按批次恢复文件)
 
 ## 清理后，文件去了哪里？
 
@@ -108,10 +117,10 @@ Windows 和 Linux 的「空间分析」只读。macOS 仅在内置位置或应�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.10.0/DiskKite-1.10.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.10.0/DiskKite-1.10.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.10.0/DiskKite-1.10.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.10.0/DiskKite-1.10.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.10.0/DiskKite-1.10.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.10.0/DiskKite-1.10.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.10.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.11.0/DiskKite-1.11.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.11.0/DiskKite-1.11.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.11.0/DiskKite-1.11.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.11.0/DiskKite-1.11.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.11.0/DiskKite-1.11.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.11.0/DiskKite-1.11.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.11.0/SHA256SUMS.txt

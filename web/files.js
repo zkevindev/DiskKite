@@ -4,10 +4,68 @@ let fileReport, filePage = 0, fileSort = "bytes", fileDescending = true;
 let filePageRows = [];
 const fileChecks = new Set();
 const inBin = () => view === "bin";
+let batches = [];
+let receiptBatch = "";
+const fileTimeKey = () => inBin() && !$("batchSelect").value ? "storedAt" : "modifiedAt";
+
+function recoveryBatches(items) {
+  const groups = new Map();
+  for (const item of items) {
+    if (!item.batchId) continue;
+    let group = groups.get(item.batchId);
+    if (!group) {
+      group = {id:item.batchId,storedAt:item.storedAt,items:[],bytes:0,kinds:new Set()};
+      groups.set(group.id,group);
+    }
+    group.items.push(item);
+    group.bytes += item.bytes;
+    group.kinds.add(item.kind);
+  }
+  return [...groups.values()].sort((a,b) => b.storedAt-a.storedAt || a.id.localeCompare(b.id));
+}
+
+function selectBatch(wanted) {
+  batches = recoveryBatches(fileReport.items);
+  const select = $("batchSelect");
+  select.replaceChildren(new Option("全部批次 · " + batches.length, ""));
+  for (const [index,batch] of batches.entries()) {
+    const title = "#" + (batches.length-index) + " · " + dateTime(batch.storedAt,true) + " · " + [...batch.kinds].join("、");
+    select.add(new Option(title,batch.id));
+  }
+  select.value = batches.some(batch => batch.id === wanted) ? wanted : "";
+  $("batchLocation").hidden = $("batchBar").hidden = !batches.length;
+  $("fileWhere").hidden = !!batches.length;
+}
+
+function updateBatchBar() {
+  if (!inBin() || !batches.length) return;
+  const current = batches.find(b => b.id === $("batchSelect").value);
+  const group = current || batches[0];
+  const searching = !!$("fileQuery").value.trim();
+  const button = $("batchAction");
+  $("batchName").textContent = (current ? "本批剩余" : "最近移入") + " · " +
+    group.items.length + " 个文件 · " + format(group.bytes);
+  $("batchDetail").textContent = current ?
+    (searching ? "仅显示搜索结果，清除搜索后可核对整批。" : fileChecks.size ?
+      "已勾选部分文件，请点击下方「核对恢复」。" : "可跨页核对整批，也可在下方逐项勾选。") :
+    dateTime(group.storedAt,true) + "  " + [...group.kinds].join("、");
+  button.textContent = searching ? "清除搜索" : current ? "核对整批…" : "查看最近一批";
+  button.disabled = busy || (!searching && fileChecks.size > 0);
+  button.title = fileChecks.size ? "请先取消勾选，或使用下方按钮恢复所选文件" : "";
+  button.onclick = () => {
+    if (busy) return;
+    if (searching) $("fileQuery").value = "";
+    else if (current) return reviewRestore(current.items,true);
+    else $("batchSelect").value = group.id;
+    filePage = 0;
+    renderFiles();
+  };
+}
+
 
 function setFileBusy(active) {
   for (const id of [...Object.keys(fileViews), "largeChoose", "largeRoots", "largeMinimum",
-    "fileQuery", "timeOrder", "sizeOrder", "largeType", "largeAge", "largeEligible"]) $(id).disabled = active;
+    "fileQuery", "batchSelect", "timeOrder", "sizeOrder", "largeType", "largeAge", "largeEligible"]) $(id).disabled = active;
   if (!fileViews[view]) return;
   $("largeEligible").disabled = active || !!fileReport?.readOnly;
   for (const input of $("fileRows").querySelectorAll("input")) input.disabled = active;
@@ -15,6 +73,7 @@ function setFileBusy(active) {
 }
 
 function updateFileSelection() {
+  updateBatchBar();
   const checked = filePageRows.filter(item => item.id && fileChecks.has(item.id));
   $("fileAll").disabled = busy || !filePageRows.length;
   $("fileAll").checked = checked.length > 0 && checked.length === filePageRows.length;
@@ -30,15 +89,17 @@ function updateFileSelection() {
 function enterFiles() {
   const large = view === "large";
   $("fileView").classList.toggle("managed", !large);
+  $("batchSelect").replaceChildren();
+  $("fileQuery").placeholder = inBin() ? "搜索原路径或来源" : "搜索文件";
   for (const id of ["largeLocation","largeChoose"]) $(id).hidden = !large;
   $("largeMinimum").parentElement.hidden = !large;
   $("pageSelect").hidden = large;
   $("fileAction").hidden = large;
   $("largeFilters").hidden = true;
-  $("fileAction").textContent = large ? "核对所选…" : inBin() ? "恢复原位…" : "移到回收区…";
+  $("fileAction").textContent = large ? "核对所选…" : inBin() ? "核对恢复…" : "移到回收区…";
   $("sendToTrash").hidden = !inBin();
   $("fileNote").textContent = large ? "仅列出最大的 500 个文件。请手动判断是否仍需保留。" :
-    inBin() ? "恢复不会覆盖同名文件。移到系统回收站并清空后才释放空间。" :
+    inBin() ? "恢复不覆盖同名文件。清空系统回收站后才释放空间。" :
     "请先停止相关构建和安装。移入回收区后仍占空间，可随时恢复。";
   $("fileQuery").value = "";
   fileSort = inBin() ? "storedAt" : "bytes";
@@ -47,6 +108,11 @@ function enterFiles() {
 }
 
 async function loadFiles() {
+  const wanted = inBin() ? receiptBatch || $("batchSelect").value : "";
+  receiptBatch = "";
+  batches = [];
+  $("batchLocation").hidden = $("batchBar").hidden = true;
+  $("fileWhere").hidden = false;
   fileReport = undefined;
   filePageRows = [];
   filePage = 0;
@@ -98,6 +164,7 @@ async function loadFiles() {
       $("fileWhere").textContent = inBin() ? "显示已移入的缓存、大文件和重复文件 · 下方显示原始路径" :
         "仅列出默认目录中已满 7 天的 Go 构建缓存和 npm 包内容";
       fileReport = await window.mygo.callWith("Disk.ReviewFiles",[inBin()],options);
+      if (inBin()) selectBatch(wanted);
     }
     $("fileWhere").title = $("fileWhere").textContent;
     renderFiles();
@@ -121,14 +188,17 @@ function filterLargeRows(items, query, kind, days, eligible, now) {
 
 function renderFiles() {
   const large = view === "large";
-  const timeKey = inBin() ? "storedAt" : "modifiedAt";
+  const timeKey = fileTimeKey();
+  if (fileSort !== "bytes") fileSort = timeKey;
   const arrow = key => fileSort === key ? (fileDescending ? " ↓" : " ↑") : "";
-  $("timeOrder").textContent = (inBin() ? "移入时间" : "最近修改") + arrow(timeKey);
+  $("timeOrder").textContent = (timeKey === "storedAt" ? "移入时间" : "最近修改") + arrow(timeKey);
   $("sizeOrder").textContent = "占用空间" + arrow("bytes");
   if (!fileReport) return;
   const q = $("fileQuery").value.trim().toLowerCase();
+  const batchId = inBin() ? $("batchSelect").value : "";
   const rows = large ? filterLargeRows(fileReport.items,q,$("largeType").value,
-    Number($("largeAge").value),$("largeEligible").checked,Date.now()) : fileReport.items.filter(item => (item.path + " " + (item.kind || "")).toLowerCase().includes(q));
+    Number($("largeAge").value),$("largeEligible").checked,Date.now()) : fileReport.items.filter(item =>
+      (!batchId || item.batchId === batchId) && (item.path + " " + (item.kind || "")).toLowerCase().includes(q));
   rows.sort((a,b) => (a[fileSort] - b[fileSort]) * (fileDescending ? -1 : 1));
   fileChecks.clear();
   const pages = Math.ceil(rows.length/filePageSize);
@@ -139,6 +209,10 @@ function renderFiles() {
   $("prevPage").disabled = filePage === 0;
   $("nextPage").disabled = filePage >= pages-1;
   $("fileSummary").textContent = rows.length + (q ? " 项匹配" : " 个文件");
+  if (batchId && !q) $("fileSummary").textContent = "文件名与原路径";
+  if (inBin() && q) {
+    $("fileSummary").textContent = rows.length + " 项 · " + format(rows.reduce((n,r) => n+r.bytes,0));
+  }
   if (large) {
     const capped = fileReport.count > fileReport.items.length;
     $("fileSummary").textContent = rows.length === fileReport.count ? "文件名与路径" :
@@ -149,6 +223,7 @@ function renderFiles() {
   list.scrollTop = 0;
   if (!rows.length) placeholder("fileRows",q ? "没有匹配的文件" : large ? (fileReport.count ? "没有符合筛选条件的文件" : "未发现达到所选大小的文件") :
     inBin() ? "回收区中没有可恢复的文件" : "没有符合保留期和文件规则的旧缓存");
+  const singleKind = batchId && batches.find(batch => batch.id === batchId)?.kinds.size === 1;
   for (const item of filePageRows) {
     const row = element("div","row");
     const label = element(item.id ? "label" : "div","file-display");
@@ -170,7 +245,7 @@ function renderFiles() {
     }
     const meta = element("span","meta");
     const name = item.path.split(separator).at(-1);
-    const displayKind = large ? typeLabels[item.kind] : item.kind;
+    const displayKind = large ? typeLabels[item.kind] : singleKind ? "" : item.kind;
     meta.append(element("span","name",displayKind ? displayKind + " · " + name : name),
       element("span","path",shorten(item.path)));
     label.title = item.path;
@@ -226,9 +301,74 @@ $("moveLarge").onclick = () => {
   applyFiles("large");
 };
 
-async function applyFiles(action) {
-  if (busy || !fileChecks.size || (view === "large") !== (action === "large")) return;
-  const ids = Array.from(fileChecks);
+async function reviewRestore(items, wholeBatch) {
+  if (busy || !inBin() || !items.length) return;
+  setBusy(true,"正在检查恢复位置…");
+  let issues;
+  try {
+    issues = await call("PreviewRestore", items.map(row => row.id));
+  } catch (error) {
+    showError(error);
+    return;
+  } finally {
+    setBusy(false,fileReport.count + " 项 · " + format(fileReport.bytes));
+  }
+  // Keep the cross-page selection private to this dialog. It cannot be
+  // reused by the page-level system trash action.
+  const checks = new Set();
+  const list = $("restorePaths");
+  list.replaceChildren();
+  const blocked = Object.keys(issues).length;
+  $("restoreTitle").textContent = wholeBatch ? "核对整批恢复" : "核对所选恢复";
+  $("restoreSummary").textContent = (wholeBatch ? dateTime(items[0].storedAt,true) + " 移入 · " : "") +
+    "共 " + items.length + " 项" + (blocked ? "，" + blocked + " 项存在冲突，保留在回收区。" : "，将按下方原路径恢复。");
+  const update = () => {
+    const bytes = items.reduce((sum,row) => sum + (checks.has(row.id) ? row.bytes : 0),0);
+    $("restoreTotal").textContent = "已选 " + checks.size + " 项 · " + format(bytes);
+    $("restoreConfirm").disabled = !checks.size;
+  };
+  for (const item of items) {
+    const row = element("label","row");
+    const check = element("input");
+    check.type = "checkbox";
+    check.disabled = !!issues[item.id];
+    check.checked = !check.disabled;
+    if (check.checked) checks.add(item.id);
+    check.onchange = () => {
+      if (check.checked) checks.add(item.id);
+      else checks.delete(item.id);
+      update();
+    };
+    const meta = element("span","meta");
+    meta.append(element("span","name",item.path.split(separator).at(-1)),
+      element("span","path",item.path),element("span","path",wholeBatch ? "修改于 " + dateTime(item.modifiedAt,true) : "移入于 " + dateTime(item.storedAt,true)));
+    if (check.disabled) meta.append(element("span","restoreIssue",issues[item.id]));
+    row.append(check,meta,element("span","value",format(item.bytes)));
+    list.append(row);
+  }
+  update();
+  $("restoreReview").onclose = () => {
+    if (!wholeBatch && !busy) {
+      for (const input of $("fileRows").querySelectorAll("input")) {
+        if (!checks.has(input.value)) {
+          input.checked = false;
+          fileChecks.delete(input.value);
+        }
+      }
+      updateFileSelection();
+    }
+  };
+  $("restoreConfirm").onclick = () => {
+    $("restoreReview").close();
+    applyFiles("restore",Array.from(checks));
+  };
+  $("restoreReview").showModal();
+  list.scrollTop = 0;
+  $("restoreBack").focus();
+}
+
+async function applyFiles(action, ids = Array.from(fileChecks)) {
+  if (busy || !ids.length || (view === "large") !== (action === "large")) return;
   setBusy(true,"正在核对…");
   let result;
   try {
@@ -240,6 +380,10 @@ async function applyFiles(action) {
   }
   if (result.cancelled) {
     setBusy(false,fileReport.count + " 项 · " + format(fileReport.bytes));
+    if (action === "restore") {
+      $("restoreReview").showModal();
+      $("restoreBack").focus();
+    }
     return;
   }
   invalidateReports();
@@ -262,6 +406,16 @@ function showFileReceipt(action, result) {
   $("results").replaceChildren();
   if (result.warning) $("results").append(element("p","warning",result.warning));
   if (result.completed && (action === "store" || action === "large")) $("results").append(element("p","","在左侧「回收区」中可恢复文件。当前操作尚未释放空间。"));
+  if (result.completed && result.batchId) {
+    const open = element("button","subtle","查看本次移入");
+    open.onclick = () => {
+      if (busy) return;
+      $("receipt").close();
+      receiptBatch = result.batchId;
+      switchView("bin");
+    };
+    $("results").append(open);
+  }
   $("receipt").showModal();
 }
 
@@ -283,11 +437,11 @@ $("largeChoose").onclick = async () => {
   select.value = "-1";
   await loadFiles();
 };
-$("largeType").onchange = $("largeAge").onchange = $("largeEligible").onchange = $("fileQuery").oninput = () => {filePage=0;renderFiles();};
+$("batchSelect").onchange = $("largeType").onchange = $("largeAge").onchange = $("largeEligible").onchange = $("fileQuery").oninput = () => {filePage=0;renderFiles();};
 $("prevPage").onclick = () => {if (!busy) {filePage--;renderFiles();}};
 $("nextPage").onclick = () => {if (!busy) {filePage++;renderFiles();}};
 for (const id of ["timeOrder","sizeOrder"]) $(id).onclick = () => {
-  const key = id === "sizeOrder" ? "bytes" : inBin() ? "storedAt" : "modifiedAt";
+  const key = id === "sizeOrder" ? "bytes" : fileTimeKey();
   fileDescending = fileSort !== key || !fileDescending;
   fileSort = key;
   filePage = 0;
@@ -303,5 +457,9 @@ $("fileAll").onchange = () => {
   }
   updateFileSelection();
 };
-$("fileAction").onclick = () => view === "large" ? reviewLargeFiles() : applyFiles(inBin() ? "restore" : "store");
+$("fileAction").onclick = () => {
+  if (view === "large") return reviewLargeFiles();
+  if (inBin()) return reviewRestore(filePageRows.filter(row => fileChecks.has(row.id)),false);
+  return applyFiles("store");
+};
 $("sendToTrash").onclick = () => applyFiles("trash");

@@ -22,3 +22,22 @@ test("large files combine folder, type, age, and selectable filters", () => {
   assert.deepEqual(filterLargeRows(rows,"","",0,false,now),rows);
   assert.deepEqual(filterLargeRows(rows,"","",0,true,now),[rows[0],rows[1],rows[3]]);
 });
+
+test("batch grouping uses identity rather than timestamps, including partial and multi-page batches", () => {
+  const items = Array.from({length:103},(_,i) => ({
+    batchId:"batch-old",id:String(i),storedAt:100,bytes:20,kind:"重复文件"
+  }));
+  items.push({batchId:"batch-a",storedAt:200,bytes:30,kind:"大文件"},
+    {batchId:"batch-b",storedAt:200,bytes:40,kind:"Go 构建缓存"},
+    {batchId:"batch-b",storedAt:200,bytes:60,kind:"npm 包缓存"});
+  const groups = context.recoveryBatches(items);
+  assert.equal(groups.length,3);
+  assert.equal(groups[0].storedAt,200);
+  const newest = groups.find(g=>g.id==="batch-b");
+  assert.equal(newest.bytes,100);
+  assert.equal(newest.kinds.size,2);
+  assert.equal(groups[2].items.length,103);
+  assert.equal(groups[2].bytes,2060);
+  assert.equal(context.recoveryBatches(items.slice(102))[2].items.length,1);
+  assert.equal(context.recoveryBatches([]).length,0);
+});

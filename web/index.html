@@ -72,6 +72,7 @@
     </section>
     <section id="fileView" hidden>
       <div class="scope">
+        <label id="batchLocation" hidden><i class="i-storage"></i><select id="batchSelect" aria-label="移入批次"></select><i class="i-chevron"></i></label>
         <label id="largeLocation"><i class="i-folder"></i><select id="largeRoots" aria-label="扫描范围"><option value="">选择扫描范围</option></select><i class="i-chevron"></i></label>
         <button id="largeChoose" class="subtle">选择目录…</button>
         <div class="largeSelect"><select id="largeMinimum" aria-label="最低占用">
@@ -81,6 +82,10 @@
         <div class="search"><i class="i-search"></i><input id="fileQuery" type="search" placeholder="搜索文件" aria-label="搜索名称或路径"></div>
       </div>
       <div class="where" id="fileWhere"></div>
+      <div id="batchBar" hidden>
+        <div><strong id="batchName"></strong><div class="note" id="batchDetail"></div></div>
+        <button id="batchAction" class="subtle"></button>
+      </div>
       <div id="largeFilters" hidden>
         <div class="largeSelect"><select id="largeType" aria-label="文件类型"><option value="">全部类型</option></select><i class="i-chevron"></i></div>
         <div class="largeSelect"><select id="largeAge" aria-label="距上次修改的时间">
@@ -211,6 +216,17 @@
     <p class="note">名称匹配任意层级。含 / 的规则从所选目录开始匹配。* 和 ? 不跨目录。清空后保存可重置。</p>
     <p id="excludeError" role="alert"></p>
     <form method="dialog"><button class="subtle">取消</button><button type="button" class="primary" id="saveExclusions">保存并应用</button></form>
+  </dialog>
+  <dialog id="restoreReview" aria-labelledby="restoreTitle">
+    <h2 id="restoreTitle">核对恢复文件</h2>
+    <p id="restoreSummary" class="note"></p>
+    <div id="restorePaths"></div>
+    <p class="note">确认后会再次检查。原目录或文件发生变化、正在使用的项目会跳过。</p>
+    <form method="dialog">
+      <strong id="restoreTotal" aria-live="polite"></strong>
+      <button class="subtle" id="restoreBack">返回</button>
+      <button type="button" id="restoreConfirm" class="primary">恢复原位…</button>
+    </form>
   </dialog>
   <dialog id="largeReview" aria-labelledby="largeTitle">
     <h2 id="largeTitle">核对大文件</h2>

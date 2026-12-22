@@ -271,3 +271,103 @@ func TestRecoveryRejectsLinkedParent(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestBatchIdentityAndRestorePreview(t *testing.T) {
+	d := testDisk(t)
+	store := func() (string, string) {
+		path := sampleCache(t, d)
+		id := ticket(t, d, false)
+		if _, err := d.PreviewRestore(t.Context(), []string{id}); !errors.Is(err, staleFiles) {
+			t.Fatal(err)
+		}
+		out, err := d.ApplyFiles(t.Context(), "store", []string{id})
+		if err != nil || out.Completed != 1 || out.BatchID == "" {
+			t.Fatal(err, out)
+		}
+		return path, out.BatchID
+	}
+	path, a := store()
+	_, b := store()
+	if a == b {
+		t.Fatal("reused batch")
+	}
+	stamp := time.Now().Add(-time.Hour).Truncate(time.Second)
+	for _, id := range []string{a, b} {
+		if err := os.Chtimes(filepath.Join(d.recoveryRoot(), id, manifestName), stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d = &Disk{home: d.home, files: fileState{confirm: d.files.confirm}}
+	r, err := d.ReviewFiles(t.Context(), true)
+	if err != nil || len(r.Items) != 2 || r.Items[0].StoredAt != r.Items[1].StoredAt {
+		t.Fatal(r, err)
+	}
+	ids := map[string]string{}
+	for _, row := range r.Items {
+		ids[row.BatchID] = row.ID
+	}
+	if ids[a] == "" || ids[b] == "" {
+		t.Fatal(ids)
+	}
+	for _, bad := range [][]string{nil, {a}, {path}, {ids[a], ids[a]}, {ids[b], "forged"}} {
+		if _, err := d.PreviewRestore(t.Context(), bad); !errors.Is(err, staleFiles) {
+			t.Fatal(err)
+		}
+	}
+	both := []string{ids[a], ids[b]}
+	if issues, err := d.PreviewRestore(t.Context(), both); err != nil || len(issues) != 2 {
+		t.Fatal(issues, err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	one := []string{ids[b]}
+	if _, err := d.PreviewRestore(ctx, one); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if issues, err := d.PreviewRestore(t.Context(), one); err != nil || len(issues) != 0 {
+		t.Fatal(issues, err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("preview moved a file")
+	}
+	// A conflict created after preview must still be caught.
+	if err := os.WriteFile(path, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := d.ApplyFiles(t.Context(), "restore", one); err != nil || out.Skipped != 1 || out.BatchID != "" {
+		t.Fatal(out, err)
+	}
+	if _, err := d.PreviewRestore(t.Context(), one); !errors.Is(err, staleFiles) {
+		t.Fatal(err)
+	}
+	r, err = d.ReviewFiles(t.Context(), true)
+	if err != nil || len(r.Items) != 2 {
+		t.Fatal(err, r)
+	}
+	for _, row := range r.Items {
+		ids[row.BatchID] = row.ID
+	}
+	one = []string{ids[b]}
+	if issues, err := d.PreviewRestore(t.Context(), one); err != nil || !strings.Contains(issues[ids[b]], "同名") {
+		t.Fatal(issues, err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Dir(path), filepath.Dir(path)+"-moved"); err != nil {
+		t.Fatal(err)
+	}
+	if issues, err := d.PreviewRestore(t.Context(), one); err != nil || !strings.Contains(issues[ids[b]], "目录") {
+		t.Fatal(issues, err)
+	}
+	if err := os.Rename(filepath.Dir(path)+"-moved", filepath.Dir(path)); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := d.ApplyFiles(t.Context(), "restore", one); err != nil || out.Completed != 1 || out.BatchID != "" {
+		t.Fatal(out, err)
+	}
+	r, err = d.ReviewFiles(t.Context(), true)
+	if err != nil || len(r.Items) != 1 || r.Items[0].BatchID != a {
+		t.Fatal(err, r)
+	}
+}
