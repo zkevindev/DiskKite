@@ -48,6 +48,8 @@ jobs:
           node -e 'const r=require("./build/excluded.json"); if (!r.readOnly || r.count!==0) process.exit(1)'
           ./build/check.exe --history > build/history.json
           node -e 'if (!Array.isArray(require("./build/history.json"))) process.exit(1)'
+          ./build/check.exe --developer > build/developer.json
+          node -e 'const r=require("./build/developer.json"); if (!r.readOnly || !Array.isArray(r.groups) || r.groups.some(g=>g.path || g.items || !g.eligible[7])) process.exit(1)'
           ./build/check.exe --recovery > build/recovery.json
           node -e 'const r=require("./build/recovery.json"); if (!r.readOnly || !Number.isInteger(r.tracked.count) || r.items) process.exit(1)'
           ./build/check.exe --large internal --min-mib 1 > build/large.json

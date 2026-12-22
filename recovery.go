@@ -5,10 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -39,6 +37,7 @@ type recoveryRecord struct {
 }
 
 type cacheTicket struct {
+	days   int
 	source string
 	record recoveryRecord
 	stored string
@@ -56,33 +55,19 @@ type FileOutcome struct {
 
 func (d *Disk) recoveryRoot() string { return filepath.Join(d.home, ".diskkite-recovery") }
 
-// Only conventional developer caches under the home directory qualify.
-// Analysis roots, user choices and environment overrides confer no write access.
-func (d *Disk) safeCaches() []Item {
-	goRoot, npmRoot := ".cache/go-build", ".npm/_cacache"
-	switch runtime.GOOS {
-	case "darwin":
-		goRoot = "Library/Caches/go-build"
-	case "windows":
-		goRoot = "AppData/Local/go-build"
-		npmRoot = "AppData/Local/npm-cache/_cacache"
-	}
-	return []Item{
-		{Kind: "go", Name: "Go 构建缓存", Path: filepath.Join(d.home, goRoot)},
-		{Kind: "npm", Name: "npm 包缓存", Path: filepath.Join(d.home, npmRoot)},
-	}
-}
-
 func eligible(item Item, path string) bool {
 	rel, err := filepath.Rel(item.Path, path)
 	if err != nil || !filepath.IsLocal(rel) {
 		return false
 	}
-	name := filepath.ToSlash(rel)
-	if item.Kind == "npm" && !strings.HasPrefix(name, "content-v2/") {
+	return cacheLayout(item.Kind, filepath.ToSlash(rel))
+}
+
+func cacheLayout(kind, name string) bool {
+	if kind == "npm" && !strings.HasPrefix(name, "content-v2/") {
 		return false
 	}
-	return rules.CacheEntry(item.Kind, name, false, 0)
+	return rules.CacheEntry(kind, name, false, 0)
 }
 
 func goCacheMarker(root string) bool {
@@ -132,7 +117,7 @@ func (d *Disk) checkedDir(path string) (scan.Stamp, error) {
 	return first, nil
 }
 
-func (d *Disk) candidate(item Item, path string, now time.Time, parents map[string]scan.Stamp) (cacheTicket, error) {
+func (d *Disk) candidate(item Item, path string, now time.Time, days int, parents map[string]scan.Stamp) (cacheTicket, error) {
 	if !eligible(item, path) {
 		return cacheTicket{}, staleFiles
 	}
@@ -149,19 +134,23 @@ func (d *Disk) candidate(item Item, path string, now time.Time, parents map[stri
 		}
 	}
 	file, err := scan.Identify(path, false)
-	if err != nil || file.Volume != parent.Volume || !rules.Expired(file.Modified/1e6, now, 7) {
+	if err != nil || file.Volume != parent.Volume || !rules.Expired(file.Modified/1e6, now, days) {
 		return cacheTicket{}, staleFiles
 	}
 	rel, err := filepath.Rel(d.home, path)
 	if err != nil || !filepath.IsLocal(rel) {
 		return cacheTicket{}, staleFiles
 	}
-	return cacheTicket{source: "store", record: recoveryRecord{Relative: rel, File: file, Parent: parent}, row: FileRow{Path: path, Kind: item.Name, ModifiedAt: file.Modified / 1e6, Bytes: file.Allocated}}, nil
+	return cacheTicket{days: days, source: "store", record: recoveryRecord{Relative: rel, File: file, Parent: parent}, row: FileRow{Path: path, Kind: item.Name, ModifiedAt: file.Modified / 1e6, Bytes: file.Allocated}}, nil
 }
 
 // A view has its own expiring set of tickets. Neither filenames supplied by
 // the webview nor previous scans can be used as move instructions.
 func (d *Disk) ReviewFiles(ctx context.Context, stored bool) (FileReport, error) {
+	return d.reviewFiles(ctx, stored, "", 7)
+}
+
+func (d *Disk) reviewFiles(ctx context.Context, stored bool, kind string, days int) (FileReport, error) {
 	s := &d.files
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -185,38 +174,11 @@ func (d *Disk) ReviewFiles(ctx context.Context, stored bool) (FileReport, error)
 		report.Recovery = stats
 		report.Warnings = stats.Warnings
 	} else {
-		now := time.Now()
-		// Cache directory identities only for discovery. Every move checks
-		// its ancestors and the file again after native confirmation.
-		parents := make(map[string]scan.Stamp)
-		for _, item := range d.safeCaches() {
-			if _, err := os.Lstat(item.Path); os.IsNotExist(err) {
-				continue
-			}
-			if _, err := d.checkedDir(item.Path); err != nil || (item.Kind == "go" && !goCacheMarker(item.Path)) {
-				report.Warnings++
-				continue
-			}
-			tree, err := scan.Tree(ctx, item.Path, func(rel string, size, modified int64, mode fs.FileMode) {
-				if size <= 0 || !rules.Expired(modified, now, 7) || mode.Perm()&0111 != 0 {
-					return
-				}
-				path := filepath.Join(item.Path, filepath.FromSlash(rel))
-				if !eligible(item, path) {
-					return
-				}
-				ticket, err := d.candidate(item, path, now, parents)
-				if err != nil {
-					report.Warnings++
-					return
-				}
-				accept(ticket)
-			})
-			if err != nil {
-				return FileReport{}, err
-			}
-			report.Warnings += tree.Warnings
+		summary, err := d.scanDeveloper(ctx, kind, days, accept)
+		if err != nil {
+			return FileReport{}, err
 		}
+		report.Warnings = summary.Warnings
 	}
 	if err := ctx.Err(); err != nil {
 		return FileReport{}, err
@@ -455,7 +417,7 @@ func (d *Disk) applyOne(action, batch string, index int, t cacheTicket, busy fun
 			if !eligible(item, from) {
 				continue
 			}
-			check, err := d.candidate(item, from, time.Now(), nil)
+			check, err := d.candidate(item, from, time.Now(), t.days, nil)
 			valid = err == nil && check.record == t.record && (item.Kind != "go" || goCacheMarker(item.Path))
 		}
 		if !valid {

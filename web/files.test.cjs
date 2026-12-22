@@ -63,3 +63,21 @@ test("storage breakdown shows untracked bytes separately, including unsupported 
   assert.equal(groups.reduce((sum,g)=>sum+g.bytes,0),35);
   assert.equal(context.storageGroups({sources:{},tracked:{bytes:0},allocatedBytes:42}).at(-1).bytes,42);
 });
+
+test("developer overview sorts by actionable space and keeps recognized totals independent of age", () => {
+  const groups = [
+    {kind:"go",recognized:{bytes:300},eligible:{7:{count:1,bytes:80},30:{count:0,bytes:0}}},
+    {kind:"pip",recognized:{bytes:50},eligible:{7:{count:2,bytes:40},30:{count:1,bytes:20}}}
+  ];
+  const week = context.developerSummary(groups,7), month = context.developerSummary(groups,30);
+  assert.equal(week.total,350);
+  assert.equal(week.count,3);
+  assert.equal(week.bytes,120);
+  assert.equal(week.rows[0].kind,"go");
+  assert.equal(month.rows[0].kind,"pip");
+  assert.equal(month.total,350);
+  assert.equal(month.bytes,20);
+  assert.equal(month.count,1);
+  assert.equal(groups[0].kind,"go");
+  assert.equal(context.developerSummary([],90).count,0);
+});

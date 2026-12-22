@@ -37,6 +37,7 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 | `--large <目录>` | 大文件汇总和最大 500 项，默认阈值 100 MiB |
 | `--duplicates <目录>` | 重复文件分组、建议保留项和副本逻辑大小，默认阈值 10 MiB |
 | `--residuals` | 当前平台的疑似卸载残留，仅供核实 |
+| `--developer` | 按开发工具汇总已识别占用和三档未修改时长下的候选文件，不含路径 |
 | `--recovery` | 汇总回收区占用、来源、存放满 30 天的文件和异常，不含文件路径 |
 | `--history` | 读取已有的容量记录，不新增记录 |
 
@@ -62,6 +63,14 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 ```
 
 遇到同名应用，请使用 `--apps` 返回的完整 `path`。通配符请用引号包住，避免被命令行解释器提前展开。[排除规则示例](guide.md#大文件与排除规则)
+
+## 如何解读开发工具缓存
+
+运行 `./DiskKite --developer`。macOS 安装版可运行 `/Applications/DiskKite.app/Contents/MacOS/DiskKite --developer`。Windows 使用 `.\DiskKite-cli.exe --developer`。
+
+`groups` 按工具列出 `recognized`（符合规则的占用）、`modifiedAt`（最近修改时间）和 `eligible`。在 `eligible` 中，`"7"`、`"30"`、`"90"` 各自提供 `count` 与 `bytes`，表示至少相应天数未修改的候选项。三个范围互相包含，请勿相加。
+
+范围与「安全清理」一致。`--scan` 对应首页「工具缓存」或「缓存统计」，范围和保留规则不同。两个命令均不会移动文件。
 
 ## 如何解读回收区占用
 

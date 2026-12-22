@@ -9,6 +9,10 @@ import (
 )
 
 var (
+	pipHTTP     = regexp.MustCompile(`^http(-v2)?/([0-9a-f]/){5}[0-9a-f]{56}(\.body)?$`)
+	pipWheel    = regexp.MustCompile(`^wheels/([0-9a-f]{2}/){3}[0-9a-f]{50}/[A-Za-z0-9_.]+(-[A-Za-z0-9_.+!]+){4,5}\.whl$`)
+	gradleEntry = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	xcodeModule = regexp.MustCompile(`^([A-Z0-9]{6,32}/[A-Za-z_][A-Za-z0-9_]*-[A-Z0-9]{6,32}\.pcm|[A-Za-z_][A-Za-z0-9_]*-[A-Z0-9]{6,32}\.swiftmodule)$`)
 	shard       = regexp.MustCompile(`^[0-9a-f]{2}$`)
 	goArtifact  = regexp.MustCompile(`^[0-9a-f]{64}-[ad]$`)
 	brewArchive = regexp.MustCompile(`^[0-9a-f]{64}--.+\.(tar\.(gz|xz|bz2|zst)|zip|dmg|pkg|bottle\.gz)$`)
@@ -20,6 +24,23 @@ var (
 // never grant permission to recursively remove their contents.
 func CacheEntry(kind, relative string, directory bool, mode uint16) bool {
 	switch kind {
+	case "gradle":
+		return !directory && gradleEntry.MatchString(relative)
+	case "xcode":
+		return !directory && xcodeModule.MatchString(relative)
+	case "pip":
+		if directory {
+			return false
+		}
+		if pipWheel.MatchString(relative) {
+			return true
+		}
+		if !pipHTTP.MatchString(relative) || strings.HasPrefix(relative, "http-v2/") != strings.HasSuffix(relative, ".body") {
+			return false
+		}
+		// pip shards each response by the first five hexadecimal digits.
+		_, rest, _ := strings.Cut(relative, "/")
+		return strings.HasPrefix(rest[10:], strings.ReplaceAll(rest[:10], "/", ""))
 	case "brew":
 		return !directory && !strings.Contains(relative, "/") && brewArchive.MatchString(relative)
 	case "npm":

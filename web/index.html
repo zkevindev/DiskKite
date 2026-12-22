@@ -71,7 +71,33 @@
       </footer>
     </section>
     <section id="fileView" hidden>
+      <section id="devOverview" hidden>
+        <div class="summary">
+          <div>
+            <div class="kicker">可移入回收区</div>
+            <div class="metric" aria-live="polite"><strong id="devBytes">—</strong> <span id="devUnit"></span></div>
+          </div>
+          <div class="devFilter">
+            <span class="note">未修改时长</span>
+            <div id="devAges" role="group" aria-label="至少未修改天数">
+              <button id="dev7" aria-pressed="true">7 天</button>
+              <button id="dev30" aria-pressed="false">30 天</button>
+              <button id="dev90" aria-pressed="false">90 天</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-head"><span>开发工具</span><span class="updated">最近修改</span><span class="size">已识别</span><span class="size">可移入</span></div>
+        <div class="scroll" id="devRows"></div>
+        <footer>
+          <div class="analysisStatus">
+            <div id="devCount"></div>
+            <div class="note">移入后仍占空间，可在回收区恢复。<button id="devScope">识别范围</button></div>
+          </div>
+          <button class="subtle" id="devAll" disabled>查看全部候选文件</button>
+        </footer>
+      </section>
       <div class="scope">
+        <button id="devBack" class="subtle" hidden><i class="i-right"></i>全部工具</button>
         <label id="batchLocation" hidden><i class="i-storage"></i><select id="batchSelect" aria-label="移入批次"></select><i class="i-chevron"></i></label>
         <label id="largeLocation"><i class="i-folder"></i><select id="largeRoots" aria-label="扫描范围"><option value="">选择扫描范围</option></select><i class="i-chevron"></i></label>
         <button id="largeChoose" class="subtle">选择目录…</button>
@@ -204,6 +230,17 @@
       </footer>
     </section>
   </main>
+  <dialog id="devHelp" aria-labelledby="devHelpTitle">
+    <h2 id="devHelpTitle">开发工具缓存</h2>
+    <p class="note">只统计个人目录下默认位置中符合命名规则的文件。未找到的目录不显示。未修改时长以文件的最后修改时间计算。</p>
+    <p>Go 构建缓存、npm 包内容、pip 下载和 wheel 缓存、Gradle 本地构建缓存。</p>
+    <p id="devMacNote">macOS 还识别 Xcode 模块缓存和 Homebrew 下载包。OrbStack 构建缓存需由本机引擎处理，不经过回收区。</p>
+    <p class="note">先停止相关构建和安装。确认后仍会检查文件占用，实际移入数量可能减少。</p>
+    <form method="dialog">
+      <button type="button" id="devDirect" class="subtle">查看 OrbStack 构建缓存</button>
+      <button class="primary" autofocus>完成</button>
+    </form>
+  </dialog>
   <dialog id="uninstallDialog" aria-labelledby="uninstallTitle" aria-describedby="uninstallNote">
     <h2 id="uninstallTitle"></h2>
     <div class="note" id="uninstallID"></div>

@@ -42,3 +42,33 @@ func TestWebScopeAndRetention(t *testing.T) {
 		t.Fatal(kind, days)
 	}
 }
+
+func TestDeveloperCacheFilesOnly(t *testing.T) {
+	key := "abcde" + strings.Repeat("0", 51)
+	shard := "a/b/c/d/e/"
+	wheel := "wheels/12/34/56/" + strings.Repeat("a", 50) + "/"
+	for _, tc := range []struct {
+		kind, name string
+		ok         bool
+	}{
+		{"pip", "http-v2/" + shard + key + ".body", true},
+		{"pip", "http/" + shard + key, true},
+		{"pip", "http-v2/" + shard + key, false},
+		{"pip", "http-v2/0/b/c/d/e/" + key + ".body", false},
+		{"pip", "http/" + shard + key + ".body", false},
+		{"pip", wheel + "package-1.0-py3-none-any.whl", true},
+		{"pip", wheel + "origin.json", false},
+		{"pip", "wheels/source.whl", false},
+		{"gradle", strings.Repeat("e", 32), true},
+		{"gradle", "build-cache-1.lock", false},
+		{"gradle", "modules-2/" + strings.Repeat("e", 32), false},
+		{"xcode", "7KSMP4M2/Foundation-3JHLBPQ4.pcm", true},
+		{"xcode", "SwiftUI-B23456789.swiftmodule", true},
+		{"xcode", "Project/MyModule.swiftmodule", false},
+		{"xcode", "../Foundation-3JHLBPQ4.pcm", false},
+	} {
+		if CacheEntry(tc.kind, tc.name, false, 0600) != tc.ok || CacheEntry(tc.kind, tc.name, true, 0700) {
+			t.Fatal(tc)
+		}
+	}
+}

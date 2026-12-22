@@ -90,9 +90,9 @@ header,footer,.summary,.table-head,.scope,.actions {display:flex;align-items:cen
 header {min-height:67px;padding:5px var(--inset) 0}
 h1,h2,p {margin:0}
 h1 {font-size:20px;letter-spacing:-.5px;font-weight:650}
-:is(#analysisMode,#insightModes,#spaceModes) {display:flex;margin-right:auto;background:var(--rail);padding:3px;border-radius:9px;border:1px solid var(--line)}
-:is(#analysisMode,#insightModes,#spaceModes) button {height:24px;font-size:12px;color:var(--muted);padding-inline:13px;border-radius:6px}
-:is(#analysisMode,#insightModes,#spaceModes) button[aria-pressed=true] {background:var(--control);box-shadow:0 1px 3px #091b3d22;color:var(--ink);font-weight:600}
+:is(#analysisMode,#insightModes,#spaceModes,#devAges) {display:flex;margin-right:auto;background:var(--rail);padding:3px;border-radius:9px;border:1px solid var(--line)}
+:is(#analysisMode,#insightModes,#spaceModes,#devAges) button {height:24px;font-size:12px;color:var(--muted);padding-inline:13px;border-radius:6px}
+:is(#analysisMode,#insightModes,#spaceModes,#devAges) button[aria-pressed=true] {background:var(--control);box-shadow:0 1px 3px #091b3d22;color:var(--ink);font-weight:600}
 .actions {font-size:12px;color:var(--muted);gap:12px}
 .subtle {background:var(--control);border:1px solid var(--line);box-shadow:0 1px 2px #111c3510;color:var(--ink)}
 .subtle:hover:not(:disabled) {background:var(--hover);border-color:color-mix(in srgb,var(--ink) 18%,transparent)}
@@ -530,3 +530,33 @@ nav button {height:35px}
 #uninstallNote {margin-top:12px;line-height:1.6}
 #uninstallDialog form {align-items:center;gap:10px}
 #uninstallTotal {margin-right:auto}
+
+#fileView.overview > :not(#devOverview) {display:none}
+#devOverview .summary {align-items:center}
+.devFilter {display:flex;gap:10px;align-items:center}
+#devRows .row {width:100%;height:auto;min-height:clamp(54px,calc((100vh - 284px)/6),76px);padding-block:6px;text-align:left;font-weight:400;border-radius:0;cursor:default}
+#devRows button.row {cursor:pointer}
+#devRows button.row:hover {background:var(--hover)}
+#devRows button.row:focus-visible {outline-offset:-3px}
+#devRows .row > i {width:14px;color:var(--muted)}
+#devRows .row > .i-lock {opacity:.55}
+#devRows .devAmount {color:var(--muted)}
+#devRows button .devAmount {color:var(--accent)}
+#fileView #devOverview .table-head {padding-right:calc(var(--inset) + 26px)}
+#devOverview .size {text-align:right}
+#devRows [data-kind=pip] {--tone:var(--used)}
+#devRows [data-kind=xcode] {--tone:#1e99cc}
+#devRows [data-kind=gradle] {--tone:#249785}
+#devScope {padding:0;height:auto;font-size:inherit;color:var(--accent)}
+#devScope:hover {text-decoration:underline}
+#devBack i {transform:rotate(180deg);width:11px}
+#fileView.managed:has(#devBack:not([hidden])) .search {width:auto;flex:1}
+#devHelp p {margin-top:13px;line-height:1.6}
+#devHelp form {justify-content:space-between}
+#devHelp .primary {margin-left:auto}
+@media (max-width:900px) {
+  #devRows .row,#devOverview .table-head {gap:8px}
+  #devRows .value,#devOverview .size {width:75px;font-size:12px}
+  #devRows .updated,#devOverview .updated {width:108px}
+  #fileView #devOverview .table-head {padding-right:calc(var(--inset) + 22px)}
+}

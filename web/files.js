@@ -24,7 +24,75 @@ function recoveryBatches(items) {
   return [...groups.values()].sort((a,b) => b.storedAt-a.storedAt || a.id.localeCompare(b.id));
 }
 
+let devReport, devSelection = null, devAge = 7;
+
+function developerSummary(groups, days) {
+  const rows = groups.map(group => ({...group, current:group.eligible[days]}));
+  rows.sort((a,b) => b.current.bytes-a.current.bytes || b.recognized.bytes-a.recognized.bytes);
+  return {
+    rows,
+    total:rows.reduce((sum,row) => sum+row.recognized.bytes,0),
+    bytes:rows.reduce((sum,row) => sum+row.current.bytes,0),
+    count:rows.reduce((sum,row) => sum+row.current.count,0)
+  };
+}
+
+function openDevFiles(group) {
+  if (busy) return;
+  devSelection = group;
+  $("fileQuery").value = "";
+  return loadFiles();
+}
+
+function renderDeveloper() {
+  const {rows,bytes,count} = developerSummary(devReport.groups,devAge);
+  [$("devBytes").textContent,$("devUnit").textContent] = format(bytes).split(" ");
+  $("devCount").textContent = count ? count + " 个文件可核对" : "暂无符合条件的文件";
+  $("devAll").disabled = !count;
+  const list = $("devRows");
+  list.replaceChildren();
+  list.scrollTop = 0;
+  if (!rows.length) placeholder("devRows","未找到开发工具缓存目录。点击下方「识别范围」查看支持的工具。");
+  for (const group of rows) {
+    const eligible = group.current.count > 0;
+    const row = element(eligible ? "button" : "div","row");
+    row.dataset.kind = group.kind;
+    row.title = group.impact + (group.warnings ? " 有 " + group.warnings + " 处无法核实。" : "");
+    const icon = element("span","icon");
+    icon.append(element("i","i-"+group.kind));
+    const meta = element("span","meta");
+    const reason = eligible ? group.current.count + " 个候选文件" :
+      group.warnings ? "部分文件无法核实" : group.recognized.count ? "未满 " + devAge + " 天" : "未识别到缓存文件";
+    meta.append(element("span","name",group.name),element("span","path",reason));
+    row.append(icon,meta,element("span","updated",dateTime(group.modifiedAt)),
+      element("span","value",format(group.recognized.bytes)),
+      element("span","value devAmount",eligible ? format(group.current.bytes) : "—"),
+      element("i",eligible ? "i-right" : "i-lock"));
+    if (eligible) row.onclick = () => openDevFiles(group);
+    list.append(row);
+  }
+}
+
+for (const days of [7,30,90]) $("dev"+days).onclick = () => {
+  if (busy || !devReport) return;
+  devAge = days;
+  for (const button of $("devAges").children) button.setAttribute("aria-pressed",String(button.id==="dev"+days));
+  renderDeveloper();
+};
+$("devAll").onclick = () => openDevFiles({kind:"",name:"全部工具",impact:"缓存可能需要重新生成或下载。"});
+$("devBack").onclick = () => openDevFiles(null);
+$("devScope").onclick = () => {
+  $("devDirect").hidden = $("devMacNote").hidden = !mac;
+  $("devHelp").showModal();
+};
+$("devDirect").onclick = async () => {
+  $("devHelp").close();
+  await switchView("cleanup");
+  $("items").querySelector('[data-kind="docker"]')?.scrollIntoView({block:"nearest"});
+};
+
 function fileStatus() {
+  if (view === "safe" && !devSelection && devReport) return "已识别 " + format(developerSummary(devReport.groups,devAge).total);
   if (!fileReport) return "";
   return inBin() ? "回收区占用 " + format(fileReport.recovery.allocatedBytes) :
     fileReport.count + " 项 · " + format(fileReport.bytes);
@@ -128,6 +196,8 @@ function setFileBusy(active) {
   for (const id of [...Object.keys(fileViews), "largeChoose", "largeRoots", "largeMinimum",
     "fileQuery", "batchSelect", "timeOrder", "sizeOrder", "largeType", "largeAge", "largeEligible"]) $(id).disabled = active;
   if (!fileViews[view]) return;
+  $("devBack").disabled = $("devScope").disabled = active;
+  for (const button of $("devAges").children) button.disabled = active || !devReport;
   $("binDetails").disabled = active;
   $("binAged").disabled = active || !fileReport?.recovery?.thirtyDays.count;
   $("largeEligible").disabled = active || !!fileReport?.readOnly;
@@ -150,6 +220,7 @@ function updateFileSelection() {
 }
 
 function enterFiles() {
+  devSelection = null;
   const large = view === "large";
   $("fileView").classList.toggle("managed", !large);
   $("batchSelect").replaceChildren();
@@ -171,6 +242,17 @@ function enterFiles() {
 }
 
 async function loadFiles() {
+  const overview = view === "safe" && !devSelection;
+  $("devOverview").hidden = !overview;
+  $("fileView").classList.toggle("overview",overview);
+  $("devBack").hidden = view !== "safe" || overview;
+  devReport = undefined;
+  if (overview) {
+    $("devAll").disabled = true;
+    $("devBytes").textContent = "—";
+    $("devUnit").textContent = $("devCount").textContent = "";
+    placeholder("devRows","正在统计开发工具缓存…");
+  }
   const wanted = inBin() ? receiptBatch || $("batchSelect").value : "";
   receiptBatch = "";
   batches = [];
@@ -196,6 +278,12 @@ async function loadFiles() {
   setBusy(true, "正在扫描…");
   const options = {signal:pendingScan.signal};
   try {
+    if (overview) {
+      devReport = await window.mygo.callWith("Disk.DeveloperCaches",[],options);
+      renderDeveloper();
+      if (devReport.warnings) showError("有 " + devReport.warnings + " 处无法核实，已跳过。");
+      return;
+    }
     if (view === "large") {
       const select = $("largeRoots");
       if (select.options.length === 1) {
@@ -224,16 +312,19 @@ async function loadFiles() {
       $("fileNote").textContent = fileReport.readOnly ?
         "仅支持个人目录中的普通文件。受保护的位置、链接和其他卷仅供查看。" :
         "文件可能是唯一副本。移入后仍占空间，可在回收区恢复。";
+    } else if (inBin()) {
+      $("fileWhere").textContent = "显示已移入的缓存、大文件和重复文件 · 下方显示原始路径";
+      fileReport = await window.mygo.callWith("Disk.ReviewFiles",[true],options);
+      selectBatch(wanted);
     } else {
-      $("fileWhere").textContent = inBin() ? "显示已移入的缓存、大文件和重复文件 · 下方显示原始路径" :
-        "仅列出默认目录中已满 7 天的 Go 构建缓存和 npm 包内容";
-      fileReport = await window.mygo.callWith("Disk.ReviewFiles",[inBin()],options);
-      if (inBin()) selectBatch(wanted);
+      $("fileWhere").textContent = devSelection.name + " · " + devAge + " 天未修改　" + devSelection.impact;
+      fileReport = await window.mygo.callWith("Disk.ReviewDeveloper",[devSelection.kind,devAge],options);
     }
     $("fileWhere").title = $("fileWhere").textContent;
     renderFiles();
     if (!inBin() && fileReport.warnings) showError("已跳过 " + fileReport.warnings + " 个无法核实的文件或位置。");
   } catch (error) {
+    if (overview) placeholder("devRows","扫描未完成，请点击重新扫描。");
     $("fileSummary").textContent = "扫描未完成";
     placeholder("fileRows", "点击重新扫描后重试。");
     if (!pendingScan.signal.aborted) showError(error);
@@ -317,7 +408,7 @@ function renderFiles() {
     }
     const meta = element("span","meta");
     const name = item.path.split(separator).at(-1);
-    const displayKind = large ? typeLabels[item.kind] : singleKind ? "" : item.kind;
+    const displayKind = large ? typeLabels[item.kind] : singleKind || devSelection?.kind ? "" : item.kind;
     meta.append(element("span","name",displayKind ? displayKind + " · " + name : name),
       element("span","path",shorten(item.path)));
     label.title = item.path;
