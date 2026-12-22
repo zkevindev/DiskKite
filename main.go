@@ -22,6 +22,9 @@ var page string
 //go:embed web/app.js
 var script string
 
+//go:embed web/files.js
+var filesScript string
+
 //go:embed web/style.css
 var style string
 
@@ -147,7 +150,7 @@ func main() {
 			}
 		})
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
-		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script).Replace(page)
+		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript).Replace(page)
 		win.Page().LoadHTML(html, "")
 	})
 	if err := mygo.App.Run(); err != nil {

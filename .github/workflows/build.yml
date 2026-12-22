@@ -26,12 +26,15 @@ jobs:
         with:
           go-version-file: go.mod
       - run: node --check web/app.js
+      - run: node --check web/files.js
       - run: go vet ./...
       - run: go test -count=1 ./...
       - name: Smoke test the read-only CLI
         shell: bash
         run: |
           go build -trimpath -o build/check.exe .
+          ./build/check.exe --large internal --min-mib 1 > build/large.json
+          node -e 'const r=require("./build/large.json"); if (!r.readOnly || !Array.isArray(r.items)) process.exit(1)'
           ./build/check.exe --apps > build/catalog.json
           node -e 'if (!Array.isArray(require("./build/catalog.json"))) process.exit(1)'
           ./build/check.exe --analyze internal > build/report.json

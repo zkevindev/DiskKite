@@ -107,7 +107,7 @@ func preserve(home string, row Directory) Advice {
 	case row.Bytes == 0:
 		return keep("未检测到已分配空间。")
 	case beneath(rel, "Library/Caches/go-build") || beneath(rel, ".npm/_cacache"):
-		return keep("请在「缓存清理」中使用对应的开发工具缓存规则。")
+		return keep("请在「工具缓存」中使用对应的开发工具缓存规则。")
 	case strings.HasPrefix(rel, "Library/Containers/") && row.Folder:
 		return keep("应用数据可能包含用户资料。没有识别出符合条件的旧日志或缓存。")
 	}

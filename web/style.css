@@ -275,3 +275,44 @@ dialog form {display:flex;justify-content:flex-end;margin-top:18px}
 @media (prefers-reduced-motion:reduce) {
   #progress::after {animation:none;width:100%}
 }
+/* File lists share the size and date columns with space analysis. */
+aside {overflow-y:auto}
+nav {gap:2px;padding-top:5px}
+nav button {height:35px}
+.disk {margin-top:15px;padding-top:14px}
+.meter {width:min(100%,156px);margin-block:12px}
+@media (max-height:690px) {
+  nav button {height:30px}
+  .disk {margin-top:10px;padding-top:10px}
+  dl {gap:6px}
+  .meter {width:122px;margin-block:7px}
+  .meter strong {font-size:23px}
+  .privacy {padding-block:8px}
+}
+#fileView .scope .search {margin-left:auto}
+#fileView.managed .search {width:100%;margin:0}
+#fileView.managed .search input {width:100%}
+#largeMinimum {width:auto;height:34px;padding:0 9px;appearance:auto;-webkit-appearance:auto;border:1px solid var(--line);border-radius:8px;background:var(--control);font-size:12px}
+#fileView .table-head {padding-right:var(--inset)}
+#fileView .table-head #pageSelect {flex:0 0 auto}
+#fileSummary {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fileView #timeOrder {width:128px}
+#fileRows .row {min-height:59px;padding-block:9px}
+#fileRows .name {font-size:13px}
+#fileRows .updated {width:128px}
+#fileRows .row:has(input:checked) {background:color-mix(in srgb,var(--selected) 50%,transparent)}
+#fileRows .i-file {color:var(--used)}
+#fileRows .file-display {min-width:0;flex:1;display:flex;align-items:center;gap:10px;overflow:hidden}
+#fileRows .row-action {flex-shrink:0}
+#pages {display:flex;align-items:center;justify-content:center;gap:14px;padding:4px 0;color:var(--muted);font-size:12px}
+#pages button {font-size:12px;color:var(--accent)}
+#fileSelected {font-size:13px;font-weight:600;margin-bottom:3px}
+#fileNote {overflow-wrap:anywhere}
+#fileWhere {padding-bottom:12px}
+#fileView footer button {flex-shrink:0}
+@media (max-width:920px) {
+  #fileView .table-head,#fileRows .row {gap:7px}
+  #fileView footer {gap:6px}
+  #fileView footer button {font-size:12px;padding:0 8px}
+  #largeMinimum {padding-inline:2px}
+}

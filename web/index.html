@@ -11,8 +11,11 @@
   <aside>
     <div class="brand drag">DiskKite</div>
     <nav aria-label="工具">
-      <button id="caches" aria-pressed="true"><i class="i-clean"></i>缓存清理</button>
+      <button id="caches" aria-pressed="true"><i class="i-clean"></i>工具缓存</button>
       <button id="space" aria-pressed="false"><i class="i-storage"></i>空间分析</button>
+      <button id="large" aria-pressed="false"><i class="i-file"></i>大文件</button>
+      <button id="safe" aria-pressed="false"><i class="i-check"></i>安全清理</button>
+      <button id="bin" aria-pressed="false"><i class="i-trash"></i>回收区</button>
     </nav>
     <div class="disk">
       <div class="disk-title"><i class="i-drive"></i><b id="volumeName">内置磁盘</b><span id="capacity"></span></div>
@@ -30,7 +33,7 @@
   </aside>
   <main>
     <header class="drag">
-      <h1 id="heading">缓存清理</h1>
+      <h1 id="heading">工具缓存</h1>
       <div id="analysisMode" role="group" aria-label="统计方式" hidden>
         <button id="byFolder" aria-pressed="true">按目录</button>
         <button id="byApp" aria-pressed="false">按应用</button>
@@ -43,6 +46,31 @@
     </header>
     <div id="progress" hidden></div>
     <div id="feedback" role="alert" hidden></div>
+    <section id="fileView" hidden>
+      <div class="scope">
+        <label id="largeLocation"><i class="i-folder"></i><select id="largeRoots" aria-label="扫描范围"><option value="">选择扫描范围</option></select><i class="i-chevron"></i></label>
+        <button id="largeChoose" class="subtle">选择目录…</button>
+        <select id="largeMinimum" aria-label="最低占用">
+          <option value="10">≥ 10 MiB</option><option value="100" selected>≥ 100 MiB</option>
+          <option value="500">≥ 500 MiB</option><option value="1024">≥ 1 GiB</option>
+        </select>
+        <div class="search"><i class="i-search"></i><input id="fileQuery" type="search" placeholder="搜索名称或路径" aria-label="搜索名称或路径"></div>
+      </div>
+      <div class="where" id="fileWhere"></div>
+      <div class="table-head">
+        <label id="pageSelect"><input type="checkbox" id="fileAll">本页</label>
+        <span id="fileSummary"></span>
+        <button id="timeOrder" class="sort updated">最近修改</button>
+        <button id="sizeOrder" class="sort size">占用空间</button>
+      </div>
+      <div class="scroll" id="fileRows"></div>
+      <div id="pages" hidden><button id="prevPage">上一页</button><span id="pageNumber"></span><button id="nextPage">下一页</button></div>
+      <footer>
+        <div class="analysisStatus"><div id="fileSelected" aria-live="polite"></div><div class="note" id="fileNote"></div></div>
+        <button id="sendToTrash" class="subtle" hidden>移到系统回收站…</button>
+        <button id="fileAction" class="primary" disabled>移到回收区…</button>
+      </footer>
+    </section>
     <section id="cleanup">
       <div class="summary">
         <div>

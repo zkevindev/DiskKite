@@ -2,11 +2,32 @@ package main
 
 import (
 	"context"
+	"unsafe"
+
 	"golang.org/x/sys/windows"
 )
 
 func busyFiles(ctx context.Context) (func(string) bool, error) {
 	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		return nil, err
+	}
+	// Elevated accounts can create files owned by the token's default
+	// owner instead of the individual user. Compare only these two SIDs.
+	var size uint32
+	token := windows.GetCurrentProcessToken()
+	err = windows.GetTokenInformation(token, windows.TokenOwner, nil, 0, &size)
+	if err == nil {
+		return nil, windows.ERROR_INVALID_DATA
+	}
+	if err != windows.ERROR_INSUFFICIENT_BUFFER {
+		return nil, err
+	}
+	buffer := make([]byte, size)
+	if err := windows.GetTokenInformation(token, windows.TokenOwner, &buffer[0], size, &size); err != nil {
+		return nil, err
+	}
+	defaultOwner, err := (*(**windows.SID)(unsafe.Pointer(&buffer[0]))).Copy()
 	if err != nil {
 		return nil, err
 	}
@@ -16,7 +37,7 @@ func busyFiles(ctx context.Context) (func(string) bool, error) {
 			return true
 		}
 		owner, _, err := sd.Owner()
-		if err != nil || !user.User.Sid.Equals(owner) {
+		if err != nil || (!user.User.Sid.Equals(owner) && !defaultOwner.Equals(owner)) {
 			return true
 		}
 		name, err := windows.UTF16PtrFromString(path)

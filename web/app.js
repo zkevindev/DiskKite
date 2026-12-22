@@ -21,7 +21,7 @@ let fileManager = "文件管理器";
 let catalog = [];
 let appQuery = "";
 const browsingApps = () => byApp && !folderPath && !$("apps").value;
-const cacheTitle = () => mac ? "缓存清理" : "缓存统计";
+const cacheTitle = () => mac ? "工具缓存" : "缓存统计";
 const custom = () => !byApp && $("roots").value === "chosen";
 const readOnly = () => !mac || custom();
 const analysisStatus = () => readOnly() ? "只读分析" : "智能分析";
@@ -150,6 +150,7 @@ function setBusy(active, text = "") {
     input.disabled = active || input.dataset.locked === "true";
   }
   if (active) $("feedback").hidden = true;
+  setFileBusy(active);
   updateSelection();
   updateReview();
 }
@@ -666,10 +667,13 @@ async function switchView(next) {
   $("feedback").hidden = true;
   $("cleanup").hidden = next !== "cleanup";
   $("analysis").hidden = next !== "analysis";
+  $("fileView").hidden = !fileViews[next];
+  for (const id of Object.keys(fileViews)) $(id).setAttribute("aria-pressed", String(next === id));
   $("analysisMode").hidden = next !== "analysis";
   $("caches").setAttribute("aria-pressed", String(next === "cleanup"));
   $("space").setAttribute("aria-pressed", String(next === "analysis"));
-  $("heading").textContent = next === "cleanup" ? cacheTitle() : "空间分析";
+  $("heading").textContent = fileViews[next] || (next === "cleanup" ? cacheTitle() : "空间分析");
+  if (fileViews[next]) return enterFiles();
   if (next === "analysis") {
     if (!breakdown) await analyze();
     else $("status").textContent = analysisStatus();
@@ -742,6 +746,7 @@ $("all").onchange = () => {
 $("caches").onclick = () => switchView("cleanup");
 $("space").onclick = () => switchView("analysis");
 $("refresh").onclick = () => {
+  if (fileViews[view]) return loadFiles();
   if (view === "cleanup") return scan();
   for (const parent of parents) parent.breakdown = undefined;
   return analyze();
@@ -828,4 +833,3 @@ async function start() {
   $("clean").hidden = $("all").hidden = true;
   return switchView("analysis");
 }
-start().catch(showError);
