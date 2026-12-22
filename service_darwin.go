@@ -17,6 +17,7 @@ import (
 )
 
 type Disk struct {
+	worktrees        worktreeState
 	growthPaths      map[string]bool
 	growthChoice     folderChoice
 	projects         projectState

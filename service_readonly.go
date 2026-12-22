@@ -17,6 +17,7 @@ import (
 
 // Directory and app analysis remain read-only. Cache recovery has separate tickets.
 type Disk struct {
+	worktrees       worktreeState
 	growthPaths     map[string]bool
 	growthChoice    folderChoice
 	projects        projectState

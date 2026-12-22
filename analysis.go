@@ -104,7 +104,10 @@ func (d *Disk) Reveal(path string) error {
 	growthMu.Lock()
 	growthPath := d.growthPaths[path]
 	growthMu.Unlock()
-	allowed := growthPath || contains(d.projects.root.current(), path) || contains(d.choice.current(), path) || contains(d.largeChoice.current(), path) || contains(d.duplicateChoice.current(), path)
+	d.worktrees.mu.Lock()
+	worktreePath := d.worktrees.visible[path]
+	d.worktrees.mu.Unlock()
+	allowed := growthPath || worktreePath || contains(d.projects.root.current(), path) || contains(d.choice.current(), path) || contains(d.largeChoice.current(), path) || contains(d.duplicateChoice.current(), path)
 	for _, loc := range d.Locations() {
 		if contains(loc.Path, path) {
 			allowed = true

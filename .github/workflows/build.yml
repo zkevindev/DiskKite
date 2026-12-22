@@ -49,6 +49,9 @@ jobs:
           node -e 'const r=require("./build/excluded.json"); if (!r.readOnly || r.count!==0) process.exit(1)'
           ./build/check.exe --history > build/history.json
           node -e 'if (!Array.isArray(require("./build/history.json"))) process.exit(1)'
+          git init -q build/worktree-demo
+          ./build/check.exe --worktrees build/worktree-demo > build/worktrees.json
+          node -e 'const r=require("./build/worktrees.json"); if (!r.readOnly || r.items.length!==1 || !r.items[0].main || r.items[0].id || r.items[0].eligible) process.exit(1)'
           ./build/check.exe --projects internal > build/projects.json
           node -e 'const r=require("./build/projects.json"); if (!r.readOnly || r.days!==30 || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
           ./build/check.exe --developer > build/developer.json

@@ -1,9 +1,10 @@
 let insightMode = "duplicates";
 let duplicateRoot = "";
-const insightModes = ["duplicates", "projects", "residuals", "history"];
+let worktreeRoot = "";
+const insightModes = ["duplicates", "projects", "worktrees", "residuals", "history"];
 
 function setInsightBusy(active) {
-  for (const id of ["insights", ...insightModes, "chooseDuplicates", "duplicateMinimum", "recordSpace", "chooseProjects", "projectOnly"]) {
+  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "duplicateMinimum", "recordSpace", "chooseProjects", "projectOnly"]) {
     $(id).disabled = active;
   }
   for (const button of $("projectAges").children) button.disabled = active;
@@ -11,6 +12,8 @@ function setInsightBusy(active) {
   if (view === "insights" && insightMode === "projects" && !projectRoot) $("refresh").hidden = true;
   for (const id of ["trendMode","growthAction","growthReset","growthClear","growthFilter"]) $(id).disabled = active;
   if (view === "insights" && trackingGrowth()) $("refresh").hidden = true;
+  if (view === "insights" && insightMode === "worktrees" && !worktreeRoot) $("refresh").hidden = true;
+  for (const button of document.querySelectorAll(".removeWorktree")) button.disabled = active;
   $("excludeButton").disabled = active;
   $("reviewCopies").disabled = active || !copyChecks.size || copyChecks.size > 500;
   if (view === "insights" && insightMode === "duplicates" && !duplicateRoot) $("refresh").hidden = true;
@@ -25,6 +28,7 @@ function openInsight(mode) {
   for (const id of insightModes) $(id).setAttribute("aria-pressed", String(id === mode));
   $("duplicateMinimum").hidden = $("chooseDuplicates").hidden = mode !== "duplicates";
   $("projectTools").hidden = $("chooseProjects").hidden = $("reviewProjects").hidden = mode !== "projects";
+  $("chooseRepo").hidden = mode !== "worktrees";
   $("trendMode").hidden = mode !== "history";
   $("recordSpace").hidden = mode !== "history" || trackingGrowth();
   $("growthAction").hidden = !trackingGrowth();
@@ -32,9 +36,19 @@ function openInsight(mode) {
   $("insightNote").textContent = {
     duplicates: "优先保留无副本后缀、修改较新、路径较短的文件。请逐组核对，默认不勾选。",
     projects: "按项目与产物的最近修改时间筛选。整目录移到系统回收站，可能需要重装依赖或重新构建。",
+    worktrees: "仅核对本地远端跟踪记录，可能过期。Git 直接移除整个工作目录，跳过回收站。保留分支。",
     residuals: "安装位置可能不在检查范围内，目录也可能含有个人数据。请先核实归属，切勿据此直接删除。",
     history: "仅在点击「记录当前容量」时保存时间、总容量和可用空间。最近 90 条记录保存在本机 ~/.diskkite/space.json。"
   }[mode];
+  if (mode === "worktrees" && !worktreeRoot) {
+    setBusy(false);
+    $("feedback").hidden = true;
+    $("insightScope").textContent = "支持 GitHub 和其他本地 Git 仓库，需已安装 Git";
+    $("insightSummary").textContent = "工作树占用";
+    $("insightDetail").textContent = "";
+    placeholder("insightRows", "选择一个仓库根目录，查看关联工作树、分支和保留原因。");
+    return;
+  }
   if (mode === "projects" && !projectRoot) {
     setBusy(false);
     $("feedback").hidden = true;
@@ -158,13 +172,15 @@ async function loadInsight(save = false) {
   resetCopies();
   resetProjects();
   if (trackingGrowth()) return growthTask("load");
+  const worktrees = insightMode === "worktrees";
+  if (worktrees && !worktreeRoot) return openInsight(insightMode);
   const projects = insightMode === "projects";
   if (projects && !projectRoot) return openInsight(insightMode);
   const duplicates = insightMode === "duplicates";
   const history = insightMode === "history";
   if (duplicates && !duplicateRoot) return openInsight(insightMode);
   const source = mac ? "应用缓存和日志" : separator === "\\" ? "Windows 应用包数据" : "Flatpak 数据";
-  $("insightScope").textContent = projects ? projectRoot : duplicates ? duplicateRoot : history ?
+  $("insightScope").textContent = worktrees ? worktreeRoot : projects ? projectRoot : duplicates ? duplicateRoot : history ?
     $("volumeName").textContent + " · 折线按记录顺序从左到右，明细按最新优先" :
     source + " · 未匹配到已安装应用，且至少 30 天未修改";
   $("insightSummary").textContent = "正在读取…";
@@ -173,15 +189,16 @@ async function loadInsight(save = false) {
   list.replaceChildren();
   list.scrollTop = 0;
   if (!history) pendingScan = new AbortController();
-  setBusy(true, history ? "读取容量…" : projects ? "正在检查项目…" : duplicates ? "正在查重…" : "核对应用…");
+  setBusy(true, history ? "读取容量…" : worktrees ? "核对工作树…" : projects ? "正在检查项目…" : duplicates ? "正在查重…" : "核对应用…");
   try {
     if (history) {
       showHistory(await call(save ? "RecordSpace" : "SpaceHistory"));
       await call("Volume").then(showVolume).catch(showError);
     } else {
-      const result = await window.mygo.callWith(projects ? "Disk.ProjectFolders" : duplicates ? "Disk.DuplicateFiles" : "Disk.Residuals",
+      const result = await window.mygo.callWith(worktrees ? "Disk.Worktrees" : projects ? "Disk.ProjectFolders" : duplicates ? "Disk.DuplicateFiles" : "Disk.Residuals",
         projects ? [projectDays] : duplicates ? [Number($("duplicateMinimum").value)] : [], {signal:pendingScan.signal});
-      if (projects) showProjects(result);
+      if (worktrees) showWorktrees(result);
+      else if (projects) showProjects(result);
       else if (duplicates) showDuplicates(result);
       else showResiduals(result);
       if (result.warnings) showError("有 " + result.warnings + " 项无法核实，结果可能不完整。");
@@ -193,7 +210,7 @@ async function loadInsight(save = false) {
     if (!stopped) showError(error);
   } finally {
     pendingScan = undefined;
-    setBusy(false, history ? "本机记录" : duplicates || projects ? "" : "只读分析");
+    setBusy(false, history ? "本机记录" : duplicates || projects || worktrees ? "" : "只读分析");
   }
 }
 
@@ -489,6 +506,71 @@ $("trashProjects").onclick = async () => {
   for (const path of result.skipped) details.append(element("p", "", "已跳过　" + path));
   $("receipt").showModal();
 };
+
+$("chooseRepo").onclick = async () => {
+  setBusy(true);
+  try {
+    const folder = await call("ChooseWorktreeRepo");
+    if (!folder.path) return;
+    worktreeRoot = folder.path;
+  } catch (error) {
+    showError(error);
+    return;
+  } finally {
+    setBusy(false);
+  }
+  return loadInsight();
+};
+
+function showWorktrees(report) {
+  const count = report.items.filter(item => item.id).length;
+  $("insightSummary").textContent = report.items.length + " 个工作树 · 不含 Git 元数据";
+  $("insightDetail").textContent = "可核对 " + count + " 个 · " + format(report.eligibleBytes);
+  for (const item of report.items) {
+    const row = element("div","row worktreeRow");
+    const text = element("div","identity");
+    const label = (item.main ? "主工作树" : item.path.split(separator).pop()) + "　" + (item.branch || "未知分支");
+    text.append(element("span","name",label),element("span","path",shorten(item.path)));
+    text.title = item.path + "\n" + item.branch + "  " + item.head;
+    const meta = element("div","projectMeta");
+    if (item.id) {
+      const button = element("button","removeWorktree","核对移除…");
+      button.title = "工作树干净，本地远端跟踪分支包含当前提交。点击核对完整路径。";
+      button.onclick = () => removeWorktree(item);
+      meta.append(button);
+    } else {
+      const reason = element("span","",item.reason);
+      reason.title = item.reason;
+      meta.append(reason);
+    }
+    if (item.modifiedAt) meta.append(element("time","",dateTime(item.modifiedAt)));
+    meta.title = "最近修改时间（不含 Git 元数据）";
+    row.append(text,meta,element("span","value",item.missing ? "—" : format(item.bytes)),
+      item.missing ? element("span","row-action") : revealButton(item.path));
+    $("insightRows").append(row);
+  }
+}
+
+async function removeWorktree(item) {
+  if (busy || !item.id) return;
+  setBusy(true,"复核工作树…");
+  let moved, failure;
+  try {
+    moved = await call("RemoveWorktree",item.id);
+  } catch (error) {
+    failure = error;
+  } finally {
+    setBusy(false);
+  }
+  if (!moved && !failure) return;
+  invalidateReports();
+  await loadInsight();
+  if (failure) return showError(failure);
+  $("resultTitle").textContent = "已移除 Git 工作树";
+  $("delta").textContent = item.branch + " · 原占用 " + format(item.bytes);
+  $("results").replaceChildren(element("p","",item.path),element("p","","工作目录已由 Git 直接移除。分支与远端仓库保持不变。"));
+  $("receipt").showModal();
+}
 
 initSpaceChart();
 start().catch(showError);

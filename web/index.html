@@ -53,6 +53,7 @@
         <div id="insightModes" role="group" aria-label="分析内容">
           <button id="duplicates" aria-pressed="true">重复文件</button>
           <button id="projects" aria-pressed="false">项目清理</button>
+          <button id="worktrees" aria-pressed="false">Git 工作树</button>
           <button id="residuals" aria-pressed="false">疑似残留</button>
           <button id="history" aria-pressed="false">空间趋势</button>
         </div>
@@ -62,6 +63,7 @@
         </select>
         <button id="chooseDuplicates" class="subtle">选择目录…</button>
         <button id="chooseProjects" class="subtle" hidden>选择目录…</button>
+        <button id="chooseRepo" class="subtle" hidden>选择仓库…</button>
         <select id="trendMode" aria-label="空间趋势统计范围" hidden>
           <option value="volume">磁盘容量</option><option value="folders">目录变化</option>
           <option value="apps">应用变化</option><option value="projects">项目产物变化</option>
