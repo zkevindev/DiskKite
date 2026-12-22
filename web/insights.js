@@ -1,19 +1,24 @@
 let insightMode = "duplicates";
 let duplicateRoot = "";
 let worktreeRoot = "";
-const insightModes = ["duplicates", "projects", "worktrees", "residuals", "history"];
+const insightModes = ["duplicates", "projects", "worktrees", "aimodels", "docker", "xcode", "residuals", "history"];
+const viewingHidden = () => insightMode === "history" && $("trendMode").value === "hidden";
 
 function setInsightBusy(active) {
-  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "duplicateMinimum", "recordSpace", "chooseProjects", "projectOnly"]) {
+  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "duplicateMinimum", "recordSpace", "chooseProjects", "projectOnly", "xcodeOnly", "dockerOnly"]) {
     $(id).disabled = active;
   }
   for (const button of $("projectAges").children) button.disabled = active;
+  for (const button of $("xcodeAges").children) button.disabled = active;
   $("reviewProjects").disabled = active || !projectChecks.size || projectChecks.size > 10;
+  $("reviewAI").disabled = active || !aiChecks.size || aiChecks.size > 10;
+  $("reviewXcode").disabled = active || !xcodeChecks.size || xcodeChecks.size > 10;
+  $("reviewContainers").disabled = active || !containerChecks.size || containerChecks.size > 20;
   if (view === "insights" && insightMode === "projects" && !projectRoot) $("refresh").hidden = true;
-  for (const id of ["trendMode","growthAction","growthReset","growthClear","growthFilter"]) $(id).disabled = active;
+  for (const id of ["trendMode", "growthAction", "growthReset", "growthClear", "growthFilter"]) $(id).disabled = active;
   if (view === "insights" && trackingGrowth()) $("refresh").hidden = true;
   if (view === "insights" && insightMode === "worktrees" && !worktreeRoot) $("refresh").hidden = true;
-  for (const button of document.querySelectorAll(".removeWorktree")) button.disabled = active;
+  for (const button of document.querySelectorAll(".removeWorktree, .cmdCopy")) button.disabled = active;
   $("excludeButton").disabled = active;
   $("reviewCopies").disabled = active || !copyChecks.size || copyChecks.size > 500;
   if (view === "insights" && insightMode === "duplicates" && !duplicateRoot) $("refresh").hidden = true;
@@ -25,28 +30,39 @@ function openInsight(mode) {
   $("excludeButton").hidden = mode !== "duplicates";
   resetCopies();
   resetProjects();
+  resetAI();
+  resetXcode();
+  resetContainers();
   for (const id of insightModes) $(id).setAttribute("aria-pressed", String(id === mode));
   $("duplicateMinimum").hidden = $("chooseDuplicates").hidden = mode !== "duplicates";
   $("projectTools").hidden = $("chooseProjects").hidden = $("reviewProjects").hidden = mode !== "projects";
   $("chooseRepo").hidden = mode !== "worktrees";
+  $("reviewAI").hidden = mode !== "aimodels";
+  $("xcodeTools").hidden = $("reviewXcode").hidden = mode !== "xcode";
+  $("dockerTools").hidden = $("reviewContainers").hidden = mode !== "docker";
   $("trendMode").hidden = mode !== "history";
-  $("recordSpace").hidden = mode !== "history" || trackingGrowth();
+  $("recordSpace").hidden = mode !== "history" || trackingGrowth() || viewingHidden();
   $("growthAction").hidden = !trackingGrowth();
   $("growthBar").hidden = $("growthReset").hidden = $("growthClear").hidden = true;
   $("insightNote").textContent = {
     duplicates: "优先保留无副本后缀、修改较新、路径较短的文件。请逐组核对，默认不勾选。",
     projects: "按项目与产物的最近修改时间筛选。整目录移到系统回收站，可能需要重装依赖或重新构建。",
-    worktrees: "仅核对本地远端跟踪记录，可能过期。Git 直接移除整个工作目录，跳过回收站。保留分支。",
+    worktrees: "支持单个仓库或包含多个仓库的工作区。仅核对本地远端跟踪记录，Git 直接移除工作目录，保留分支。",
+    aimodels: "识别 Ollama、Hugging Face Hub 与 LM Studio 本地模型。共用权重块自动保留，移到系统回收站可恢复。",
+    docker: "通过本机容器引擎套接字读取镜像、停止的容器与构建缓存。运行中容器与数据卷受保护，清理不经过回收站。",
+    xcode: "识别 DerivedData、归档、设备调试符号与模拟器缓存。移到废纸篓后可恢复，请先退出 Xcode 与模拟器。",
     residuals: "安装位置可能不在检查范围内，目录也可能含有个人数据。请先核实归属，切勿据此直接删除。",
-    history: "仅在点击「记录当前容量」时保存时间、总容量和可用空间。最近 90 条记录保存在本机 ~/.diskkite/space.json。"
+    history: viewingHidden()
+      ? "只读诊断 APFS 可清除空间、本地快照、iOS 备份与废纸篓占用，不修改系统快照或备份。"
+      : "仅在点击「记录当前容量」时保存时间、总容量和可用空间。最近 90 条记录保存在本机 ~/.diskkite/space.json。"
   }[mode];
   if (mode === "worktrees" && !worktreeRoot) {
     setBusy(false);
     $("feedback").hidden = true;
-    $("insightScope").textContent = "支持 GitHub 和其他本地 Git 仓库，需已安装 Git";
+    $("insightScope").textContent = "支持单个仓库或整个代码工作区（自动汇总含附加工作树的仓库），需已安装 Git";
     $("insightSummary").textContent = "工作树占用";
     $("insightDetail").textContent = "";
-    placeholder("insightRows", "选择一个仓库根目录，查看关联工作树、分支和保留原因。");
+    placeholder("insightRows", "选择一个 Git 仓库或工作区目录，查看关联工作树、分支和保留原因。");
     return;
   }
   if (mode === "projects" && !projectRoot) {
@@ -167,10 +183,80 @@ function showHistory(points) {
   }
 }
 
+function showHiddenSpace(report) {
+  const list = $("insightRows");
+  list.replaceChildren();
+  const hiddenTotal = report.purgeableBytes + report.backupsBytes + report.recoveryBytes + (report.trashBytes > 0 ? report.trashBytes : 0);
+  $("insightSummary").textContent = "APFS 可清除 " + format(report.purgeableBytes) + " · 本地快照 " + report.snapshots.length + " 个";
+  $("insightDetail").textContent = "已识别隐形及待清空合计 " + format(hiddenTotal);
+  const addSummary = (title, desc, value, action) => {
+    const row = element("div", "row");
+    const text = element("div", "identity");
+    text.append(element("span", "name", title), element("span", "path", desc));
+    row.append(text, element("span", "value", value));
+    if (action) row.append(action);
+    list.append(row);
+  };
+  list.append(element("div", "hiddenGroup", "APFS 卷与待释放空间"));
+  addSummary(
+    "APFS 可清除空间（Purgeable）",
+    "立即剩余 " + format(report.availableBytes) + "，系统重要用途可用 " + format(report.importantAvailableBytes) + "。系统会在空间紧张时自动回收。",
+    format(report.purgeableBytes)
+  );
+  addSummary(
+    "系统废纸篓（~/.Trash）",
+    report.trashBytes < 0 ? "受 macOS 隐私权限限制未能读取，请在访达中查看并清倒废纸篓。" : "移入废纸篓的文件仍占空间，清倒后才会释放。",
+    report.trashBytes < 0 ? "需权限" : format(report.trashBytes)
+  );
+  addSummary(
+    "DiskKite 回收区",
+    "可在左侧「回收区」恢复或移至系统废纸篓。",
+    format(report.recoveryBytes)
+  );
+
+  list.append(element("div", "hiddenGroup", "Time Machine 本地快照 (" + report.snapshots.length + ")"));
+  if (!report.snapshots.length) {
+    addSummary("暂无本地快照", "当前数据卷未发现阻塞空间回收的 Time Machine 本地快照。", "0 个");
+  } else {
+    for (const snap of report.snapshots) {
+      const row = element("div", "row");
+      const text = element("div", "identity");
+      text.append(element("span", "name", snap.date), element("span", "path", snap.name));
+      const copy = element("button", "cmdCopy", "复制清理命令");
+      copy.title = snap.command;
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(snap.command);
+          copy.textContent = "已复制";
+          setTimeout(() => { copy.textContent = "复制清理命令"; }, 1800);
+        } catch {
+          showError("可在终端执行：" + snap.command);
+        }
+      };
+      row.append(text, copy);
+      list.append(row);
+    }
+  }
+
+  list.append(element("div", "hiddenGroup", "iOS / iPadOS 本地备份 (" + report.backups.length + " · " + format(report.backupsBytes) + ")"));
+  if (!report.backups.length) {
+    addSummary("未发现本地设备备份", "位置 ~/Library/Application Support/MobileSync/Backup", "0 B");
+  } else {
+    for (const b of report.backups) {
+      const label = b.name + " · " + b.device + (b.version ? " (iOS " + b.version + ")" : "");
+      const row = insightRow(b, label);
+      list.append(row);
+    }
+  }
+}
+
 async function loadInsight(save = false) {
   if (busy) return;
   resetCopies();
   resetProjects();
+  resetAI();
+  resetXcode();
+  resetContainers();
   if (trackingGrowth()) return growthTask("load");
   const worktrees = insightMode === "worktrees";
   if (worktrees && !worktreeRoot) return openInsight(insightMode);
@@ -178,27 +264,60 @@ async function loadInsight(save = false) {
   if (projects && !projectRoot) return openInsight(insightMode);
   const duplicates = insightMode === "duplicates";
   const history = insightMode === "history";
+  const hidden = viewingHidden();
+  const aimodels = insightMode === "aimodels";
+  const docker = insightMode === "docker";
+  const xcode = insightMode === "xcode";
   if (duplicates && !duplicateRoot) return openInsight(insightMode);
   const source = mac ? "应用缓存和日志" : separator === "\\" ? "Windows 应用包数据" : "Flatpak 数据";
-  $("insightScope").textContent = worktrees ? worktreeRoot : projects ? projectRoot : duplicates ? duplicateRoot : history ?
-    $("volumeName").textContent + " · 折线按记录顺序从左到右，明细按最新优先" :
+  $("insightScope").textContent = worktrees ? worktreeRoot :
+    projects ? projectRoot :
+    duplicates ? duplicateRoot :
+    aimodels ? "自动扫描 ~/.ollama/models、~/.cache/huggingface/hub 与 LM Studio 模型目录" :
+    docker ? "通过本机 Unix 套接字检测 OrbStack、Docker Desktop、Colima、Rancher Desktop 与 Podman" :
+    xcode ? "~/Library/Developer/Xcode 与 CoreSimulator（跳过已在安全清理中管理的 ModuleCache）" :
+    hidden ? $("volumeName").textContent + " · 排查删除文件后可用空间未立即增加的原因" :
+    history ? $("volumeName").textContent + " · 折线按记录顺序从左到右，明细按最新优先" :
     source + " · 未匹配到已安装应用，且至少 30 天未修改";
   $("insightSummary").textContent = "正在读取…";
   $("insightDetail").textContent = "";
   const list = $("insightRows");
   list.replaceChildren();
   list.scrollTop = 0;
-  if (!history) pendingScan = new AbortController();
-  setBusy(true, history ? "读取容量…" : worktrees ? "核对工作树…" : projects ? "正在检查项目…" : duplicates ? "正在查重…" : "核对应用…");
+  if (!history || hidden) pendingScan = new AbortController();
+  const busyLabel = hidden ? "诊断隐形空间…" :
+    history ? "读取容量…" :
+    worktrees ? "核对工作树…" :
+    projects ? "正在检查项目…" :
+    aimodels ? "扫描本地 AI 模型…" :
+    docker ? "连接本机容器引擎…" :
+    xcode ? "扫描 Xcode 占用…" :
+    duplicates ? "正在查重…" : "核对应用…";
+  setBusy(true, busyLabel);
   try {
-    if (history) {
+    if (hidden) {
+      const result = await window.mygo.callWith("Disk.HiddenSpace", [], {signal: pendingScan.signal});
+      showHiddenSpace(result);
+      if (result.warnings) showError("有 " + result.warnings + " 项系统信息未能完整读取。");
+    } else if (history) {
       showHistory(await call(save ? "RecordSpace" : "SpaceHistory"));
       await call("Volume").then(showVolume).catch(showError);
     } else {
-      const result = await window.mygo.callWith(worktrees ? "Disk.Worktrees" : projects ? "Disk.ProjectFolders" : duplicates ? "Disk.DuplicateFiles" : "Disk.Residuals",
-        projects ? [projectDays] : duplicates ? [Number($("duplicateMinimum").value)] : [], {signal:pendingScan.signal});
+      const method = worktrees ? "Disk.Worktrees" :
+        projects ? "Disk.ProjectFolders" :
+        aimodels ? "Disk.AIModels" :
+        docker ? "Disk.Containers" :
+        xcode ? "Disk.XcodeStorage" :
+        duplicates ? "Disk.DuplicateFiles" : "Disk.Residuals";
+      const args = projects ? [projectDays] :
+        xcode ? [xcodeDays] :
+        duplicates ? [Number($("duplicateMinimum").value)] : [];
+      const result = await window.mygo.callWith(method, args, {signal: pendingScan.signal});
       if (worktrees) showWorktrees(result);
       else if (projects) showProjects(result);
+      else if (aimodels) showAIModels(result);
+      else if (docker) showContainers(result);
+      else if (xcode) showXcode(result);
       else if (duplicates) showDuplicates(result);
       else showResiduals(result);
       if (result.warnings) showError("有 " + result.warnings + " 项无法核实，结果可能不完整。");
@@ -210,7 +329,8 @@ async function loadInsight(save = false) {
     if (!stopped) showError(error);
   } finally {
     pendingScan = undefined;
-    setBusy(false, history ? "本机记录" : duplicates || projects || worktrees ? "" : "只读分析");
+    const doneLabel = hidden ? "只读诊断" : history ? "本机记录" : (duplicates || projects || worktrees || aimodels || docker || xcode) ? "" : "只读分析";
+    setBusy(false, doneLabel);
   }
 }
 
@@ -379,6 +499,43 @@ $("saveExclusions").onclick = async () => {
   }
 };
 
+// Shared review modal state for projects / aimodels / xcode / docker.
+let reviewAction = null;
+
+function openReviewModal({title, intro, foot, button, lines, onConfirm}) {
+  $("projectTitle").textContent = title;
+  $("projectReviewIntro").textContent = intro;
+  $("projectReviewFoot").textContent = foot;
+  $("trashProjects").textContent = button;
+  const paths = $("projectPaths");
+  paths.replaceChildren();
+  for (const line of lines) paths.append(element("div", "", line));
+  reviewAction = onConfirm;
+  $("projectReview").showModal();
+  paths.scrollTop = 0;
+}
+
+$("trashProjects").onclick = async () => {
+  if (busy || !reviewAction) return;
+  const run = reviewAction;
+  reviewAction = null;
+  $("projectReview").close();
+  await run();
+};
+
+function showTrashReceipt(title, result, movedLabel) {
+  $("resultTitle").textContent = title;
+  $("delta").textContent = movedLabel + " " + result.moved.length + " 项 · " + format(result.bytes) +
+    "　跳过 " + result.skipped.length + " 项";
+  const details = $("results");
+  details.replaceChildren();
+  if (result.moved.length) details.append(element("p", "", "可从系统回收站恢复。清空前仍占用空间。"));
+  for (const path of result.moved) details.append(element("p", "", "已移入　" + path));
+  if (result.skipped.length) details.append(element("p", "warning", "项目有变动、可能在使用或系统无法移入，请检查后重试。"));
+  for (const path of result.skipped) details.append(element("p", "", "已跳过　" + path));
+  $("receipt").showModal();
+}
+
 let projectRoot = "";
 let projectDays = 30;
 let projectReport;
@@ -470,43 +627,316 @@ $("projectOnly").onchange = () => { if (projectReport) showProjects(projectRepor
 
 $("reviewProjects").onclick = () => {
   if (busy || !projectChecks.size || projectChecks.size > 10) return;
-  $("projectTitle").textContent = "核对 " + projectChecks.size + " 个完整目录";
-  const paths = $("projectPaths");
-  paths.replaceChildren();
-  for (const item of projectChecks.values()) paths.append(element("div", "", item.path + "　" + format(item.bytes)));
-  $("projectReview").showModal();
-  paths.scrollTop = 0;
+  openReviewModal({
+    title: "核对 " + projectChecks.size + " 个完整目录",
+    intro: "将移动整个目录，包括手动添加的文件。请先确认能重新安装依赖或构建，并退出相关工具。",
+    foot: "请从系统回收站恢复。清空系统回收站后才会释放空间。",
+    button: "移到系统回收站…",
+    lines: Array.from(projectChecks.values(), item => item.path + "　" + format(item.bytes)),
+    onConfirm: async () => {
+      setBusy(true, "重新核对项目…");
+      let result;
+      try {
+        result = await call("TrashProjects", Array.from(projectChecks.keys()));
+      } catch (error) {
+        setBusy(false);
+        await loadInsight();
+        showError(error);
+        return;
+      }
+      setBusy(false);
+      if (result.cancelled) return;
+      invalidateReports();
+      await loadInsight();
+      showTrashReceipt("项目清理结果", result, "已移到系统回收站");
+    }
+  });
 };
 
-$("trashProjects").onclick = async () => {
-  if (busy || !projectChecks.size) return;
-  $("projectReview").close();
-  setBusy(true, "重新核对项目…");
-  let result;
-  try {
-    result = await call("TrashProjects", Array.from(projectChecks.keys()));
-  } catch (error) {
-    setBusy(false);
-    await loadInsight();
-    showError(error);
-    return;
+// --- AI Models ---
+const aiChecks = new Map();
+
+function resetAI() {
+  aiChecks.clear();
+  $("reviewAI").disabled = true;
+}
+
+function updateAICount() {
+  const count = aiChecks.size;
+  const bytes = Array.from(aiChecks.values()).reduce((total, item) => total + item.exclusiveBytes, 0);
+  $("copyCount").textContent = count > 10 ? "每次最多移入 10 个模型，请减少勾选" :
+    count ? "已选 " + count + " 个模型 · 预计释放 " + format(bytes) : "";
+  $("reviewAI").disabled = busy || !count || count > 10;
+}
+
+function showAIModels(report) {
+  aiChecks.clear();
+  updateAICount();
+  const list = $("insightRows");
+  list.replaceChildren();
+  const ready = report.items.filter(item => item.id);
+  $("insightSummary").textContent = "共 " + report.items.length + " 个本地模型 · 独占 " + format(report.bytes);
+  $("insightDetail").textContent = "可核对 " + ready.length + " 个 · " + format(report.eligibleBytes);
+  if (!report.items.length) {
+    return placeholder("insightRows", "未在默认位置发现 Ollama、Hugging Face Hub 或 LM Studio 本地模型。");
   }
-  setBusy(false);
-  if (result.cancelled) return;
-  invalidateReports();
-  await loadInsight();
-  $("resultTitle").textContent = "项目清理结果";
-  $("delta").textContent = "已移到系统回收站 " + result.moved.length + " 个 · " + format(result.bytes) +
-    "　跳过 " + result.skipped.length + " 个";
-  const details = $("results");
-  details.replaceChildren();
-  if (result.moved.length) details.append(element("p", "", "可从系统回收站恢复。清空前仍占用空间。"));
-  for (const path of result.moved) details.append(element("p", "", "已移入　" + path));
-  if (result.skipped.length) details.append(element("p", "warning", "目录有变动、可能在使用或系统无法移入，请检查后重试。"));
-  for (const path of result.skipped) details.append(element("p", "", "已跳过　" + path));
-  $("receipt").showModal();
+  for (const item of report.items) {
+    const row = element("div", "row projectRow");
+    if (item.id) {
+      const check = element("input");
+      check.type = "checkbox";
+      check.setAttribute("aria-label", "选择 " + item.name);
+      check.onchange = () => {
+        if (check.checked) aiChecks.set(item.id, item);
+        else aiChecks.delete(item.id);
+        updateAICount();
+      };
+      row.append(check);
+    } else {
+      row.append(element("i", "i-lock"));
+    }
+    const text = element("div", "identity");
+    const nameLine = element("span", "name");
+    nameLine.append(element("span", "tagPill", item.provider), item.name);
+    text.append(nameLine, element("span", "path", shorten(item.path)));
+    text.title = item.path + (item.sharedBlobs ? "\n总大小 " + format(item.bytes) + "，独占 " + format(item.exclusiveBytes) : "");
+    const meta = element("div", "projectMeta");
+    meta.append(element("span", item.id ? "ready" : "", item.reason), element("time", "", dateTime(item.modifiedAt)));
+    const sizeLabel = item.sharedBlobs ? format(item.exclusiveBytes) : format(item.bytes);
+    const val = element("span", "value", sizeLabel);
+    if (item.sharedBlobs) val.title = "独占大小 " + format(item.exclusiveBytes) + " / 含共用总计 " + format(item.bytes);
+    row.append(text, meta, val, revealButton(item.path));
+    list.append(row);
+  }
+}
+
+$("reviewAI").onclick = () => {
+  if (busy || !aiChecks.size || aiChecks.size > 10) return;
+  openReviewModal({
+    title: "核对 " + aiChecks.size + " 个本地 AI 模型",
+    intro: "将移到系统回收站。Ollama 共用权重块会自动保留，不会破坏其他标签。请先停止正在加载模型的进程。",
+    foot: "可从系统回收站恢复。清空系统回收站后才会释放空间。",
+    button: "移到系统回收站…",
+    lines: Array.from(aiChecks.values(), item => "[" + item.provider + "] " + item.name + "　" + format(item.exclusiveBytes) + "\n" + item.path),
+    onConfirm: async () => {
+      setBusy(true, "重新核对模型…");
+      let result;
+      try {
+        result = await call("TrashAIModels", Array.from(aiChecks.keys()));
+      } catch (error) {
+        setBusy(false);
+        await loadInsight();
+        showError(error);
+        return;
+      }
+      setBusy(false);
+      if (result.cancelled) return;
+      invalidateReports();
+      await loadInsight();
+      showTrashReceipt("本地模型清理结果", result, "已移到系统回收站");
+    }
+  });
 };
 
+// --- Xcode Development Storage (macOS) ---
+let xcodeDays = 30;
+let xcodeReport;
+const xcodeChecks = new Map();
+
+function resetXcode() {
+  xcodeReport = undefined;
+  xcodeChecks.clear();
+  $("reviewXcode").disabled = true;
+}
+
+for (const button of $("xcodeAges").children) {
+  button.onclick = () => {
+    if (busy || xcodeDays === Number(button.dataset.days)) return;
+    xcodeDays = Number(button.dataset.days);
+    for (const b of $("xcodeAges").children) b.setAttribute("aria-pressed", String(b === button));
+    return loadInsight();
+  };
+}
+
+function updateXcodeCount() {
+  const count = xcodeChecks.size;
+  const bytes = Array.from(xcodeChecks.values()).reduce((total, item) => total + item.bytes, 0);
+  $("copyCount").textContent = count > 10 ? "每次最多移入 10 个目录，请减少勾选" :
+    count ? "已选 " + count + " 个目录 · " + format(bytes) : "";
+  $("reviewXcode").disabled = busy || !count || count > 10;
+}
+
+function showXcode(report) {
+  xcodeReport = report;
+  xcodeChecks.clear();
+  updateXcodeCount();
+  const list = $("insightRows");
+  list.replaceChildren();
+  const ready = report.items.filter(item => item.id);
+  const visible = $("xcodeOnly").checked ? ready : report.items;
+  $("insightSummary").textContent = "共 " + report.items.length + " 项 · " + format(report.bytes);
+  $("insightDetail").textContent = "可核对 " + ready.length + " 项 · " + format(report.eligibleBytes);
+  if (!visible.length) {
+    return placeholder("insightRows", report.items.length ? "当前筛选下无符合条件的 Xcode 目录，可切换为「全部」查看。" : "未在默认位置发现 Xcode 衍生数据、归档、设备符号或模拟器缓存。");
+  }
+  for (const item of visible) {
+    const row = element("div", "row projectRow");
+    if (item.id) {
+      const check = element("input");
+      check.type = "checkbox";
+      check.setAttribute("aria-label", "选择 " + item.path);
+      check.onchange = () => {
+        if (check.checked) xcodeChecks.set(item.id, item);
+        else xcodeChecks.delete(item.id);
+        updateXcodeCount();
+      };
+      row.append(check);
+    } else {
+      row.append(element("i", "i-lock"));
+    }
+    const text = element("div", "identity");
+    const nameLine = element("span", "name");
+    nameLine.append(element("span", "tagPill", item.category), item.name);
+    text.append(nameLine, element("span", "path", item.detail ? shorten(item.detail) : shorten(item.path)));
+    text.title = item.path + (item.detail ? "\n" + item.detail : "");
+    const meta = element("div", "projectMeta");
+    meta.append(element("span", item.id ? "ready" : "", item.reason), element("time", "", dateTime(item.modifiedAt)));
+    row.append(text, meta, element("span", "value", format(item.bytes)), revealButton(item.path));
+    list.append(row);
+  }
+}
+$("xcodeOnly").onchange = () => { if (xcodeReport) showXcode(xcodeReport); };
+
+$("reviewXcode").onclick = () => {
+  if (busy || !xcodeChecks.size || xcodeChecks.size > 10) return;
+  openReviewModal({
+    title: "核对 " + xcodeChecks.size + " 个 Xcode 开发目录",
+    intro: "将整目录移到废纸篓。请先退出 Xcode 和模拟器，下次构建或调试设备时会自动重建缓存。",
+    foot: "可在废纸篓中恢复。清倒废纸篓后释放空间。",
+    button: "移到废纸篓…",
+    lines: Array.from(xcodeChecks.values(), item => "[" + item.category + "] " + item.name + "　" + format(item.bytes) + "\n" + item.path),
+    onConfirm: async () => {
+      setBusy(true, "重新核对 Xcode 目录…");
+      let result;
+      try {
+        result = await call("TrashXcode", Array.from(xcodeChecks.keys()));
+      } catch (error) {
+        setBusy(false);
+        await loadInsight();
+        showError(error);
+        return;
+      }
+      setBusy(false);
+      if (result.cancelled) return;
+      invalidateReports();
+      await loadInsight();
+      showTrashReceipt("Xcode 清理结果", result, "已移到废纸篓");
+    }
+  });
+};
+
+// --- Docker / Container Engines ---
+let containerReport;
+const containerChecks = new Map();
+
+function resetContainers() {
+  containerReport = undefined;
+  containerChecks.clear();
+  $("reviewContainers").disabled = true;
+}
+
+function updateContainerCount() {
+  const count = containerChecks.size;
+  const bytes = Array.from(containerChecks.values()).reduce((total, item) => total + item.bytes, 0);
+  $("copyCount").textContent = count > 20 ? "每次最多清理 20 项，请减少勾选" :
+    count ? "已选 " + count + " 项 · 预计回收 " + format(bytes) : "";
+  $("reviewContainers").disabled = busy || !count || count > 20;
+}
+
+function showContainers(report) {
+  containerReport = report;
+  containerChecks.clear();
+  updateContainerCount();
+  const list = $("insightRows");
+  list.replaceChildren();
+  const ready = report.items.filter(item => item.id);
+  const visible = $("dockerOnly").checked ? ready : report.items;
+  const engNames = (report.engines || []).map(e => e.name).join("、");
+  $("insightSummary").textContent = report.engines?.length
+    ? "已连接 " + engNames + " · 共 " + report.items.length + " 项"
+    : "未检测到运行中的本机容器引擎";
+  $("insightDetail").textContent = "可清理 " + ready.length + " 项 · " + format(report.eligibleBytes);
+  if (!report.engines?.length) {
+    return placeholder("insightRows", "未发现运行中的 OrbStack、Docker Desktop、Colima、Rancher Desktop 或 Podman 本地套接字。启动容器引擎后点击「重新扫描」。");
+  }
+  if (!visible.length) {
+    return placeholder("insightRows", report.items.length ? "没有符合当前筛选的可清理项。" : "当前容器引擎暂无镜像、容器或闲置构建缓存。");
+  }
+  const kindLabel = {"build-cache": "构建缓存", container: "容器", image: "镜像"};
+  for (const item of visible) {
+    const row = element("div", "row projectRow");
+    if (item.id) {
+      const check = element("input");
+      check.type = "checkbox";
+      check.setAttribute("aria-label", "选择 " + item.name);
+      check.onchange = () => {
+        if (check.checked) containerChecks.set(item.id, item);
+        else containerChecks.delete(item.id);
+        updateContainerCount();
+      };
+      row.append(check);
+    } else {
+      row.append(element("i", "i-lock"));
+    }
+    const text = element("div", "identity");
+    const nameLine = element("span", "name");
+    nameLine.append(element("span", "tagPill", item.engine + " · " + (kindLabel[item.kind] || item.kind)), item.name);
+    text.append(nameLine, element("span", "path", item.detail));
+    text.title = item.name + "\n" + item.detail;
+    const meta = element("div", "projectMeta");
+    meta.append(element("span", item.id ? "ready" : "", item.reason), element("time", "", dateTime(item.modifiedAt)));
+    row.append(text, meta, element("span", "value", format(item.bytes)));
+    list.append(row);
+  }
+}
+$("dockerOnly").onchange = () => { if (containerReport) showContainers(containerReport); };
+
+$("reviewContainers").onclick = () => {
+  if (busy || !containerChecks.size || containerChecks.size > 20) return;
+  openReviewModal({
+    title: "核对 " + containerChecks.size + " 项容器资源",
+    intro: "将由本机容器引擎直接移除，不经过回收站。运行中的容器与挂载数据卷保持不变。",
+    foot: "操作前会再次核对容器与镜像引用状态。虚拟磁盘空间回收可能有延迟。",
+    button: "确认由引擎清理…",
+    lines: Array.from(containerChecks.values(), item => "[" + item.engine + "] " + item.name + "　" + format(item.bytes)),
+    onConfirm: async () => {
+      setBusy(true, "由容器引擎清理中…");
+      let result;
+      try {
+        result = await call("CleanContainers", Array.from(containerChecks.keys()));
+      } catch (error) {
+        setBusy(false);
+        await loadInsight();
+        showError(error);
+        return;
+      }
+      setBusy(false);
+      if (result.cancelled) return;
+      invalidateReports();
+      await loadInsight();
+      $("resultTitle").textContent = "容器清理结果";
+      $("delta").textContent = "预计回收 " + format(result.reclaimed);
+      const details = $("results");
+      details.replaceChildren();
+      for (const r of result.results) {
+        details.append(element("p", r.incomplete ? "warning" : "", r.name + " · " + r.detail));
+      }
+      $("receipt").showModal();
+    }
+  });
+};
+
+// --- Git Worktrees (Single Repo & Multi-Repo Workspace) ---
 $("chooseRepo").onclick = async () => {
   setBusy(true);
   try {
@@ -524,39 +954,56 @@ $("chooseRepo").onclick = async () => {
 
 function showWorktrees(report) {
   const count = report.items.filter(item => item.id).length;
-  $("insightSummary").textContent = report.items.length + " 个工作树 · 不含 Git 元数据";
-  $("insightDetail").textContent = "可核对 " + count + " 个 · " + format(report.eligibleBytes);
+  const prunable = report.items.filter(item => item.pruneId).length;
+  $("insightSummary").textContent = report.workspace
+    ? "已检查 " + report.reposScanned + " 个仓库 · " + report.items.length + " 个工作树"
+    : report.items.length + " 个工作树 · 不含 Git 元数据";
+  $("insightDetail").textContent = "可核对 " + count + " 个 · " + format(report.eligibleBytes) + (prunable ? " · 失效登记 " + prunable + " 条" : "");
+  if (!report.items.length) {
+    return placeholder("insightRows", report.workspace
+      ? "已扫描 " + report.reposScanned + " 个仓库，均未发现附加的 Git 工作树。"
+      : "未发现关联工作树。");
+  }
   for (const item of report.items) {
-    const row = element("div","row worktreeRow");
-    const text = element("div","identity");
-    const label = (item.main ? "主工作树" : item.path.split(separator).pop()) + "　" + (item.branch || "未知分支");
-    text.append(element("span","name",label),element("span","path",shorten(item.path)));
-    text.title = item.path + "\n" + item.branch + "  " + item.head;
-    const meta = element("div","projectMeta");
+    const row = element("div", "row worktreeRow");
+    const text = element("div", "identity");
+    const baseName = item.main ? "主工作树" : item.path.split(separator).pop();
+    const nameLine = element("span", "name");
+    if (report.workspace && item.repo) nameLine.append(element("span", "tagPill", item.repo));
+    nameLine.append(baseName + "　" + (item.branch || "未知分支"));
+    const subText = item.detail ? shorten(item.path) + " · 含 " + item.detail : shorten(item.path);
+    text.append(nameLine, element("span", "path", subText));
+    text.title = item.path + "\n" + item.branch + "  " + item.head + (item.detail ? "\n发现：" + item.detail : "");
+    const meta = element("div", "projectMeta");
     if (item.id) {
-      const button = element("button","removeWorktree","核对移除…");
+      const button = element("button", "removeWorktree", "核对移除…");
       button.title = "工作树干净，本地远端跟踪分支包含当前提交。点击核对完整路径。";
       button.onclick = () => removeWorktree(item);
       meta.append(button);
+    } else if (item.pruneId) {
+      const button = element("button", "removeWorktree", "清理登记…");
+      button.title = "原工作目录已不存在，仅移除 .git/worktrees 中的失效登记。";
+      button.onclick = () => pruneWorktree(item);
+      meta.append(button);
     } else {
-      const reason = element("span","",item.reason);
-      reason.title = item.reason;
+      const reason = element("span", "", item.reason);
+      reason.title = item.reason + (item.detail ? "：" + item.detail : "");
       meta.append(reason);
     }
-    if (item.modifiedAt) meta.append(element("time","",dateTime(item.modifiedAt)));
+    if (item.modifiedAt) meta.append(element("time", "", dateTime(item.modifiedAt)));
     meta.title = "最近修改时间（不含 Git 元数据）";
-    row.append(text,meta,element("span","value",item.missing ? "—" : format(item.bytes)),
-      item.missing ? element("span","row-action") : revealButton(item.path));
+    row.append(text, meta, element("span", "value", item.missing ? "—" : format(item.bytes)),
+      item.missing ? element("span", "row-action") : revealButton(item.path));
     $("insightRows").append(row);
   }
 }
 
 async function removeWorktree(item) {
   if (busy || !item.id) return;
-  setBusy(true,"复核工作树…");
+  setBusy(true, "复核工作树…");
   let moved, failure;
   try {
-    moved = await call("RemoveWorktree",item.id);
+    moved = await call("RemoveWorktree", item.id);
   } catch (error) {
     failure = error;
   } finally {
@@ -568,7 +1015,27 @@ async function removeWorktree(item) {
   if (failure) return showError(failure);
   $("resultTitle").textContent = "已移除 Git 工作树";
   $("delta").textContent = item.branch + " · 原占用 " + format(item.bytes);
-  $("results").replaceChildren(element("p","",item.path),element("p","","工作目录已由 Git 直接移除。分支与远端仓库保持不变。"));
+  $("results").replaceChildren(element("p", "", item.path), element("p", "", "工作目录已由 Git 直接移除。分支与远端仓库保持不变。"));
+  $("receipt").showModal();
+}
+
+async function pruneWorktree(item) {
+  if (busy || !item.pruneId) return;
+  setBusy(true, "核对失效登记…");
+  let pruned, failure;
+  try {
+    pruned = await call("PruneWorktree", item.pruneId);
+  } catch (error) {
+    failure = error;
+  } finally {
+    setBusy(false);
+  }
+  if (!pruned && !failure) return;
+  await loadInsight();
+  if (failure) return showError(failure);
+  $("resultTitle").textContent = "已清理失效工作树登记";
+  $("delta").textContent = item.branch;
+  $("results").replaceChildren(element("p", "", item.path), element("p", "", "已移除 .git/worktrees 中的失效登记目录，分支与其余工作树保持不变。"));
   $("receipt").showModal();
 }
 

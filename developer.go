@@ -20,14 +20,17 @@ func (d *Disk) safeCaches() []Item {
 }
 
 func cacheRoots(home, platform string) []Item {
-	base, npm, pip := ".cache", ".npm/_cacache", "pip"
+	base, npm, pip, pnpm, uv := ".cache", ".npm/_cacache", "pip", ".local/share/pnpm/store", ".cache/uv"
 	switch platform {
 	case "darwin":
 		base = "Library/Caches"
+		pnpm = "Library/pnpm/store"
 	case "windows":
 		base = "AppData/Local"
 		npm = "AppData/Local/npm-cache/_cacache"
 		pip = "pip/Cache"
+		pnpm = "AppData/Local/pnpm/store"
+		uv = "AppData/Local/uv/cache"
 	}
 	var items []Item
 	add := func(kind, name, root, impact string) {
@@ -35,10 +38,15 @@ func cacheRoots(home, platform string) []Item {
 	}
 	add("go", "Go 构建缓存", filepath.Join(base, "go-build"), "下次编译需要重新构建。")
 	add("npm", "npm 包缓存", npm, "再次安装依赖可能需要联网下载。")
+	add("pnpm", "pnpm 包存储", pnpm, "再次安装依赖可能需要重新下载包内容。")
+	add("bun", "Bun 包缓存", ".bun/install/cache", "再次安装依赖可能需要重新下载。")
 	add("pip", "Python · pip 缓存", filepath.Join(base, pip), "可能需要重新下载或构建 Python 包。")
+	add("uv", "Python · uv 缓存", uv, "再次安装依赖可能需要重新下载或构建 Python 包。")
+	add("cargo", "Rust · Cargo 缓存", ".cargo/registry/cache", "下次拉取依赖可能需要重新下载 crate 包，保留源码和配置。")
 	add("gradle", "Gradle 构建缓存", ".gradle/caches/build-cache-1", "下次构建可能重新执行任务，保留依赖和配置。")
 	if platform == "darwin" {
 		add("xcode", "Xcode 模块缓存", "Library/Developer/Xcode/DerivedData/ModuleCache.noindex", "下次构建会重新编译模块，保留归档和模拟器。")
+		add("cocoapods", "CocoaPods 缓存", "Library/Caches/CocoaPods/Pods", "再次执行 pod install 可能需要重新下载依赖。")
 		add("brew", "Homebrew 下载包", "Library/Caches/Homebrew/downloads", "再次安装可能需要重新下载，保留已安装的软件。")
 	}
 	return items

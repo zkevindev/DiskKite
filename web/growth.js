@@ -1,6 +1,6 @@
 let growthBase, growthReport;
 const growthKinds = {folders:"目录",apps:"应用",projects:"项目产物"};
-const trackingGrowth = () => insightMode === "history" && $("trendMode").value !== "volume";
+const trackingGrowth = () => insightMode === "history" && $("trendMode").value !== "volume" && $("trendMode").value !== "hidden";
 
 function growthRows(items, filter) {
   const rows = items.filter(item => {

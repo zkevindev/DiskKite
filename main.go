@@ -77,7 +77,11 @@ func main() {
 	large := flag.String("large", "", "递归列出指定目录中占用最大的文件")
 	duplicates := flag.String("duplicates", "", "按大小和 SHA-256 对指定目录查重")
 	residuals := flag.Bool("residuals", false, "只读列出疑似卸载残留")
-	worktrees := flag.String("worktrees", "", "只读列出本机 Git 仓库的工作树和保留原因")
+	worktrees := flag.String("worktrees", "", "只读列出本机 Git 仓库或工作区的工作树和保留原因")
+	aiModels := flag.Bool("ai-models", false, "只读列出本机 Ollama、Hugging Face 和 LM Studio 模型占用")
+	xcode := flag.Bool("xcode", false, "只读列出 macOS Xcode 衍生数据、归档、设备符号和模拟器缓存")
+	containers := flag.Bool("containers", false, "只读列出本机 Docker/OrbStack/Colima/Podman 镜像、容器和构建缓存")
+	hiddenSpace := flag.Bool("hidden-space", false, "只读诊断 macOS APFS 可清除空间、本地快照和 iOS 备份")
 	projects := flag.String("projects", "", "只读查找项目依赖和构建产物，默认核对 30 天未修改的目录")
 	developer := flag.Bool("developer", false, "只读汇总开发工具缓存及 7、30、90 天未修改的候选项，不含文件路径")
 	recovery := flag.Bool("recovery", false, "只读汇总回收区占用、存放时间和异常，不含文件路径")
@@ -88,7 +92,7 @@ func main() {
 	flag.Func("exclude", "排除名称或相对路径（--large、--duplicates，可重复）", func(s string) error { excludes = append(excludes, s); return nil })
 	flag.Parse()
 	commands := 0
-	for _, enabled := range []bool{*cacheScan, *worktrees != "", *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
+	for _, enabled := range []bool{*cacheScan, *worktrees != "", *aiModels, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
 		if enabled {
 			commands++
 		}
@@ -135,6 +139,30 @@ func main() {
 				log.Fatal(absErr)
 			}
 			report, err = largeFiles(ctx, path, *minimum, excludes...)
+		} else if *aiModels {
+			home, homeErr := os.UserHomeDir()
+			if homeErr != nil {
+				log.Fatal(homeErr)
+			}
+			report, _, err = scanAIModels(ctx, home)
+		} else if *xcode {
+			home, homeErr := os.UserHomeDir()
+			if homeErr != nil {
+				log.Fatal(homeErr)
+			}
+			report, _, err = scanXcode(ctx, home, 30)
+		} else if *containers {
+			home, homeErr := os.UserHomeDir()
+			if homeErr != nil {
+				log.Fatal(homeErr)
+			}
+			report, _, err = scanContainers(ctx, home)
+		} else if *hiddenSpace {
+			home, homeErr := os.UserHomeDir()
+			if homeErr != nil {
+				log.Fatal(homeErr)
+			}
+			report, err = scanHiddenSpace(ctx, home)
 		} else if *analyze != "" {
 			path, absErr := filepath.Abs(*analyze)
 			if absErr != nil {

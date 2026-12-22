@@ -15,9 +15,9 @@ import (
 func TestDeveloperRoots(t *testing.T) {
 	home := t.TempDir()
 	for platform, want := range map[string][]string{
-		"darwin":  {"Library/Caches/go-build", ".npm/_cacache", "Library/Caches/pip", ".gradle/caches/build-cache-1", "Library/Developer/Xcode/DerivedData/ModuleCache.noindex", "Library/Caches/Homebrew/downloads"},
-		"linux":   {".cache/go-build", ".npm/_cacache", ".cache/pip", ".gradle/caches/build-cache-1"},
-		"windows": {"AppData/Local/go-build", "AppData/Local/npm-cache/_cacache", "AppData/Local/pip/Cache", ".gradle/caches/build-cache-1"},
+		"darwin":  {"Library/Caches/go-build", ".npm/_cacache", "Library/pnpm/store", ".bun/install/cache", "Library/Caches/pip", ".cache/uv", ".cargo/registry/cache", ".gradle/caches/build-cache-1", "Library/Developer/Xcode/DerivedData/ModuleCache.noindex", "Library/Caches/CocoaPods/Pods", "Library/Caches/Homebrew/downloads"},
+		"linux":   {".cache/go-build", ".npm/_cacache", ".local/share/pnpm/store", ".bun/install/cache", ".cache/pip", ".cache/uv", ".cargo/registry/cache", ".gradle/caches/build-cache-1"},
+		"windows": {"AppData/Local/go-build", "AppData/Local/npm-cache/_cacache", "AppData/Local/pnpm/store", ".bun/install/cache", "AppData/Local/pip/Cache", "AppData/Local/uv/cache", ".cargo/registry/cache", ".gradle/caches/build-cache-1"},
 	} {
 		got := cacheRoots(home, platform)
 		if len(got) != len(want) {
@@ -51,10 +51,15 @@ func TestDeveloperInventoryAndRecovery(t *testing.T) {
 	d := testDisk(t)
 	ctx := t.Context()
 	paths := map[string]string{
-		"pip":    "http-v2/a/b/c/d/e/abcde" + strings.Repeat("0", 51) + ".body",
-		"gradle": strings.Repeat("d", 32),
-		"xcode":  "ABCDE123/SwiftShims-A1234567.pcm",
-		"brew":   strings.Repeat("b", 64) + "--example.tar.gz",
+		"pnpm":      "v3/files/ab/" + strings.Repeat("c", 126),
+		"bun":       "@scope/pkg@1.2.3/index.js",
+		"pip":       "http-v2/a/b/c/d/e/abcde" + strings.Repeat("0", 51) + ".body",
+		"uv":        "wheels-v3/pypi/foo/foo-1.0-py3-none-any.whl",
+		"cargo":     "index.crates.io-6f17d22bba15001f/serde-1.0.210.crate",
+		"gradle":    strings.Repeat("d", 32),
+		"xcode":     "ABCDE123/SwiftShims-A1234567.pcm",
+		"cocoapods": "Release/Alamofire/0123456789abcdef0123456789abcdef-12345/Source.swift",
+		"brew":      strings.Repeat("b", 64) + "--example.tar.gz",
 	}
 	var expected []string
 	for _, item := range d.safeCaches() {
@@ -68,7 +73,7 @@ func TestDeveloperInventoryAndRecovery(t *testing.T) {
 			}
 		}
 	}
-	if (runtime.GOOS == "darwin" && len(expected) != 4) || (runtime.GOOS != "darwin" && len(expected) != 2) {
+	if (runtime.GOOS == "darwin" && len(expected) != 9) || (runtime.GOOS != "darwin" && len(expected) != 6) {
 		t.Fatal(expected)
 	}
 	r, err := d.DeveloperCaches(ctx)

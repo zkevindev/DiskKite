@@ -52,6 +52,14 @@ jobs:
           git init -q build/worktree-demo
           ./build/check.exe --worktrees build/worktree-demo > build/worktrees.json
           node -e 'const r=require("./build/worktrees.json"); if (!r.readOnly || r.items.length!==1 || !r.items[0].main || r.items[0].id || r.items[0].eligible) process.exit(1)'
+          ./build/check.exe --ai-models > build/aimodels.json
+          node -e 'const r=require("./build/aimodels.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
+          ./build/check.exe --xcode > build/xcode.json
+          node -e 'const r=require("./build/xcode.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
+          ./build/check.exe --containers > build/containers.json
+          node -e 'const r=require("./build/containers.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
+          ./build/check.exe --hidden-space > build/hidden.json
+          node -e 'const r=require("./build/hidden.json"); if (!r.readOnly || !Array.isArray(r.snapshots) || !Array.isArray(r.backups)) process.exit(1)'
           ./build/check.exe --projects internal > build/projects.json
           node -e 'const r=require("./build/projects.json"); if (!r.readOnly || r.days!==30 || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
           ./build/check.exe --developer > build/developer.json

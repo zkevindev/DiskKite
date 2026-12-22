@@ -174,9 +174,69 @@ func TestWorktreeMissingAndDetached(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range r.Items {
-		if w.Path == other && w.Missing && !w.Eligible {
+		if w.Path == other && w.Missing && !w.Eligible && w.Prunable {
+			// Verify PruneWorktree removes only the stale registration.
+			gui, err := d.Worktrees(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			var pid string
+			for _, gw := range gui.Items {
+				if gw.Path == other {
+					pid = gw.PruneID
+				}
+			}
+			if pid == "" {
+				t.Fatal("missing prune ticket", gui)
+			}
+			d.worktrees.confirmPrune = func(context.Context, Worktree) (bool, error) { return true, nil }
+			ok, err := d.PruneWorktree(t.Context(), pid)
+			if err != nil || !ok {
+				t.Fatal(ok, err)
+			}
+			after, err := scanWorktrees(t.Context(), root)
+			if err != nil || len(after.Items) != 2 {
+				t.Fatal("stale registration still listed", after, err)
+			}
 			return
 		}
 	}
 	t.Fatal(r)
+}
+
+func TestWorktreeWorkspaceAndIgnoredDetail(t *testing.T) {
+	d, root, linked, _ := gitFixture(t)
+	projectFiles(t, linked, "node_modules/big-pkg/bundle.js")
+
+	// Scan parent workspace directory (contains main repo + linked worktree).
+	d.worktrees.root.path = d.home
+	r, err := d.Worktrees(t.Context())
+	if err != nil || !r.Workspace || r.ReposScanned != 1 || len(r.Items) != 2 {
+		t.Fatal(r, err)
+	}
+	foundDetail := false
+	for _, w := range r.Items {
+		if w.Path == linked && strings.Contains(w.Reason, "忽略") && strings.Contains(w.Detail, "node_modules") {
+			foundDetail = true
+		}
+	}
+	if !foundDetail {
+		t.Fatal("expected ignored top-level detail", r.Items)
+	}
+	// Clean node_modules and verify workspace-mode RemoveWorktree works!
+	if err := os.RemoveAll(filepath.Join(linked, "node_modules")); err != nil {
+		t.Fatal(err)
+	}
+	r, err = d.Worktrees(t.Context())
+	if err != nil || r.ReadOnly || len(r.Items) != 2 || r.Items[0].ID == "" || r.Items[0].RepoRoot != root {
+		t.Fatal(r, err)
+	}
+	d.worktrees.confirm = func(context.Context, Worktree) (bool, error) { return true, nil }
+	ok, err := d.RemoveWorktree(t.Context(), r.Items[0].ID)
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	if _, err := os.Stat(linked); !os.IsNotExist(err) {
+		t.Fatal("linked worktree not removed in workspace mode", err)
+	}
 }

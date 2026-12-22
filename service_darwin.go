@@ -18,6 +18,10 @@ import (
 
 type Disk struct {
 	worktrees        worktreeState
+	aiModels         aiModelState
+	xcode            xcodeState
+	containers       containerState
+	hidden           hiddenState
 	growthPaths      map[string]bool
 	growthChoice     folderChoice
 	projects         projectState
@@ -37,12 +41,6 @@ type Disk struct {
 	verifySigner     func(context.Context, string, string) bool
 	confirmTrash     func(context.Context, []trashFile) (bool, error)
 	trash            func(string) error
-}
-
-type Outcome struct {
-	Name       string `json:"name"`
-	Detail     string `json:"detail"`
-	Incomplete bool   `json:"incomplete"`
 }
 
 type Receipt struct {

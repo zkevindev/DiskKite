@@ -70,3 +70,9 @@ type Item struct {
 	Blocked    string `json:"blocked"`
 	ModifiedAt int64  `json:"modifiedAt"`
 }
+
+type Outcome struct {
+	Name       string `json:"name"`
+	Detail     string `json:"detail"`
+	Incomplete bool   `json:"incomplete"`
+}

@@ -37,7 +37,11 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 | `--large <目录>` | 大文件汇总和最大 500 项，默认阈值 100 MiB |
 | `--duplicates <目录>` | 重复文件分组、建议保留项和副本逻辑大小，默认阈值 10 MiB |
 | `--residuals` | 当前平台的疑似卸载残留，仅供核实 |
-| `--worktrees <仓库根目录>` | 只读列出 Git 工作树、分支、提交、占用和保留原因 |
+| `--worktrees <目录>` | 只读列出单个仓库或整个工作区的 Git 工作树、忽略目录明细和保留原因 |
+| `--ai-models` | 只读列出本机 Ollama、Hugging Face Hub 和 LM Studio 模型占用 |
+| `--xcode` | 只读列出 macOS Xcode 衍生数据、归档、设备符号和模拟器缓存 |
+| `--containers` | 只读列出本机容器引擎的构建缓存、容器和镜像占用 |
+| `--hidden-space` | 只读诊断 macOS APFS 可清除空间、本地快照、iOS 备份与废纸篓占用 |
 | `--projects <目录>` | 查找项目依赖和构建产物，按 30 天未修改评估，包含完整路径 |
 | `--developer` | 按开发工具汇总已识别占用和三档未修改时长下的候选文件，不含路径 |
 | `--recovery` | 汇总回收区占用、来源、存放满 30 天的文件和异常，不含文件路径 |
@@ -81,9 +85,16 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 
 ## 如何检查 Git 工作树
 
-在本地仓库根目录运行 `./DiskKite --worktrees .`。`items` 中的 `path`、`branch`、`head` 分别为工作树路径、分支（或分离 HEAD）和提交。`main` 标记主工作树，`locked` 表示锁定，`missing` 表示路径缺失或关联无法核实。`modifiedAt` 是可统计内容的最近修改时间。
+在本地仓库根目录或包含多个仓库的代码工作区运行 `./DiskKite --worktrees .`。传入工作区时会自动扫描子仓库并汇总存在附加工作树的仓库。`items` 中的 `path`、`branch`、`head`、`detail` 分别为工作树路径、分支（或分离 HEAD）、提交以及导致受保护的忽略/未跟踪目录明细。`prunable` 标记目录已缺失的失效登记。
 
 `eligible` 和 `reason` 表示是否可以进一步核对以及原因。`eligibleBytes` 仅汇总符合初筛条件的占用。命令不会获取远端数据或返回操作凭据。只有图形界面可以[手动确认移除工作树](guide.md#git-工作树)。
+
+## 如何检查本地 AI 模型、Xcode、容器与隐形空间
+
+- `./DiskKite --ai-models`：列出 Ollama（含 `bytes` 与独占空间 `exclusiveBytes` 及未引用模型块）、Hugging Face Hub 和 LM Studio 模型，不含操作凭据。
+- `./DiskKite --xcode`：在 macOS 上按 30 天未修改阈值评估 `DerivedData`、`Archives`、`DeviceSupport` 和 `CoreSimulator` 缓存。
+- `./DiskKite --containers`：检测本机容器引擎套接字（OrbStack、Docker Desktop、Colima、Rancher Desktop、Podman）并只读汇总构建缓存、容器和镜像状态。
+- `./DiskKite --hidden-space`：在 macOS 上只读输出 APFS 可清除空间（`purgeableBytes`）、Time Machine 本地快照列表、iOS 备份与废纸篓/回收区占用。
 
 ## 如何解读项目目录
 

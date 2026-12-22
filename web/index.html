@@ -49,24 +49,42 @@
     <div id="progress" hidden></div>
     <div id="feedback" role="alert" hidden></div>
     <section id="insightsView" hidden>
-      <div class="scope">
+      <div class="insight-tabs">
         <div id="insightModes" role="group" aria-label="分析内容">
           <button id="duplicates" aria-pressed="true">重复文件</button>
           <button id="projects" aria-pressed="false">项目清理</button>
           <button id="worktrees" aria-pressed="false">Git 工作树</button>
+          <button id="aimodels" aria-pressed="false">AI 模型</button>
+          <button id="docker" aria-pressed="false">容器镜像</button>
+          <button id="xcode" aria-pressed="false" hidden>Xcode</button>
           <button id="residuals" aria-pressed="false">疑似残留</button>
           <button id="history" aria-pressed="false">空间趋势</button>
         </div>
+      </div>
+      <div class="scope">
         <select id="duplicateMinimum" aria-label="查重最低文件大小">
           <option value="1">≥ 1 MiB</option><option value="10" selected>≥ 10 MiB</option>
           <option value="100">≥ 100 MiB</option><option value="1024">≥ 1 GiB</option>
         </select>
         <button id="chooseDuplicates" class="subtle">选择目录…</button>
         <button id="chooseProjects" class="subtle" hidden>选择目录…</button>
-        <button id="chooseRepo" class="subtle" hidden>选择仓库…</button>
+        <button id="chooseRepo" class="subtle" hidden>选择仓库或工作区…</button>
+        <div id="xcodeTools" class="inlineTools" hidden>
+          <span>至少未修改</span>
+          <div id="xcodeAges" role="group" aria-label="Xcode 目录至少未修改天数">
+            <button data-days="0" aria-pressed="false">全部</button>
+            <button data-days="30" aria-pressed="true">30 天</button>
+            <button data-days="90" aria-pressed="false">90 天</button>
+          </div>
+          <label><input id="xcodeOnly" type="checkbox">仅看可核对</label>
+        </div>
+        <div id="dockerTools" class="inlineTools" hidden>
+          <label><input id="dockerOnly" type="checkbox">仅看可清理</label>
+        </div>
         <select id="trendMode" aria-label="空间趋势统计范围" hidden>
           <option value="volume">磁盘容量</option><option value="folders">目录变化</option>
           <option value="apps">应用变化</option><option value="projects">项目产物变化</option>
+          <option value="hidden" id="trendHidden" hidden>隐形空间诊断</option>
         </select>
         <button id="recordSpace" class="primary" hidden>记录当前容量</button>
         <button id="growthAction" class="primary" hidden>记录基准…</button>
@@ -95,6 +113,9 @@
         <button class="subtle" id="growthReset" hidden>重设基准…</button>
         <button class="subtle" id="growthClear" hidden>清除基准…</button>
         <button id="reviewProjects" class="primary" hidden disabled>核对目录…</button>
+        <button id="reviewAI" class="primary" hidden disabled>核对模型…</button>
+        <button id="reviewXcode" class="primary" hidden disabled>核对目录…</button>
+        <button id="reviewContainers" class="primary" hidden disabled>核对清理…</button>
         <button id="reviewCopies" class="primary" hidden disabled>核对副本…</button>
       </footer>
     </section>
@@ -261,8 +282,8 @@
   <dialog id="devHelp" aria-labelledby="devHelpTitle">
     <h2 id="devHelpTitle">开发工具缓存</h2>
     <p class="note">只统计个人目录下默认位置中符合命名规则的文件。未找到的目录不显示。未修改时长以文件的最后修改时间计算。</p>
-    <p>Go 构建缓存、npm 包内容、pip 下载和 wheel 缓存、Gradle 本地构建缓存。</p>
-    <p id="devMacNote">macOS 还识别 Xcode 模块缓存和 Homebrew 下载包。OrbStack 构建缓存需由本机引擎处理，不经过回收区。</p>
+    <p>Go 构建缓存、npm 包缓存、pnpm 包存储、Bun 包缓存、pip 与 uv 缓存、Rust Cargo 包缓存、Gradle 本地构建缓存。</p>
+    <p id="devMacNote">macOS 还识别 Xcode 模块缓存、CocoaPods 缓存和 Homebrew 下载包。如需整理容器镜像、AI 模型或完整 Xcode 衍生数据，请打开「深度分析」。</p>
     <p class="note">先停止相关构建和安装。确认后仍会检查文件占用，实际移入数量可能减少。</p>
     <form method="dialog">
       <button type="button" id="devDirect" class="subtle">查看 OrbStack 构建缓存</button>
@@ -344,9 +365,9 @@
   </dialog>
   <dialog id="projectReview" aria-labelledby="projectTitle">
     <h2 id="projectTitle">核对项目目录</h2>
-    <p class="note">将移动整个目录，包括手动添加的文件。请先确认能重新安装依赖或构建，并退出相关工具。</p>
+    <p class="note" id="projectReviewIntro">将移动整个目录，包括手动添加的文件。请先确认能重新安装依赖或构建，并退出相关工具。</p>
     <div id="projectPaths"></div>
-    <p class="note">请从系统回收站恢复。清空系统回收站后才会释放空间。</p>
+    <p class="note" id="projectReviewFoot">请从系统回收站恢复。清空系统回收站后才会释放空间。</p>
     <form method="dialog"><button class="subtle" autofocus>返回</button><button type="button" id="trashProjects" class="primary">移到系统回收站…</button></form>
   </dialog>
   <dialog id="copyReview" aria-labelledby="copyReviewTitle">

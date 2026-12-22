@@ -952,6 +952,8 @@ async function start() {
   $("showRoot").title = reveal;
   $("showRoot").setAttribute("aria-label", reveal);
   call("Volume").then(showVolume).catch(showError);
+  $("xcode").hidden = !mac;
+  $("trendHidden").hidden = !mac;
   if (mac) return scan();
   document.body.classList.add("portable");
   $("volumeName").textContent = "个人目录所在卷";
