@@ -43,7 +43,7 @@
     <div class="privacy">
       <span><i class="i-lock"></i>仅在本机处理</span>
       <div class="privacy-actions">
-        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.22.0</button>
+        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.23.0</button>
         <button id="settingsBtn" class="settings-trigger" aria-pressed="false" title="偏好设置" aria-label="偏好设置"><i class="i-settings"></i></button>
       </div>
     </div>
@@ -89,6 +89,11 @@
         <span id="ledgerBannerText"></span>
         <button id="openLedgerBtn" class="subtle">查看账单…</button>
       </div>
+      <div class="preset-bar" id="presetBar">
+        <span class="preset-label">快捷方案</span>
+        <div id="presetChips" class="preset-chips"></div>
+        <button id="addPresetBtn" class="subtle preset-add">+ 自定义方案…</button>
+      </div>
       <div class="scroll" id="checkupBody">
         <div class="checkup-grid" id="checkupCards"></div>
       </div>
@@ -120,7 +125,7 @@
           <div class="note" id="healthDiskSub">读取中…</div>
         </div>
         <div class="kpi">
-          <div class="kicker">电池健康</div>
+          <div class="kicker">电池电量</div>
           <div class="kpi-value"><strong id="healthBatt">—</strong><span id="healthBattUnit"></span></div>
           <div class="note" id="healthBattSub">检测中…</div>
         </div>
@@ -190,6 +195,26 @@
                 <option value="cleanup">工具缓存</option>
                 <option value="safe">安全清理</option>
               </select>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <strong>启用顶部菜单栏常驻图标</strong>
+                <span class="note">在系统菜单栏实时显示可用空间，并支持一键打开常用页面</span>
+              </div>
+              <label class="switch">
+                <input id="setShowMenuBar" type="checkbox" checked>
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <strong>关闭主窗口时驻留菜单栏</strong>
+                <span class="note">点击窗口关闭按钮后隐藏主窗口而非退出应用（需先开启菜单栏图标）</span>
+              </div>
+              <label class="switch">
+                <input id="setCloseToTray" type="checkbox">
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
             </div>
           </div>
         </div>
@@ -355,7 +380,7 @@
           <div class="settings-card">
             <div class="setting-row">
               <div class="setting-info">
-                <strong id="setAboutVersion">DiskKite v1.22.0</strong>
+                <strong id="setAboutVersion">DiskKite v1.23.0</strong>
                 <span class="note" id="setUpdateStatus">本机分析 · 无需登录 · 无需 API 密钥</span>
               </div>
               <div class="setting-actions">
@@ -378,17 +403,23 @@
     <section id="insightsView" hidden>
       <div class="insight-tabs">
         <div id="insightModes" role="group" aria-label="分析内容">
+          <span class="tab-group-label">文件</span>
           <button id="duplicates" aria-pressed="true">重复文件</button>
+          <button id="installers" aria-pressed="false">安装包</button>
+          <button id="archives" aria-pressed="false">压缩包与镜像</button>
+          <button id="residuals" aria-pressed="false">疑似残留</button>
+          <span class="tab-group-sep" aria-hidden="true"></span>
+          <span class="tab-group-label">开发与 AI</span>
           <button id="projects" aria-pressed="false">项目清理</button>
           <button id="worktrees" aria-pressed="false">Git 工作树</button>
           <button id="aimodels" aria-pressed="false">AI 模型</button>
           <button id="docker" aria-pressed="false">容器镜像</button>
           <button id="idecaches" aria-pressed="false">IDE 与代理</button>
           <button id="toolchains" aria-pressed="false">工具链</button>
-          <button id="appcaches" aria-pressed="false">浏览器与通讯</button>
-          <button id="installers" aria-pressed="false">安装包</button>
           <button id="xcode" aria-pressed="false" hidden>Xcode</button>
-          <button id="residuals" aria-pressed="false">疑似残留</button>
+          <span class="tab-group-sep" aria-hidden="true"></span>
+          <span class="tab-group-label">系统与趋势</span>
+          <button id="appcaches" aria-pressed="false">浏览器与通讯</button>
           <button id="history" aria-pressed="false">空间趋势</button>
         </div>
       </div>
@@ -426,12 +457,29 @@
           <option value="icloud">iCloud 本地副本</option>
         </select>
         <select id="trendMode" aria-label="空间趋势统计范围" hidden>
-          <option value="volume">磁盘容量</option><option value="folders">目录变化</option>
+          <option value="volume">磁盘容量</option><option value="timeline">多快照时间轴对比</option>
+          <option value="folders">目录变化</option>
           <option value="apps">应用变化</option><option value="projects">项目产物变化</option>
           <option value="hidden" id="trendHidden" hidden>隐形空间诊断</option>
         </select>
         <button id="recordSpace" class="primary" hidden>记录当前容量</button>
+        <button id="takeTimelineBtn" class="primary" hidden>记录目录快照</button>
         <button id="growthAction" class="primary" hidden>记录基准…</button>
+      </div>
+      <div id="timelineBar" class="timeline-bar" hidden>
+        <label>基准快照 <select id="timelineFrom"></select></label>
+        <span>→</span>
+        <label>对比快照 <select id="timelineTo"></select></label>
+        <span id="timelineSummary" class="note"></span>
+      </div>
+      <div id="insightFilterBar" class="insight-filter-bar" hidden>
+        <div class="search"><i class="i-search"></i><input id="insightSearch" type="search" placeholder="筛选名称、路径或分类…" aria-label="筛选结果"></div>
+        <select id="insightSort" aria-label="排序方式">
+          <option value="bytes">按大小降序</option>
+          <option value="time">按最近修改</option>
+          <option value="name">按名称</option>
+        </select>
+        <button id="insightSelectAll" class="subtle">全选可核对项</button>
       </div>
       <div class="where" id="insightScope"></div>
       <div id="growthBar" hidden>
@@ -463,6 +511,7 @@
         <button id="reviewAppCaches" class="primary" hidden disabled>核对缓存…</button>
         <button id="evictICloud" class="subtle" hidden disabled>释放本地副本…</button>
         <button id="reviewInstallers" class="primary" hidden disabled>核对安装包…</button>
+        <button id="reviewArchives" class="primary" hidden disabled>核对压缩包…</button>
         <button id="reviewXcode" class="primary" hidden disabled>核对目录…</button>
         <button id="reviewContainers" class="primary" hidden disabled>核对清理…</button>
         <button id="reviewResiduals" class="primary" hidden disabled>核对残留…</button>
@@ -757,6 +806,27 @@
     <form method="dialog">
       <button type="button" id="clearLedgerDlgBtn" class="subtle">清空账单…</button>
       <button class="primary" id="closeLedgerBtn" autofocus>完成</button>
+    </form>
+  </dialog>
+  <dialog id="presetDialog" aria-labelledby="presetDlgTitle">
+    <h2 id="presetDlgTitle">新建自定义清理方案</h2>
+    <p class="note">勾选常用检查模块，保存后可在「空间体检」顶部一键组合查看。</p>
+    <input id="presetNameInput" class="modal-input" type="text" maxlength="40" placeholder="方案名称，例如：发版前整理" aria-label="方案名称">
+    <div id="presetChecks" class="preset-checks"></div>
+    <form method="dialog">
+      <button class="subtle">取消</button>
+      <button type="button" id="savePresetBtn" class="primary">保存方案</button>
+    </form>
+  </dialog>
+  <dialog id="updateDialog" aria-labelledby="updateDlgTitle">
+    <h2 id="updateDlgTitle">发现新版本</h2>
+    <p class="note" id="updateDlgMeta"></p>
+    <pre id="updateDlgNotes" class="update-notes"></pre>
+    <p class="note" id="updateDlgProgress"></p>
+    <form method="dialog">
+      <button type="button" id="updateOpenWebBtn" class="subtle">在浏览器查看 Releases</button>
+      <button type="button" id="updateDownloadBtn" class="primary">校验下载安装包 (SHA-256)</button>
+      <button class="subtle">关闭</button>
     </form>
   </dialog>
   <dialog id="paletteDialog" aria-label="快速跳转">

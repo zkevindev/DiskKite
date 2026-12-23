@@ -197,10 +197,12 @@ function renderSpaceChart(query) {
   $("typeWheel").replaceChildren();
   ranking.replaceChildren();
   ranking.scrollTop = 0;
-  const scope = types ? "文件占用分布" : (query ? "匹配项" : breakdown.app ? "关联位置" : "当前层级") + " · " + format(total);
+  const crumb = !types && breakdown.path ? shorten(breakdown.path) : "";
+  const scope = types ? "文件占用分布" : (query ? "匹配项" : breakdown.app ? "关联位置" : crumb || "当前层级") + " · " + format(total);
   $("chartScope").textContent = scope + (breakdown.warnings ? " · 统计不完整" : "");
+  $("chartScope").title = breakdown.path || "";
   const hint = types ? "按扩展名归类，含子目录。点击类型查看占用最大的 10 个文件。" :
-    "点击文件夹进入下一级，点击文件在" + fileManager + "中定位。";
+    "点击文件夹进入下一级，点击文件在" + fileManager + "中定位" + (mac ? "；悬停文件按空格键 Quick Look 预览。" : "。");
   function describe(entry) {
     if (types) {
       $("wheelName").textContent = entry ? entry.name : "全部文件";
@@ -261,6 +263,10 @@ function renderSpaceChart(query) {
     if (!types) {
       mark.title = rank.title;
       mark.setAttribute("aria-label",label);
+      if (!entry.folder && !entry.more && entry.path && typeof attachQuickLook === "function") {
+        attachQuickLook(mark, entry.path);
+        attachQuickLook(rank, entry.path);
+      }
     }
     const highlight = active => {
       if (!active && activeRank !== rank) return;

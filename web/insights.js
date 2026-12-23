@@ -1,12 +1,59 @@
 let insightMode = "duplicates";
 let duplicateRoot = "";
 let worktreeRoot = "";
-const insightModes = ["duplicates", "projects", "worktrees", "aimodels", "docker", "idecaches", "toolchains", "appcaches", "installers", "xcode", "residuals", "history"];
+const insightModes = ["duplicates", "installers", "archives", "residuals", "projects", "worktrees", "aimodels", "docker", "idecaches", "toolchains", "xcode", "appcaches", "history"];
 const viewingHidden = () => insightMode === "history" && $("trendMode").value === "hidden";
+const viewingTimeline = () => insightMode === "history" && $("trendMode").value === "timeline";
+const filterableModes = new Set(["projects", "worktrees", "aimodels", "docker", "idecaches", "toolchains", "appcaches", "installers", "archives", "xcode", "residuals"]);
+
+function applyInsightFilterAndSort() {
+  const list = $("insightRows");
+  if (!list || !filterableModes.has(insightMode)) return;
+  const q = ($("insightSearch")?.value || "").trim().toLowerCase();
+  const sortBy = $("insightSort")?.value || "bytes";
+  const rows = Array.from(list.children).filter(el => el.classList.contains("row"));
+  if (!rows.length) return;
+  const parseBytes = el => {
+    if (el.dataset.sortBytes) return Number(el.dataset.sortBytes);
+    const t = el.querySelector(".value")?.textContent?.trim() || "";
+    const m = t.match(/^([\d.]+)\s*(B|KiB|MiB|GiB|TiB|KB|MB|GB|TB)$/i);
+    if (!m) return 0;
+    const mult = {b:1, kib:1024, kb:1e3, mib:1024**2, mb:1e6, gib:1024**3, gb:1e9, tib:1024**4, tb:1e12}[m[2].toLowerCase()] || 1;
+    return parseFloat(m[1]) * mult;
+  };
+  const parseTime = el => {
+    if (el.dataset.sortTime) return Number(el.dataset.sortTime);
+    const t = el.querySelector("time, .updated")?.textContent?.trim() || "";
+    const parsed = Date.parse(t.replace("今天", new Date().toISOString().slice(0, 10)));
+    return Number.isNaN(parsed) ? 0 : parsed;
+  };
+  const parseName = el => (el.dataset.sortName || el.querySelector(".name")?.textContent || el.textContent || "").toLowerCase();
+  rows.sort((a, b) => {
+    if (sortBy === "time") return parseTime(b) - parseTime(a);
+    if (sortBy === "name") return parseName(a).localeCompare(parseName(b));
+    return parseBytes(b) - parseBytes(a);
+  });
+  let shown = 0;
+  for (const row of rows) {
+    const match = !q || row.textContent.toLowerCase().includes(q) || (row.title || "").toLowerCase().includes(q);
+    row.hidden = !match;
+    if (match) shown++;
+    list.append(row);
+  }
+  const hasChecks = rows.some(r => !r.hidden && r.querySelector("input[type=checkbox]"));
+  $("insightSelectAll").hidden = !hasChecks;
+}
+
+function tagRowSort(row, bytes, time, name) {
+  row.dataset.sortBytes = String(bytes || 0);
+  row.dataset.sortTime = String(time || 0);
+  row.dataset.sortName = String(name || "");
+  return row;
+}
 
 function setInsightBusy(active) {
-  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "duplicateMinimum", "recordSpace", "chooseProjects", "projectOnly", "xcodeOnly", "dockerOnly", "ideOnly", "toolchainOnly", "appCacheGroup"]) {
-    $(id).disabled = active;
+  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "duplicateMinimum", "recordSpace", "takeTimelineBtn", "timelineFrom", "timelineTo", "chooseProjects", "projectOnly", "xcodeOnly", "dockerOnly", "ideOnly", "toolchainOnly", "appCacheGroup", "insightSearch", "insightSort", "insightSelectAll"]) {
+    if ($(id)) $(id).disabled = active;
   }
   for (const button of $("projectAges").children) button.disabled = active;
   for (const button of $("xcodeAges").children) button.disabled = active;
@@ -17,6 +64,7 @@ function setInsightBusy(active) {
   $("reviewAppCaches").disabled = active || !appCacheTrashChecks.size || appCacheTrashChecks.size > 15;
   $("evictICloud").disabled = active || !appCacheEvictChecks.size || appCacheEvictChecks.size > 20;
   $("reviewInstallers").disabled = active || !installerChecks.size || installerChecks.size > 30;
+  $("reviewArchives").disabled = active || !archiveChecks.size || archiveChecks.size > 30;
   $("reviewXcode").disabled = active || !xcodeChecks.size || xcodeChecks.size > 10;
   $("reviewContainers").disabled = active || !containerChecks.size || containerChecks.size > 20;
   $("reviewResiduals").disabled = active || !residualChecks.size || residualChecks.size > 10;
@@ -35,6 +83,10 @@ function openInsight(mode) {
   if (busy) return;
   insightMode = mode;
   $("excludeButton").hidden = mode !== "duplicates";
+  $("insightSearch").value = "";
+  $("insightSort").value = "bytes";
+  $("insightFilterBar").hidden = !filterableModes.has(mode);
+  $("timelineBar").hidden = !viewingTimeline();
   resetCopies();
   resetProjects();
   resetAI();
@@ -42,6 +94,7 @@ function openInsight(mode) {
   resetToolchains();
   resetAppCaches();
   resetInstallers();
+  resetArchives();
   resetXcode();
   resetContainers();
   resetResiduals();
@@ -55,11 +108,13 @@ function openInsight(mode) {
   $("appCacheGroup").hidden = $("reviewAppCaches").hidden = mode !== "appcaches";
   $("evictICloud").hidden = mode !== "appcaches" || !mac;
   $("reviewInstallers").hidden = mode !== "installers";
+  $("reviewArchives").hidden = mode !== "archives";
   $("xcodeTools").hidden = $("reviewXcode").hidden = mode !== "xcode";
   $("dockerTools").hidden = $("reviewContainers").hidden = mode !== "docker";
   $("reviewResiduals").hidden = mode !== "residuals";
   $("trendMode").hidden = mode !== "history";
-  $("recordSpace").hidden = mode !== "history" || trackingGrowth() || viewingHidden();
+  $("recordSpace").hidden = mode !== "history" || trackingGrowth() || viewingHidden() || viewingTimeline();
+  $("takeTimelineBtn").hidden = !viewingTimeline();
   $("growthAction").hidden = !trackingGrowth();
   $("growthBar").hidden = $("growthReset").hidden = $("growthClear").hidden = true;
   $("insightNote").textContent = {
@@ -72,10 +127,13 @@ function openInsight(mode) {
     toolchains: "识别 nvm/fnm/Volta、pyenv/uv/Conda、rustup、rbenv、Go SDK、mise/asdf 与 Homebrew 旧版本。当前激活/默认版本自动锁定保护。",
     appcaches: "识别 Chrome/Arc/Edge/Brave/Firefox 浏览器缓存、微信/Slack/Discord/Telegram 缓存、系统日志/崩溃报告与 iCloud Drive 本地大副本（支持仅释放本地副本）。",
     installers: "扫描下载、桌面与文稿目录中的 .dmg / .pkg / .iso / .xip 等遗留安装包。已挂载镜像自动保护，支持空格键 Quick Look 预览。",
+    archives: "扫描下载、桌面与文稿中「已存在同名解压目录」的压缩包，并只读诊断虚拟机与容器大磁盘镜像（.vmdk / .qcow2 / .vhdx / .pvm / .utm）。",
     xcode: "识别 DerivedData、归档、设备调试符号与模拟器缓存。移到废纸篓后可恢复，请先退出 Xcode 与模拟器。",
     residuals: "仅列出未匹配到安装记录且至少 30 天未修改的缓存/日志目录。勾选核对后移到系统回收站，清倒前可恢复。",
     history: viewingHidden()
       ? "只读诊断 APFS 可清除空间、本地快照、iOS 备份与废纸篓占用，不修改系统快照或备份。"
+      : viewingTimeline()
+      ? "可随时记录或由定时守护自动留档目录快照，任选两次快照对比期间增长最多的目录。"
       : "仅在点击「记录当前容量」时保存时间、总容量和可用空间。最近 90 条记录保存在本机 ~/.diskkite/space.json。"
   }[mode];
   if (mode === "worktrees" && !worktreeRoot) {
@@ -352,6 +410,7 @@ async function loadInsight(save = false) {
   resetToolchains();
   resetAppCaches();
   resetInstallers();
+  resetArchives();
   resetXcode();
   resetContainers();
   resetResiduals();
@@ -363,12 +422,14 @@ async function loadInsight(save = false) {
   const duplicates = insightMode === "duplicates";
   const history = insightMode === "history";
   const hidden = viewingHidden();
+  const timeline = viewingTimeline();
   const aimodels = insightMode === "aimodels";
   const docker = insightMode === "docker";
   const idecaches = insightMode === "idecaches";
   const toolchains = insightMode === "toolchains";
   const appcaches = insightMode === "appcaches";
   const installers = insightMode === "installers";
+  const archives = insightMode === "archives";
   const xcode = insightMode === "xcode";
   if (duplicates && !duplicateRoot) return openInsight(insightMode);
   const source = mac ? "应用缓存和日志" : separator === "\\" ? "Windows 应用包数据" : "Flatpak 数据";
@@ -381,8 +442,10 @@ async function loadInsight(save = false) {
     toolchains ? "自动扫描 nvm / fnm / Volta、pyenv / uv / Conda、rustup、rbenv、Go SDK、mise / asdf 与 Homebrew Cellar" :
     appcaches ? "扫描主流浏览器、微信/Slack/Discord/Telegram 缓存、系统日志/崩溃报告与 iCloud 本地大副本" :
     installers ? "扫描 ~/Downloads、~/Desktop、~/Documents（两层内）中的 .dmg / .pkg / .iso / .xip 安装包" :
+    archives ? "扫描 ~/Downloads、~/Desktop、~/Documents 中同级已解压的压缩包，并只读识别大型虚拟机磁盘镜像" :
     xcode ? "~/Library/Developer/Xcode 与 CoreSimulator（跳过已在安全清理中管理的 ModuleCache）" :
     hidden ? $("volumeName").textContent + " · 排查删除文件后可用空间未立即增加的原因" :
+    timeline ? "任选两次历史目录快照，精确对比期间空间暴涨来源（支持由定时守护自动留档）" :
     history ? $("volumeName").textContent + " · 折线按记录顺序从左到右，明细按最新优先" :
     source + " · 未匹配到已安装应用，且至少 30 天未修改";
   $("insightSummary").textContent = "正在读取…";
@@ -390,8 +453,9 @@ async function loadInsight(save = false) {
   const list = $("insightRows");
   list.replaceChildren();
   list.scrollTop = 0;
-  if (!history || hidden) pendingScan = new AbortController();
+  if (!history || hidden || timeline) pendingScan = new AbortController();
   const busyLabel = hidden ? "诊断隐形空间…" :
+    timeline ? "读取时间轴快照…" :
     history ? "读取容量…" :
     worktrees ? "核对工作树…" :
     projects ? "正在检查项目…" :
@@ -401,6 +465,7 @@ async function loadInsight(save = false) {
     toolchains ? "扫描工具链历史版本…" :
     appcaches ? "扫描浏览器、通讯与云盘缓存…" :
     installers ? "扫描遗留安装包…" :
+    archives ? "扫描已解压压缩包与虚拟磁盘…" :
     xcode ? "扫描 Xcode 占用…" :
     duplicates ? "正在查重…" : "核对应用…";
   setBusy(true, busyLabel);
@@ -409,6 +474,8 @@ async function loadInsight(save = false) {
       const result = await window.mygo.callWith("Disk.HiddenSpace", [], {signal: pendingScan.signal});
       showHiddenSpace(result);
       if (result.warnings) showError("有 " + result.warnings + " 项系统信息未能完整读取。");
+    } else if (timeline) {
+      await loadTimelineView();
     } else if (history) {
       showHistory(await call(save ? "RecordSpace" : "SpaceHistory"));
       await call("Volume").then(showVolume).catch(showError);
@@ -421,6 +488,7 @@ async function loadInsight(save = false) {
         toolchains ? "Disk.Toolchains" :
         appcaches ? "Disk.AppCaches" :
         installers ? "Disk.Installers" :
+        archives ? "Disk.ArchivesAndVMs" :
         xcode ? "Disk.XcodeStorage" :
         duplicates ? "Disk.DuplicateFiles" : "Disk.ReviewResiduals";
       const args = projects ? [projectDays] :
@@ -435,9 +503,11 @@ async function loadInsight(save = false) {
       else if (toolchains) showToolchains(result);
       else if (appcaches) showAppCaches(result);
       else if (installers) showInstallers(result);
+      else if (archives) showArchives(result);
       else if (xcode) showXcode(result);
       else if (duplicates) showDuplicates(result);
       else showResiduals(result);
+      applyInsightFilterAndSort();
       if (result.warnings) showError("有 " + result.warnings + " 项无法核实，结果可能不完整。");
     }
   } catch (error) {
@@ -1587,6 +1657,192 @@ $("reviewInstallers").onclick = () => {
       showTrashReceipt("遗留安装包清理结果", result, "已移到系统回收站");
     }
   });
+};
+
+// --- Unpacked Redundant Archives & VM Disk Images ---
+const archiveChecks = new Map();
+
+function resetArchives() {
+  archiveChecks.clear();
+  $("reviewArchives").disabled = true;
+}
+
+function updateArchiveCount() {
+  const count = archiveChecks.size;
+  const bytes = Array.from(archiveChecks.values()).reduce((sum, item) => sum + item.bytes, 0);
+  $("copyCount").textContent = count > 30 ? "每次最多移入 30 个压缩包，请减少勾选" :
+    count ? "已选 " + count + " 个已解压压缩包 · " + format(bytes) : "";
+  $("reviewArchives").disabled = busy || !count || count > 30;
+}
+
+function showArchives(report) {
+  archiveChecks.clear();
+  updateArchiveCount();
+  const ready = report.items.filter(item => item.id).length;
+  $("insightSummary").textContent = report.items.length + " 项 · 共 " + format(report.bytes);
+  $("insightDetail").textContent = "已解压压缩包 " + ready + " 个 · " + format(report.eligibleBytes);
+  const list = $("insightRows");
+  list.replaceChildren();
+  if (!report.items.length) {
+    return placeholder("insightRows", "未发现同级已有解压目录的压缩包（≥ 5 MiB），也未发现大型虚拟磁盘镜像。");
+  }
+  for (const item of report.items) {
+    const row = tagRowSort(element("div", "row projectRow"), item.bytes, item.modifiedAt, item.name);
+    if (item.id) {
+      const check = element("input");
+      check.type = "checkbox";
+      check.setAttribute("aria-label", "选择 " + item.name);
+      check.onchange = () => {
+        if (check.checked) archiveChecks.set(item.id, item);
+        else archiveChecks.delete(item.id);
+        updateArchiveCount();
+      };
+      row.append(check);
+    } else {
+      row.append(element("i", "i-lock"));
+    }
+    const text = element("div", "identity");
+    const nameLine = element("span", "name");
+    nameLine.append(element("span", "tagPill", item.kind === "vm" ? "虚拟磁盘" : "已解压压缩包"), item.name);
+    text.append(nameLine, element("span", "path", item.detail || shorten(item.path)));
+    text.title = item.path + (item.detail ? "\n" + item.detail : "");
+    const meta = element("div", "projectMeta");
+    meta.append(element("span", item.id ? "ready" : "", localizeReason(item.reason)), element("time", "", dateTime(item.modifiedAt)));
+    row.append(text, meta, element("span", "value", format(item.bytes)));
+    if (item.command) {
+      const copyBtn = element("button", "subtle cmdCopy", "复制指引");
+      copyBtn.onclick = () => {
+        navigator.clipboard?.writeText(item.command);
+        copyBtn.textContent = "已复制";
+        setTimeout(() => { copyBtn.textContent = "复制指引"; }, 1600);
+      };
+      row.append(copyBtn);
+    }
+    if (mac && item.kind === "archive") {
+      attachQuickLook(row, item.path);
+      row.append(quickLookButton(item.path));
+    }
+    row.append(revealButton(item.path));
+    list.append(row);
+  }
+}
+
+$("reviewArchives").onclick = () => {
+  if (busy || !archiveChecks.size || archiveChecks.size > 30) return;
+  openReviewModal({
+    title: "核对 " + archiveChecks.size + " 个已解压压缩包",
+    intro: "这些压缩包同级已存在同名解压目录。仅移走压缩包本身，不触碰解压后的目录。",
+    foot: "移到系统回收站，清倒前可恢复。",
+    button: "移到系统回收站…",
+    lines: Array.from(archiveChecks.values(), item => item.name + "　" + format(item.bytes) + " · " + item.path),
+    onConfirm: async () => {
+      setBusy(true, "核对并移入系统回收站…");
+      let result;
+      try {
+        result = await call("TrashArchives", Array.from(archiveChecks.keys()));
+      } catch (error) {
+        setBusy(false);
+        await loadInsight();
+        showError(error);
+        return;
+      }
+      setBusy(false);
+      if (result.cancelled) return;
+      invalidateReports();
+      await loadInsight();
+      showTrashReceipt("已解压压缩包清理结果", result, "已移到系统回收站");
+    }
+  });
+};
+
+// --- Multi-Snapshot Timeline Comparison ---
+let timelineSnaps = [];
+
+async function loadTimelineView() {
+  timelineSnaps = await call("TimelineSnapshots");
+  const fromSel = $("timelineFrom");
+  const toSel = $("timelineTo");
+  fromSel.replaceChildren();
+  toSel.replaceChildren();
+  if (timelineSnaps.length < 2) {
+    $("timelineBar").hidden = true;
+    $("insightSummary").textContent = "已保存 " + timelineSnaps.length + " 份目录快照";
+    $("insightDetail").textContent = "至少需要 2 份快照才可对比";
+    return placeholder("insightRows", timelineSnaps.length === 1
+      ? "已保存 1 份快照（" + dateTime(timelineSnaps[0].at, true) + "）。过一段时间后点击「记录目录快照」（或开启定时守护）即可对比期间暴涨的目录。"
+      : "点击上方「记录目录快照」建立第一份目录快照；开启设置页定时守护后也会自动按周期留档。");
+  }
+  $("timelineBar").hidden = false;
+  for (const s of timelineSnaps) {
+    const label = dateTime(s.at) + " · " + s.label + " (可用 " + format(s.available) + ")";
+    fromSel.add(new Option(label, s.id));
+    toSel.add(new Option(label, s.id));
+  }
+  toSel.selectedIndex = 0;
+  fromSel.selectedIndex = Math.min(1, timelineSnaps.length - 1);
+  await renderTimelineDiff();
+}
+
+async function renderTimelineDiff() {
+  const fromID = $("timelineFrom").value;
+  const toID = $("timelineTo").value;
+  if (!fromID || !toID || fromID === toID) {
+    $("timelineSummary").textContent = "请选择两份不同的快照";
+    return placeholder("insightRows", "请选择两份不同时间的快照进行对比。");
+  }
+  const diff = await call("CompareTimeline", fromID, toID);
+  $("timelineSummary").textContent = "可用空间变化 " + spaceDelta(diff.freeDelta) + " · 目录净变化 " + spaceDelta(diff.netDelta);
+  $("insightSummary").textContent = "变化目录 " + diff.items.length + " 个 · 增长 Top " + diff.topGrown.length;
+  $("insightDetail").textContent = dateTime(diff.from.at) + " → " + dateTime(diff.to.at);
+  const list = $("insightRows");
+  list.replaceChildren();
+  if (!diff.items.length) {
+    return placeholder("insightRows", "两份快照之间各目录占用没有显著变化。");
+  }
+  for (const item of diff.items) {
+    const row = element("div", "row");
+    const text = element("div", "identity");
+    text.append(element("span", "name", item.name), element("span", "path", shorten(item.path) + " · " + format(item.before) + " → " + format(item.after)));
+    text.title = item.path;
+    const deltaEl = element("span", "delta " + (item.delta > 0 ? "loss" : "gain"), spaceDelta(item.delta));
+    row.append(text, element("span", "value", format(item.after)), deltaEl, revealButton(item.path));
+    list.append(row);
+  }
+}
+
+$("timelineFrom").onchange = () => renderTimelineDiff().catch(showError);
+$("timelineTo").onchange = () => renderTimelineDiff().catch(showError);
+$("takeTimelineBtn").onclick = async () => {
+  if (busy) return;
+  setBusy(true, "正在记录目录快照…");
+  try {
+    await call("TakeTimelineSnapshot", "手动快照");
+  } catch (err) {
+    setBusy(false);
+    showError(err);
+    return;
+  }
+  setBusy(false);
+  return loadInsight();
+};
+
+// Unified live filter, sort, and select-all for Deep Analysis lists
+$("insightSearch").oninput = () => applyInsightFilterAndSort();
+$("insightSort").onchange = () => applyInsightFilterAndSort();
+$("insightSelectAll").onclick = () => {
+  const boxes = Array.from($("insightRows").querySelectorAll(".row:not([hidden]) input[type=checkbox]"));
+  if (!boxes.length) return;
+  const allChecked = boxes.every(b => b.checked);
+  const limit = 15;
+  let picked = 0;
+  for (const b of boxes) {
+    const next = !allChecked && picked < limit;
+    if (b.checked !== next) {
+      b.checked = next;
+      b.dispatchEvent(new Event("change"));
+    }
+    if (next) picked++;
+  }
 };
 
 initSpaceChart();

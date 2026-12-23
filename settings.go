@@ -24,6 +24,8 @@ type Settings struct {
 	Unit             string `json:"unit"`
 	StartView        string `json:"startView"`
 	AutoCheckUpdates bool   `json:"autoCheckUpdates"`
+	ShowMenuBar      bool   `json:"showMenuBar"`
+	CloseToTray      bool   `json:"closeToTray"`
 	DeveloperDays    int    `json:"developerDays"`
 	ProjectDays      int    `json:"projectDays"`
 	LargeMinMiB      int    `json:"largeMinMiB"`
@@ -48,6 +50,8 @@ func defaultSettings() Settings {
 		Unit:             "binary",
 		StartView:        "checkup",
 		AutoCheckUpdates: true,
+		ShowMenuBar:      true,
+		CloseToTray:      false,
 		DeveloperDays:    7,
 		ProjectDays:      30,
 		LargeMinMiB:      100,
@@ -158,14 +162,22 @@ func (d *Disk) Settings() (Settings, error) {
 
 func (d *Disk) SaveSettings(s Settings) (Settings, error) {
 	settingsMu.Lock()
-	defer settingsMu.Unlock()
-	return writeSettingsFile(d.home, s)
+	saved, err := writeSettingsFile(d.home, s)
+	settingsMu.Unlock()
+	if err == nil {
+		applyTraySettings(d, saved)
+	}
+	return saved, err
 }
 
 func (d *Disk) ResetSettings() (Settings, error) {
 	settingsMu.Lock()
-	defer settingsMu.Unlock()
-	return writeSettingsFile(d.home, defaultSettings())
+	saved, err := writeSettingsFile(d.home, defaultSettings())
+	settingsMu.Unlock()
+	if err == nil {
+		applyTraySettings(d, saved)
+	}
+	return saved, err
 }
 
 func (d *Disk) LocalData(ctx context.Context) (LocalDataStatus, error) {

@@ -44,6 +44,7 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 | `--toolchains` | 只读列出 nvm/fnm/Volta、pyenv/uv/Conda、rustup、rbenv、Go SDK、mise/asdf 与 Homebrew 旧版本 |
 | `--app-caches` | 只读列出浏览器缓存、通讯软件缓存、用户日志/崩溃报告与 iCloud Drive 本地大副本 |
 | `--installers` | 只读列出下载、桌面与文稿目录中的遗留 `.dmg`/`.pkg`/`.iso`/`.xip` 等安装包 |
+| `--archives` | 只读列出已存在同名解压目录的冗余压缩包与大型虚拟机磁盘镜像 |
 | `--status` | 只读输出实时系统健康状态（CPU 负载、内存压力、磁盘、电池健康与用户 LaunchAgents） |
 | `--ledger` | 只读输出 `~/.diskkite/ledger.jsonl` 中的清理历史账单与累计释放空间 |
 | `--guard` | 记录一次轻量空间快照并检查低空间（`--low-gib`）与异常增长（`--spike-gib`）阈值 |

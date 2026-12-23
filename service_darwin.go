@@ -27,6 +27,7 @@ type Disk struct {
 	toolchains       toolchainState
 	appCaches        appCacheState
 	installers       installerState
+	archives         archiveState
 	sysHealth        sysHealthState
 	volumes          volumeState
 	growthPaths      map[string]bool

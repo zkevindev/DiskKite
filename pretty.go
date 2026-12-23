@@ -107,6 +107,18 @@ func printPretty(w io.Writer, report any) bool {
 		}
 		return true
 
+	case ArchiveReport:
+		fmt.Fprintf(tw, "DiskKite Unpacked Archives & VM Disks (%d items, reclaimable %s / total %s)\n\n", len(r.Items), formatPrettyBytes(r.EligibleBytes), formatPrettyBytes(r.Bytes))
+		fmt.Fprintln(tw, "KIND\tNAME\tSIZE\tSTATUS\tPATH")
+		for _, item := range r.Items {
+			state := "readonly"
+			if item.Eligible {
+				state = "eligible"
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", item.Kind, item.Name, formatPrettyBytes(item.Bytes), state, item.Path)
+		}
+		return true
+
 	case IDECacheReport:
 		fmt.Fprintf(tw, "DiskKite IDE & AI Agent Caches (%d items, reclaimable %s / total %s)\n\n", len(r.Items), formatPrettyBytes(r.EligibleBytes), formatPrettyBytes(r.Bytes))
 		fmt.Fprintln(tw, "CATEGORY\tNAME\tSIZE\tSTATUS\tPATH")

@@ -54,7 +54,7 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		cat      CheckupCategory
 		warnings int
 	}
-	slots := make([]slot, 11)
+	slots := make([]slot, 12)
 	var wg sync.WaitGroup
 
 	// 0: Developer caches (7-day actionable)
@@ -373,6 +373,36 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 				TargetView: "insights", TargetMode: "installers",
 				ActionableBytes: r.EligibleBytes, TotalBytes: r.Bytes,
 				Count: ready, ActionLabel: "去核对安装包",
+			},
+		}
+	}()
+
+	// 11: Unpacked redundant archives & VM disk images
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		r, _, err := scanArchivesAndVMs(ctx, d.home, d.protectedChecker())
+		if err != nil {
+			slots[11].warnings = 1
+			return
+		}
+		ready := 0
+		for _, item := range r.Items {
+			if item.Eligible {
+				ready++
+			}
+		}
+		sub := "未发现已解压的冗余压缩包或大型虚拟磁盘镜像"
+		if len(r.Items) > 0 {
+			sub = fmt.Sprintf("共 %d 项 · 其中 %d 个已解压压缩包可核对移入回收站", len(r.Items), ready)
+		}
+		slots[11] = slot{
+			ok: true, warnings: r.Warnings,
+			cat: CheckupCategory{
+				Key: "archives", Title: "已解压压缩包与镜像", Subtitle: sub,
+				TargetView: "insights", TargetMode: "archives",
+				ActionableBytes: r.EligibleBytes, TotalBytes: r.Bytes,
+				Count: ready, ActionLabel: "去核对压缩包",
 			},
 		}
 	}()

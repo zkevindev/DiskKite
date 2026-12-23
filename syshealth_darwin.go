@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -132,29 +133,39 @@ func parseDarwinBattery(ctx context.Context) SystemBattery {
 	}
 	ioregRaw := cmdLine(ctx, "/usr/sbin/ioreg", "-r", "-c", "AppleSmartBattery", "-d", "1")
 	if ioregRaw != "" {
-		var rawMax, designMax int
+		var nominalMax, rawMax, designMax, legacyMax int
 		for line := range strings.SplitSeq(ioregRaw, "\n") {
 			trim := strings.TrimSpace(line)
 			switch {
 			case strings.HasPrefix(trim, `"CycleCount" = `):
 				batt.Cycles, _ = strconv.Atoi(strings.TrimPrefix(trim, `"CycleCount" = `))
+			case strings.HasPrefix(trim, `"NominalChargeCapacity" = `):
+				nominalMax, _ = strconv.Atoi(strings.TrimPrefix(trim, `"NominalChargeCapacity" = `))
 			case strings.HasPrefix(trim, `"AppleRawMaxCapacity" = `):
 				rawMax, _ = strconv.Atoi(strings.TrimPrefix(trim, `"AppleRawMaxCapacity" = `))
 			case strings.HasPrefix(trim, `"DesignCapacity" = `):
 				designMax, _ = strconv.Atoi(strings.TrimPrefix(trim, `"DesignCapacity" = `))
-			case strings.HasPrefix(trim, `"MaxCapacity" = `) && batt.MaxCapacity == 0:
-				v, _ := strconv.Atoi(strings.TrimPrefix(trim, `"MaxCapacity" = `))
-				if v > 0 && v <= 100 {
-					batt.MaxCapacity = v
-				}
+			case strings.HasPrefix(trim, `"MaxCapacity" = `):
+				legacyMax, _ = strconv.Atoi(strings.TrimPrefix(trim, `"MaxCapacity" = `))
 			}
 		}
-		if batt.MaxCapacity == 0 && rawMax > 0 && designMax > 0 {
-			pct := rawMax * 100 / designMax
+		// On Apple Silicon, MaxCapacity is a normalized 0..100 charge scale, not health.
+		// Prefer NominalChargeCapacity / DesignCapacity (matching macOS Maximum Capacity),
+		// falling back to AppleRawMaxCapacity / DesignCapacity.
+		effectiveMax := nominalMax
+		if effectiveMax <= 0 {
+			effectiveMax = rawMax
+		}
+		if effectiveMax > 0 && designMax > 0 {
+			pct := int(math.Round(float64(effectiveMax) * 100 / float64(designMax)))
 			if pct > 100 {
 				pct = 100
 			}
-			batt.MaxCapacity = pct
+			if pct > 0 {
+				batt.MaxCapacity = pct
+			}
+		} else if legacyMax > 0 && legacyMax < 100 {
+			batt.MaxCapacity = legacyMax
 		}
 	}
 	return batt

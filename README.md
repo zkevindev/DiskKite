@@ -27,7 +27,7 @@ DiskKite 是一款面向日常用户与开发者的跨平台桌面磁盘空间�
 
 ## 下载安装
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)，或直接下载 **v1.22.0**。安装发行包无需 Go、Xcode 或 Node.js。
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)，或直接下载 **v1.23.0**。安装发行包无需 Go、Xcode 或 Node.js。
 
 macOS 也支持通过 Homebrew Cask 安装与升级：
 
@@ -70,6 +70,7 @@ brew install --cask zkevindev/diskkite/diskkite
 | 历史 Node / Python / Rust / Go 版本占了多少？ | 深度分析 → 工具链 | 扫描 nvm/fnm/Volta、pyenv/uv/Conda、rustup、rbenv、Go SDK、mise/asdf 与 Homebrew 旧版本，自动保护当前激活版本 |
 | 浏览器、微信/Slack、日志或 iCloud 本地大文件？ | 深度分析 → 浏览器与通讯 | 分类清理浏览器与通讯软件缓存、崩溃日志，并支持 macOS iCloud 本地大副本仅释放本地块（保留云端） |
 | 下载目录里有哪些用完忘删的 .dmg / .pkg？ | 深度分析 → 安装包 | 扫描下载、桌面与文稿中的遗留安装包，自动保护已挂载镜像，支持空格键 Quick Look 预览 |
+| 哪些压缩包早已解压，或虚拟机镜像占了多大？ | 深度分析 → 压缩包与镜像 | 识别同级已有解压目录的 `.zip`/`.tar.gz`/`.7z` 冗余压缩包，并只读诊断 `.vmdk`/`.qcow2`/`.vhdx`/`.pvm`/`.utm` 虚拟磁盘 |
 | Xcode 衍生数据、归档和设备符号占了多少？ | 深度分析 → Xcode（macOS） | 按全部 / 30 / 90 天筛选 DerivedData、Archives、DeviceSupport 和模拟器缓存，移到废纸篓 |
 | 哪些 Git 工作树还占着空间？ | 深度分析 → Git 工作树 | 支持单仓库或整个代码工作区扫描，展示忽略目录明细，移除干净工作树或失效登记 |
 | 旧项目的依赖和构建产物占了多少？ | 深度分析 → 项目清理 | 筛选 `node_modules`、`.next`、`.turbo`、`.venv`/`venv`、`Pods`、`.build`、`target`、`build` 等现代产物 |
@@ -191,10 +192,10 @@ Windows 和 Linux 的「空间分析」以及三平台的自选目录、外接�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/DiskKite-1.22.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.22.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.0/DiskKite-1.23.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.0/DiskKite-1.23.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.0/DiskKite-1.23.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.0/DiskKite-1.23.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.0/DiskKite-1.23.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.0/DiskKite-1.23.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.0/SHA256SUMS.txt

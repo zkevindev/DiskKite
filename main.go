@@ -88,6 +88,7 @@ func main() {
 	toolchains := flag.Bool("toolchains", false, "只读列出本机 nvm/fnm/pyenv/uv/rustup/Go/Homebrew 历史工具链版本")
 	appCaches := flag.Bool("app-caches", false, "只读列出浏览器、通讯软件缓存、用户日志与 iCloud 本地大副本")
 	installers := flag.Bool("installers", false, "只读列出下载、桌面与文稿目录中的遗留安装包（.dmg/.pkg/.iso 等）")
+	archives := flag.Bool("archives", false, "只读列出已解压的冗余压缩包与大型虚拟机磁盘镜像")
 	statusFlag := flag.Bool("status", false, "只读输出实时系统健康状态（CPU、内存、磁盘、电池与用户启动项）")
 	ledgerFlag := flag.Bool("ledger", false, "只读输出本机清理历史账单与累计释放空间")
 	guardFlag := flag.Bool("guard", false, "记录一次轻量空间快照并检查低空间/异常增长阈值（供 LaunchAgent 调用）")
@@ -108,7 +109,7 @@ func main() {
 	flag.Func("exclude", "排除名称或相对路径（--large、--duplicates，可重复）", func(s string) error { excludes = append(excludes, s); return nil })
 	flag.Parse()
 	commands := 0
-	for _, enabled := range []bool{*cacheScan, *checkup, *worktrees != "", *aiModels, *ideCaches, *toolchains, *appCaches, *installers, *statusFlag, *ledgerFlag, *guardFlag, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
+	for _, enabled := range []bool{*cacheScan, *checkup, *worktrees != "", *aiModels, *ideCaches, *toolchains, *appCaches, *installers, *archives, *statusFlag, *ledgerFlag, *guardFlag, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
 		if enabled {
 			commands++
 		}
@@ -217,6 +218,12 @@ func main() {
 				log.Fatal(homeErr)
 			}
 			report, _, err = scanInstallers(ctx, home, nil)
+		} else if *archives {
+			home, homeErr := os.UserHomeDir()
+			if homeErr != nil {
+				log.Fatal(homeErr)
+			}
+			report, _, err = scanArchivesAndVMs(ctx, home, nil)
 		} else if *xcode {
 			home, homeErr := os.UserHomeDir()
 			if homeErr != nil {
@@ -299,7 +306,11 @@ func main() {
 	mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
 		if disk.moving.Load() {
 			e.PreventDefault()
+			return
 		}
+		trayMu.Lock()
+		appQuitting = true
+		trayMu.Unlock()
 	})
 	mygo.Bind(disk)
 	mygo.App.WhenReady(func() {
@@ -317,11 +328,17 @@ func main() {
 		win.OnClose(func(e *mygo.CloseEvent) {
 			if disk.moving.Load() {
 				e.PreventDefault()
+				return
+			}
+			if shouldHideOnClose() {
+				e.PreventDefault()
+				win.Hide()
 			}
 		})
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
 		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript+"\n"+spaceScript+"\n"+growthScript+"\n"+i18nScript+"\n"+insightsScript).Replace(page)
 		win.Page().LoadHTML(html, "")
+		initTray(disk, win)
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

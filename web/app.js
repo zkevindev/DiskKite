@@ -16,7 +16,7 @@ let checkupReport;
 let volumesList = [];
 let activeVolumePath = "";
 let updateInfo = null;
-let appSettings = {language: "zh", theme: "system", unit: "binary", startView: "checkup", autoCheckUpdates: true, developerDays: 7, projectDays: 30, largeMinMiB: 100};
+let appSettings = {language: "zh", theme: "system", unit: "binary", startView: "checkup", autoCheckUpdates: true, showMenuBar: true, closeToTray: false, developerDays: 7, projectDays: 30, largeMinMiB: 100};
 let lastVolume = null;
 let folderPath = "";
 let byApp = false;
@@ -854,18 +854,109 @@ async function switchView(next) {
   }
 }
 
-const checkupIcons = {safe:"i-check", docker:"i-docker", aimodels:"i-ai", idecaches:"i-ide", toolchains:"i-cpu", appcaches:"i-globe", installers:"i-pkg", xcode:"i-xcode", residuals:"i-warn", bin:"i-trash", hidden:"i-radar"};
+const checkupIcons = {safe:"i-check", docker:"i-docker", aimodels:"i-ai", idecaches:"i-ide", toolchains:"i-cpu", appcaches:"i-globe", installers:"i-pkg", archives:"i-folder", xcode:"i-xcode", residuals:"i-warn", bin:"i-trash", hidden:"i-radar"};
+let presetsList = [];
+let activePresetID = "all";
+
+async function loadPresets() {
+  try {
+    presetsList = await call("Presets");
+  } catch { presetsList = []; }
+  renderPresetChips();
+}
+
+function renderPresetChips() {
+  const box = $("presetChips");
+  if (!box) return;
+  box.replaceChildren();
+  const makeChip = (id, label, removable = false) => {
+    const btn = element("button", "preset-chip");
+    btn.setAttribute("aria-pressed", String(activePresetID === id));
+    btn.append(document.createTextNode(label));
+    if (removable) {
+      const del = element("span", "preset-del", "✕");
+      del.title = tr("删除自定义方案", "Delete preset");
+      del.onclick = async e => {
+        e.stopPropagation();
+        try {
+          presetsList = await call("DeletePreset", id);
+          if (activePresetID === id) activePresetID = "all";
+          renderPresetChips();
+          if (checkupReport) renderCheckup(checkupReport);
+        } catch (err) { showError(err); }
+      };
+      btn.append(del);
+    }
+    btn.onclick = () => {
+      activePresetID = id;
+      renderPresetChips();
+      if (checkupReport) renderCheckup(checkupReport);
+    };
+    box.append(btn);
+  };
+  makeChip("all", tr("全部项目", "All Categories"));
+  for (const p of presetsList) {
+    makeChip(p.id, isEn() && p.nameEn ? p.nameEn : p.name, !p.builtIn);
+  }
+}
+
+$("addPresetBtn").onclick = () => {
+  $("presetNameInput").value = "";
+  const grid = $("presetChecks");
+  grid.replaceChildren();
+  const options = [
+    ["safe", tr("开发工具缓存", "Developer Caches")],
+    ["idecaches", tr("IDE 与 AI 代理", "IDE & AI Agents")],
+    ["toolchains", tr("历史工具链版本", "Runtime Toolchains")],
+    ["installers", tr("遗留安装包", "Leftover Installers")],
+    ["archives", tr("已解压压缩包与镜像", "Unpacked Archives & VMs")],
+    ["aimodels", tr("本地 AI 模型", "Local AI Models")],
+    ["docker", tr("容器与镜像", "Containers & Images")],
+    ["appcaches", tr("浏览器与通讯缓存", "Browser & Messengers")],
+    ["xcode", tr("Xcode 开发占用", "Xcode Storage")],
+    ["residuals", tr("疑似卸载残留", "Suspected Leftovers")]
+  ];
+  for (const [key, label] of options) {
+    const lbl = element("label");
+    const chk = element("input");
+    chk.type = "checkbox";
+    chk.value = key;
+    chk.checked = ["safe", "idecaches", "installers", "archives"].includes(key);
+    lbl.append(chk, document.createTextNode(label));
+    grid.append(lbl);
+  }
+  $("presetDialog").showModal();
+  $("presetNameInput").focus();
+};
+
+$("savePresetBtn").onclick = async () => {
+  const name = $("presetNameInput").value.trim();
+  const keys = Array.from($("presetChecks").querySelectorAll("input:checked"), i => i.value);
+  if (!name || !keys.length) return;
+  try {
+    presetsList = await call("SavePreset", name, "", keys);
+    activePresetID = presetsList[presetsList.length - 1]?.id || "all";
+    $("presetDialog").close();
+    renderPresetChips();
+    if (checkupReport) renderCheckup(checkupReport);
+  } catch (err) { showError(err); }
+};
 
 function renderCheckup(data) {
   checkupReport = data;
   showVolume(data.volume);
-  const [aNum, aUnit] = format(data.actionableBytes).split(" ");
+  const preset = activePresetID === "all" ? null : presetsList.find(p => p.id === activePresetID);
+  const visibleCats = preset ? data.categories.filter(c => preset.keys.includes(c.key)) : data.categories;
+  const shownActionable = preset
+    ? visibleCats.reduce((sum, c) => sum + (c.infoOnly ? 0 : c.actionableBytes), 0)
+    : data.actionableBytes;
+  const [aNum, aUnit] = format(shownActionable).split(" ");
   $("checkupActionable").textContent = aNum;
   $("checkupActionableUnit").textContent = aUnit;
-  const activeCount = data.categories.filter(c => !c.infoOnly && c.actionableBytes > 0).length;
-  $("checkupActionableSub").textContent = activeCount
-    ? tr(activeCount + " 类项目有可核对空间", activeCount + " categories with reviewable space")
-    : tr("各类可清理项目已较为整洁", "All reclaimable categories look clean");
+  const activeCount = visibleCats.filter(c => !c.infoOnly && c.actionableBytes > 0).length;
+  $("checkupActionableSub").textContent = preset
+    ? tr("方案「" + preset.name + "」命中 " + activeCount + " 类", "Preset matched " + activeCount + " categories")
+    : (activeCount ? tr(activeCount + " 类项目有可核对空间", activeCount + " categories with reviewable space") : tr("各类可清理项目已较为整洁", "All reclaimable categories look clean"));
 
   const [hNum, hUnit] = format(data.hiddenBytes).split(" ");
   $("checkupHidden").textContent = hNum;
@@ -882,7 +973,7 @@ function renderCheckup(data) {
 
   const strip = $("checkupStrip");
   strip.replaceChildren();
-  const barItems = data.categories.filter(c => (c.infoOnly ? c.totalBytes : c.actionableBytes) > 0);
+  const barItems = visibleCats.filter(c => (c.infoOnly ? c.totalBytes : c.actionableBytes) > 0);
   const barSum = barItems.reduce((sum, c) => sum + (c.infoOnly ? c.totalBytes : c.actionableBytes), 0);
   for (const c of barItems) {
     const val = c.infoOnly ? c.totalBytes : c.actionableBytes;
@@ -907,7 +998,7 @@ function renderCheckup(data) {
 
   const grid = $("checkupCards");
   grid.replaceChildren();
-  for (const cat of data.categories) {
+  for (const cat of visibleCats) {
     const val = cat.infoOnly ? cat.totalBytes : cat.actionableBytes;
     const loc = localizeCheckupCard(cat);
     const card = element("button", "checkup-card");
@@ -1024,10 +1115,39 @@ $("analyzeVolume").onclick = async () => {
   return analyze();
 };
 
+function openUpdateDialog(info) {
+  if (!info) return;
+  $("updateDlgTitle").textContent = info.hasUpdate
+    ? tr("发现新版本 v" + info.latest, "Update Available: v" + info.latest)
+    : tr("当前已是最新版本 v" + info.current, "Up to Date: v" + info.current);
+  $("updateDlgMeta").textContent = tr("当前版本 v" + info.current + (info.latest ? " · 最新版本 v" + info.latest : ""), "Current v" + info.current + (info.latest ? " · Latest v" + info.latest : ""));
+  $("updateDlgNotes").textContent = info.notes || tr("暂无发行说明。", "No release notes provided.");
+  $("updateDlgProgress").textContent = "";
+  $("updateDownloadBtn").hidden = !info.hasUpdate || !info.assetUrl;
+  $("updateDownloadBtn").disabled = false;
+  $("updateOpenWebBtn").onclick = () => call("OpenReleasePage", info.url || "").catch(showError);
+  $("updateDialog").showModal();
+}
+
+$("updateDownloadBtn").onclick = async () => {
+  $("updateDownloadBtn").disabled = true;
+  $("updateDlgProgress").textContent = tr("正在下载安装包并对照 SHA256SUMS.txt 校验…", "Downloading archive and verifying SHA-256 checksum…");
+  try {
+    const res = await call("DownloadVerifiedUpdate");
+    $("updateDlgProgress").textContent = tr(
+      "校验通过！已保存到 " + shorten(res.savedPath) + "（SHA-256: " + res.sha256.slice(0, 16) + "…），已在" + fileManager + "中定位。",
+      "Verified! Saved to " + shorten(res.savedPath) + " (SHA-256: " + res.sha256.slice(0, 16) + "…) and revealed in " + fileManager + "."
+    );
+  } catch (err) {
+    $("updateDlgProgress").textContent = err?.message || String(err);
+    $("updateDownloadBtn").disabled = false;
+  }
+};
+
 async function checkUpdates(manual = false) {
   const badge = $("versionBadge");
-  if (manual && updateInfo?.hasUpdate && updateInfo.url) {
-    call("OpenReleasePage", updateInfo.url).catch(showError);
+  if (manual && updateInfo?.hasUpdate) {
+    openUpdateDialog(updateInfo);
     return;
   }
   if (manual) badge.textContent = "检查中…";
@@ -1037,7 +1157,8 @@ async function checkUpdates(manual = false) {
     if (info.hasUpdate) {
       badge.textContent = "有新版 v" + info.latest + " ↗";
       badge.classList.add("has-update");
-      badge.title = "点击前往 GitHub Releases 下载 v" + info.latest;
+      badge.title = "点击查看新版说明并校验下载 v" + info.latest;
+      if (manual) openUpdateDialog(info);
     } else if (manual) {
       badge.textContent = "已是最新";
       setTimeout(() => { badge.textContent = "v" + info.current; }, 2200);
@@ -1045,7 +1166,7 @@ async function checkUpdates(manual = false) {
   } catch {
     if (manual) {
       badge.textContent = "检查失败";
-      setTimeout(() => { badge.textContent = "v" + (updateInfo?.current || "1.19.0"); }, 2200);
+      setTimeout(() => { badge.textContent = "v" + (updateInfo?.current || "1.23.0"); }, 2200);
     }
   }
 }
@@ -1076,30 +1197,46 @@ function formatUptime(sec) {
 
 function renderHealth(r) {
   $("healthCpu").textContent = Math.round(r.cpu.usedPct || 0);
-  $("healthCpuSub").textContent = (r.cpu.model || r.arch) + " · " + r.cpu.cores + " cores · Load " + (r.cpu.load1 || 0).toFixed(2);
+  const cpuText = (r.cpu.model || r.arch) + " · " + r.cpu.cores + tr(" 核", " cores") + " · " + tr("负载 ", "Load ") + (r.cpu.load1 || 0).toFixed(2);
+  $("healthCpuSub").textContent = cpuText;
+  $("healthCpuSub").title = cpuText;
 
   $("healthMem").textContent = Math.round(r.memory.usedPct || 0);
   const pressureLabel = r.memory.pressure === "high" ? tr("高压力", "High") : r.memory.pressure === "elevated" ? tr("偏高", "Elevated") : tr("正常", "Normal");
-  $("healthMemSub").textContent = r.memory.totalBytes
+  const memText = r.memory.totalBytes
     ? format(r.memory.usedBytes) + " / " + format(r.memory.totalBytes) + " · " + pressureLabel
     : pressureLabel;
+  $("healthMemSub").textContent = memText;
+  $("healthMemSub").title = memText;
 
   if (r.volume && r.volume.total > 0) {
     const [dNum, dUnit] = format(r.volume.available).split(" ");
     $("healthDisk").textContent = dNum;
     $("healthDiskUnit").textContent = dUnit;
-    $("healthDiskSub").textContent = tr("总容量 ", "Total ") + format(r.volume.total);
+    const diskText = tr("总容量 ", "Total ") + format(r.volume.total);
+    $("healthDiskSub").textContent = diskText;
+    $("healthDiskSub").title = diskText;
   }
 
   if (r.battery && r.battery.present) {
     $("healthBatt").textContent = String(r.battery.percent);
     $("healthBattUnit").textContent = "%";
-    $("healthBattSub").textContent = (r.battery.maxCapacity ? tr("健康度 ", "Health ") + r.battery.maxCapacity + "%" : "") +
-      (r.battery.cycles ? " · " + r.battery.cycles + tr(" 次循环", " cycles") : "") + " · " + r.battery.state;
+    const stateLabel = {
+      charged: tr("已充满", "Charged"),
+      charging: tr("充电中", "Charging"),
+      discharging: tr("电池供电", "Battery")
+    }[r.battery.state] || r.battery.state;
+    const parts = [];
+    if (r.battery.maxCapacity) parts.push(tr("最大容量 ", "Max ") + r.battery.maxCapacity + "%");
+    if (r.battery.cycles) parts.push(r.battery.cycles + tr(" 次", " cyc"));
+    if (stateLabel) parts.push(stateLabel);
+    const battText = parts.join(" · ");
+    $("healthBattSub").textContent = battText;
+    $("healthBattSub").title = battText;
   } else {
     $("healthBatt").textContent = "AC";
     $("healthBattUnit").textContent = "";
-    $("healthBattSub").textContent = tr("无内置电池 / 台式电源", "No internal battery / AC power");
+    $("healthBattSub").textContent = tr("无内置电池 / 外接电源", "No internal battery / AC");
   }
 
   const maintBox = $("healthMaintenance");
@@ -1292,6 +1429,9 @@ function renderSettingsControls() {
     button.setAttribute("aria-pressed", String(Number(button.dataset.value) === appSettings.projectDays));
   }
   $("setStartView").value = appSettings.startView;
+  $("setShowMenuBar").checked = appSettings.showMenuBar !== false;
+  $("setCloseToTray").checked = !!appSettings.closeToTray;
+  $("setCloseToTray").disabled = !$("setShowMenuBar").checked;
   $("setLargeMin").value = String(appSettings.largeMinMiB);
   $("setAutoUpdate").checked = !!appSettings.autoCheckUpdates;
 }
@@ -1405,6 +1545,8 @@ for (const button of $("setProjDays").children) {
   button.onclick = () => saveSettingsPatch({projectDays: Number(button.dataset.value)});
 }
 $("setStartView").onchange = () => saveSettingsPatch({startView: $("setStartView").value});
+$("setShowMenuBar").onchange = () => saveSettingsPatch({showMenuBar: $("setShowMenuBar").checked, closeToTray: $("setShowMenuBar").checked && $("setCloseToTray").checked});
+$("setCloseToTray").onchange = () => saveSettingsPatch({closeToTray: $("setCloseToTray").checked});
 $("setLargeMin").onchange = () => saveSettingsPatch({largeMinMiB: Number($("setLargeMin").value)});
 $("setAutoUpdate").onchange = () => saveSettingsPatch({autoCheckUpdates: $("setAutoUpdate").checked});
 $("setEditExclusions").onclick = () => $("excludeButton").click();
@@ -1520,6 +1662,8 @@ function buildPaletteEntries() {
     {title: en ? "Deep Analysis → Runtime Toolchains" : "深度分析 → 工具链历史版本", hint: "nvm / fnm / pyenv / uv / rustup / Go / Homebrew", run: () => { insightMode = "toolchains"; return switchView("insights"); }},
     {title: en ? "Deep Analysis → Browser, Messenger & iCloud" : "深度分析 → 浏览器、通讯与 iCloud 缓存", hint: "Chrome / Arc / WeChat / Slack / Logs / iCloud", run: () => { insightMode = "appcaches"; return switchView("insights"); }},
     {title: en ? "Deep Analysis → Leftover Installers" : "深度分析 → 遗留安装包", hint: ".dmg / .pkg / .iso / .xip", run: () => { insightMode = "installers"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → Unpacked Archives & VMs" : "深度分析 → 已解压压缩包与虚拟磁盘", hint: ".zip / .tar.gz / .vmdk / .qcow2", run: () => { insightMode = "archives"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → Multi-Snapshot Timeline" : "深度分析 → 多快照时间轴对比", hint: "Compare any 2 snapshots", run: () => { insightMode = "history"; $("trendMode").value = "timeline"; return switchView("insights"); }},
     {title: en ? "Deep Analysis → Leftovers" : "深度分析 → 疑似残留", hint: "Uninstalled Apps", run: () => { insightMode = "residuals"; return switchView("insights"); }},
     {title: en ? "Deep Analysis → Space Trends" : "深度分析 → 空间趋势", hint: "Growth & History", run: () => { insightMode = "history"; return switchView("insights"); }},
     {title: en ? "Cleanup History Ledger" : "查看清理历史账单", hint: "Lifetime Reclaimed", run: () => openLedgerDialog()},
@@ -1764,6 +1908,10 @@ async function start() {
     applySettings(await call("Settings"), false);
   } catch {}
   loadVolumes();
+  loadPresets();
+  if (window.mygo?.on) {
+    window.mygo.on("diskkite:navigate", target => { if (target) switchView(target); });
+  }
   if (appSettings.autoCheckUpdates) checkUpdates(false);
   if (!mac) {
     document.body.classList.add("portable");

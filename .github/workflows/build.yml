@@ -63,6 +63,8 @@ jobs:
           node -e 'const r=require("./build/appcaches.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
           ./build/check.exe --installers > build/installers.json
           node -e 'const r=require("./build/installers.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
+          ./build/check.exe --archives > build/archives.json
+          node -e 'const r=require("./build/archives.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id)) process.exit(1)'
           ./build/check.exe --status > build/status.json
           node -e 'const r=require("./build/status.json"); if (!r.readOnly || !r.cpu || r.cpu.cores < 1) process.exit(1)'
           ./build/check.exe --ledger > build/ledger.json
