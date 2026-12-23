@@ -39,8 +39,8 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 | `--duplicates <目录>` | 重复文件分组、建议保留项和副本逻辑大小，默认阈值 10 MiB |
 | `--residuals` | 当前平台的疑似卸载残留，仅供核实 |
 | `--worktrees <目录>` | 只读列出单个仓库或整个工作区的 Git 工作树、忽略目录明细和保留原因 |
-| `--ai-models` | 只读列出本机 Ollama、Hugging Face Hub 和 LM Studio 模型占用 |
-| `--ide-caches` | 只读列出本机 JetBrains、Playwright/Puppeteer/Electron、编辑器、AI 编程代理与 Gradle/Android 缓存 |
+| `--ai-models` | 只读列出本机 AI 模型（Ollama/HF/LM Studio/ModelScope）与本地 Agent（Codex/Claude/Cursor/OpenCode/Worktree Desk 等）占用（支持 `--pretty`） |
+| `--ide-caches` | 只读列出本机 JetBrains、Playwright/Puppeteer/Electron、编辑器与 Gradle/Android 缓存 |
 | `--toolchains` | 只读列出 nvm/fnm/Volta、pyenv/uv/Conda、rustup、rbenv、Go SDK、mise/asdf 与 Homebrew 旧版本 |
 | `--app-caches` | 只读列出浏览器缓存、通讯软件缓存、用户日志/崩溃报告与 iCloud Drive 本地大副本 |
 | `--installers` | 只读列出下载、桌面与文稿目录中的遗留 `.dmg`/`.pkg`/`.iso`/`.xip` 等安装包 |
@@ -103,7 +103,7 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 ## 如何检查本地 AI 模型、Xcode、容器与隐形空间
 
 - `./DiskKite --checkup`：只读并行汇总开发缓存、容器、AI 模型、Xcode、疑似残留、回收区与隐形空间，不含文件路径或操作凭据。
-- `./DiskKite --ai-models`：列出 Ollama（含 `bytes` 与独占空间 `exclusiveBytes` 及未引用模型块）、Hugging Face Hub 和 LM Studio 模型，不含操作凭据。
+- `./DiskKite --ai-models`：列出本地模型（Ollama 含 `bytes`/`exclusiveBytes` 及未引用块、Hugging Face Hub、LM Studio、ModelScope、PyTorch Hub、Whisper）以及本地 Agent（Codex、Claude Code/Desktop、Cursor Agent、OpenCode、Worktree Desk/T3 Code/Orca、Gemini、Antigravity、Kiro、Trae 等）的可清缓存与只读数据，支持 `--pretty`，不含操作凭据。
 - `./DiskKite --ide-caches`：列出 JetBrains 旧版缓存、Playwright / Puppeteer / Electron 测试浏览器、VS Code / Cursor / Windsurf 缓存与孤立工作区、Gradle Wrapper 与 Android 缓存/AVD。
 - `./DiskKite --xcode`：在 macOS 上按 30 天未修改阈值评估 `DerivedData`、`Archives`、`DeviceSupport` 和 `CoreSimulator` 缓存。
 - `./DiskKite --containers`：检测本机容器引擎套接字（OrbStack、Docker Desktop、Colima、Rancher Desktop、Podman）并只读汇总构建缓存、容器和镜像状态。

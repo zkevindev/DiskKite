@@ -134,3 +134,72 @@ func TestAIModelsScanAndSafeTrash(t *testing.T) {
 		t.Fatal("reused consumed ticket")
 	}
 }
+
+func TestLocalAIAgentsScanAndSafety(t *testing.T) {
+	d := testDisk(t)
+	ctx := t.Context()
+
+	// Codex cache (eligible) vs worktrees/sessions (read-only protected)
+	codexTmp := filepath.Join(d.home, ".codex", ".tmp")
+	codexWorktrees := filepath.Join(d.home, ".codex", "worktrees")
+	codexSessions := filepath.Join(d.home, ".codex", "sessions")
+	projectFiles(t, codexTmp, "scratch.bin")
+	projectFiles(t, codexWorktrees, "wt1/main.go")
+	projectFiles(t, codexSessions, "2026/chat.jsonl")
+
+	// Worktree Desk update-backups (eligible) vs userdata (read-only)
+	wtBackups := filepath.Join(d.home, ".worktree-desk", "update-backups")
+	wtUserdata := filepath.Join(d.home, ".worktree-desk", "userdata")
+	projectFiles(t, wtBackups, "v0.9.zip")
+	projectFiles(t, wtUserdata, "state.db")
+
+	// Cursor Agent versions: newest locked, older eligible
+	cursorOld := filepath.Join(d.home, ".local", "share", "cursor-agent", "versions", "2026.01.01-aaa")
+	cursorNew := filepath.Join(d.home, ".local", "share", "cursor-agent", "versions", "2026.02.15-bbb")
+	projectFiles(t, cursorOld, "agent.bin")
+	projectFiles(t, cursorNew, "agent.bin")
+
+	// Claude Code debug cache (eligible) vs projects (read-only)
+	claudeDebug := filepath.Join(d.home, ".claude", "debug")
+	claudeProj := filepath.Join(d.home, ".claude", "projects")
+	projectFiles(t, claudeDebug, "trace.log")
+	projectFiles(t, claudeProj, "session.jsonl")
+
+	r, err := d.AIModels(ctx)
+	if err != nil || r.ReadOnly {
+		t.Fatal(r, err)
+	}
+	byPath := map[string]AIModelItem{}
+	for _, it := range r.Items {
+		byPath[it.Path] = it
+	}
+	for _, mustTrashable := range []string{codexTmp, wtBackups, cursorOld, claudeDebug} {
+		it, ok := byPath[mustTrashable]
+		if !ok || !it.Eligible || it.ID == "" || it.Kind != "agent-cache" {
+			t.Fatalf("expected trashable agent-cache for %s, got %+v (found=%v)", mustTrashable, it, ok)
+		}
+	}
+	for _, mustReadOnly := range []string{codexWorktrees, codexSessions, wtUserdata, cursorNew, claudeProj} {
+		it, ok := byPath[mustReadOnly]
+		if !ok || it.Eligible || it.ID != "" || it.Kind != "agent-data" {
+			t.Fatalf("expected read-only agent-data for %s, got %+v (found=%v)", mustReadOnly, it, ok)
+		}
+	}
+
+	// Trash old cursor-agent version and update-backups; verify newest cursor-agent & sessions stay untouched.
+	d.aiModels.confirm = func(context.Context, []AIModelItem) (bool, error) { return true, nil }
+	d.aiModels.trash = func(p string) error { return os.RemoveAll(p) }
+	res, err := d.TrashAIModels(ctx, []string{byPath[cursorOld].ID, byPath[wtBackups].ID})
+	if err != nil || res.Cancelled || len(res.Moved) != 2 || len(res.Skipped) != 0 {
+		t.Fatal(res, err)
+	}
+	if _, err := os.Stat(cursorNew); err != nil {
+		t.Fatal("newest cursor-agent version removed!", err)
+	}
+	if _, err := os.Stat(wtUserdata); err != nil {
+		t.Fatal("userdata removed!", err)
+	}
+	if _, err := os.Stat(wtBackups); !os.IsNotExist(err) {
+		t.Fatal("expected update-backups trashed", err)
+	}
+}

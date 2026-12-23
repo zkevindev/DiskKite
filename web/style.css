@@ -646,8 +646,8 @@ aside {overflow-y:auto;scrollbar-width:thin}
   .growthPlot {width:23%}
 }
 
-#trendMode,#growthFilter {width:auto;height:32px;padding:0 28px 0 10px;border:1px solid var(--line);border-radius:8px;font-size:12px;background:linear-gradient(45deg, transparent 47%,var(--muted) 50% 68%, transparent 70%) right 14px center / 5px 6px no-repeat, linear-gradient(-45deg, transparent 47%,var(--muted) 50% 68%, transparent 70%) right 10px center / 5px 6px no-repeat var(--control)}
-#trendMode:hover,#growthFilter:hover {background-color:var(--hover)}
+#trendMode,#growthFilter,#aiKindGroup,#appCacheGroup {width:auto;height:32px;padding:0 28px 0 10px;border:1px solid var(--line);border-radius:8px;font-size:12px;background:linear-gradient(45deg, transparent 47%,var(--muted) 50% 68%, transparent 70%) right 14px center / 5px 6px no-repeat, linear-gradient(-45deg, transparent 47%,var(--muted) 50% 68%, transparent 70%) right 10px center / 5px 6px no-repeat var(--control)}
+#trendMode:hover,#growthFilter:hover,#aiKindGroup:hover,#appCacheGroup:hover {background-color:var(--hover)}
 
 .insight-tabs {padding:12px var(--inset) 0;display:flex}
 .insight-tabs #insightModes {flex-wrap:wrap;gap:3px;margin-right:0;width:100%}

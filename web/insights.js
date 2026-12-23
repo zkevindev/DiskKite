@@ -5,7 +5,7 @@ const insightModes = ["duplicates", "installers", "archives", "residuals", "proj
 const viewingHidden = () => insightMode === "history" && $("trendMode").value === "hidden";
 const viewingTimeline = () => insightMode === "history" && $("trendMode").value === "timeline";
 const filterableModes = new Set(["projects", "worktrees", "aimodels", "docker", "idecaches", "toolchains", "appcaches", "installers", "archives", "xcode", "residuals"]);
-const batchLimits = {projects:100, aimodels:50, idecaches:500, toolchains:100, appcaches:100, installers:200, archives:200, xcode:100, docker:200, residuals:100};
+const batchLimits = {projects:100, aimodels:100, idecaches:500, toolchains:100, appcaches:100, installers:200, archives:200, xcode:100, docker:200, residuals:100};
 
 function syncSelectAllUI() {
   const wrap = $("insightHeaderAllWrap");
@@ -101,13 +101,13 @@ function tagRowSort(row, bytes, time, name) {
 }
 
 function setInsightBusy(active) {
-  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "selectAllDuplicates", "duplicateMinimum", "recordSpace", "takeTimelineBtn", "timelineFrom", "timelineTo", "chooseProjects", "projectOnly", "xcodeOnly", "dockerOnly", "ideOnly", "toolchainOnly", "appCacheGroup", "insightSearch", "insightSort", "insightSelectAll", "insightHeaderAll"]) {
+  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "selectAllDuplicates", "duplicateMinimum", "recordSpace", "takeTimelineBtn", "timelineFrom", "timelineTo", "chooseProjects", "projectOnly", "xcodeOnly", "dockerOnly", "ideOnly", "toolchainOnly", "aiKindGroup", "appCacheGroup", "insightSearch", "insightSort", "insightSelectAll", "insightHeaderAll"]) {
     if ($(id)) $(id).disabled = active;
   }
   for (const button of $("projectAges").children) button.disabled = active;
   for (const button of $("xcodeAges").children) button.disabled = active;
   $("reviewProjects").disabled = active || !projectChecks.size || projectChecks.size > 100;
-  $("reviewAI").disabled = active || !aiChecks.size || aiChecks.size > 50;
+  $("reviewAI").disabled = active || !aiChecks.size || aiChecks.size > 100;
   $("reviewIDE").disabled = active || !ideChecks.size || ideChecks.size > 500;
   $("reviewToolchains").disabled = active || !toolchainChecks.size || toolchainChecks.size > 100;
   $("reviewAppCaches").disabled = active || !appCacheTrashChecks.size || appCacheTrashChecks.size > 100;
@@ -152,7 +152,7 @@ function openInsight(mode) {
   $("duplicateMinimum").hidden = $("chooseDuplicates").hidden = mode !== "duplicates";
   $("projectTools").hidden = $("chooseProjects").hidden = $("reviewProjects").hidden = mode !== "projects";
   $("chooseRepo").hidden = mode !== "worktrees";
-  $("reviewAI").hidden = mode !== "aimodels";
+  $("aiKindGroup").hidden = $("reviewAI").hidden = mode !== "aimodels";
   $("ideTools").hidden = $("reviewIDE").hidden = mode !== "idecaches";
   $("toolchainTools").hidden = $("reviewToolchains").hidden = mode !== "toolchains";
   $("appCacheGroup").hidden = $("reviewAppCaches").hidden = mode !== "appcaches";
@@ -171,9 +171,9 @@ function openInsight(mode) {
     duplicates: "优先保留无副本后缀、修改较新、路径较短的文件。macOS APFS 卷支持「APFS 无损去重」：保留所有路径，仅共享底层数据块。",
     projects: "按项目与产物的最近修改时间筛选（支持 Node / Next / Nuxt / Turbo / Python / Cargo / Gradle / Pods / SwiftPM / Flutter 等）。整目录移到系统回收站。",
     worktrees: "支持单个仓库或包含多个仓库的工作区。仅核对本地远端跟踪记录，Git 直接移除工作目录，保留分支。",
-    aimodels: "识别 Ollama、Hugging Face Hub 与 LM Studio 本地模型。共用权重块自动保留，移到系统回收站可恢复。",
+    aimodels: "识别 Ollama / Hugging Face / LM Studio / ModelScope 等本地模型，以及 Codex / Claude Code / Cursor Agent / OpenCode / Worktree Desk / T3 Code / Orca / Gemini / Trae 等本地 Agent 缓存与只读数据。会话历史与工作树自动锁定保护。",
     docker: "通过本机容器引擎套接字读取镜像、停止的容器与构建缓存。运行中容器与数据卷受保护，清理不经过回收站。",
-    idecaches: "识别 JetBrains 旧版缓存、Playwright/Puppeteer/Electron、VS Code/Cursor/Windsurf 缓存与孤立工作区、Claude Code/Codex/Aider 代理缓存、Gradle 与 Android。",
+    idecaches: "识别 JetBrains 旧版缓存、Playwright/Puppeteer/Electron、VS Code/Cursor/Windsurf 缓存与孤立工作区、Gradle 与 Android。",
     toolchains: "识别 nvm/fnm/Volta、pyenv/uv/Conda、rustup、rbenv、Go SDK、mise/asdf 与 Homebrew 旧版本。当前激活/默认版本自动锁定保护。",
     appcaches: "识别 Chrome/Arc/Edge/Brave/Firefox 浏览器缓存、微信/Slack/Discord/Telegram 缓存、系统日志/崩溃报告与 iCloud Drive 本地大副本（支持仅释放本地副本）。",
     installers: "扫描下载、桌面与文稿目录中的 .dmg / .pkg / .iso / .xip 等遗留安装包。已挂载镜像自动保护，支持空格键 Quick Look 预览。",
@@ -542,9 +542,9 @@ async function loadInsight(save = false) {
   $("insightScope").textContent = worktrees ? worktreeRoot :
     projects ? projectRoot :
     duplicates ? duplicateRoot :
-    aimodels ? "自动扫描 ~/.ollama/models、~/.cache/huggingface/hub 与 LM Studio 模型目录" :
+    aimodels ? "自动扫描本地模型（Ollama / HF / LM Studio / ModelScope）及本地 Agent（Codex / Claude / Cursor / OpenCode / Worktree Desk / T3 Code / Orca / Gemini 等）" :
     docker ? "通过本机 Unix 套接字检测 OrbStack、Docker Desktop、Colima、Rancher Desktop 与 Podman" :
-    idecaches ? "扫描 JetBrains、Playwright / Puppeteer / Electron、VS Code / Cursor / Windsurf、Claude Code / Codex / Aider 与 Android" :
+    idecaches ? "扫描 JetBrains、Playwright / Puppeteer / Electron、VS Code / Cursor / Windsurf 编辑器与 Gradle / Android" :
     toolchains ? "自动扫描 nvm / fnm / Volta、pyenv / uv / Conda、rustup、rbenv、Go SDK、mise / asdf 与 Homebrew Cellar" :
     appcaches ? "扫描主流浏览器、微信/Slack/Discord/Telegram 缓存、系统日志/崩溃报告与 iCloud 本地大副本" :
     installers ? "扫描 ~/Downloads、~/Desktop、~/Documents（两层内）中的 .dmg / .pkg / .iso / .xip 安装包" :
@@ -565,9 +565,9 @@ async function loadInsight(save = false) {
     history ? "读取容量…" :
     worktrees ? "核对工作树…" :
     projects ? "正在检查项目…" :
-    aimodels ? "扫描本地 AI 模型…" :
+    aimodels ? "扫描本地 AI 模型与 Agent…" :
     docker ? "连接本机容器引擎…" :
-    idecaches ? "扫描 IDE 与 AI 代理缓存…" :
+    idecaches ? "扫描 IDE 与测试工具缓存…" :
     toolchains ? "扫描工具链历史版本…" :
     appcaches ? "扫描浏览器、通讯与云盘缓存…" :
     installers ? "扫描遗留安装包…" :
@@ -1011,10 +1011,12 @@ $("reviewProjects").onclick = () => {
   });
 };
 
-// --- AI Models ---
+// --- AI Models & Local Agents ---
+let aiReport;
 const aiChecks = new Map();
 
 function resetAI() {
+  aiReport = undefined;
   aiChecks.clear();
   $("reviewAI").disabled = true;
 }
@@ -1022,25 +1024,31 @@ function resetAI() {
 function updateAICount() {
   const count = aiChecks.size;
   const bytes = Array.from(aiChecks.values()).reduce((total, item) => total + item.exclusiveBytes, 0);
-  $("copyCount").textContent = count > 50 ? "每次最多移入 50 个模型，请减少勾选" :
-    count ? "已选 " + count + " 个模型 · 预计释放 " + format(bytes) : "";
-  $("reviewAI").disabled = busy || !count || count > 50;
+  $("copyCount").textContent = count > 100 ? "每次最多移入 100 项，请减少勾选" :
+    count ? "已选 " + count + " 项 · 预计释放 " + format(bytes) : "";
+  $("reviewAI").disabled = busy || !count || count > 100;
   syncSelectAllUI();
 }
 
 function showAIModels(report) {
+  aiReport = report;
   aiChecks.clear();
   updateAICount();
   const list = $("insightRows");
   list.replaceChildren();
+  const kind = $("aiKindGroup")?.value || "all";
+  const rows = kind === "all" ? report.items : report.items.filter(item => (item.kind || "model") === kind);
   const ready = report.items.filter(item => item.id);
-  $("insightSummary").textContent = "共 " + report.items.length + " 个本地模型 · 独占 " + format(report.bytes);
-  $("insightDetail").textContent = "可核对 " + ready.length + " 个 · " + format(report.eligibleBytes);
-  if (!report.items.length) {
-    return placeholder("insightRows", "未在默认位置发现 Ollama、Hugging Face Hub 或 LM Studio 本地模型。");
+  $("insightSummary").textContent = "共 " + report.items.length + " 项（模型与本地 Agent）· " + format(report.bytes);
+  $("insightDetail").textContent = "可核对 " + ready.length + " 项 · " + format(report.eligibleBytes);
+  if (!rows.length) {
+    return placeholder("insightRows", report.items.length
+      ? "当前分类下暂无项目，可切换为「全部分类」查看。"
+      : "未在默认位置发现本地 AI 模型或本地 Agent 缓存目录。");
   }
-  for (const item of report.items) {
-    const row = element("div", "row projectRow");
+  const kindTag = {model: "模型", "agent-cache": "缓存", "agent-data": "只读数据"};
+  for (const item of rows) {
+    const row = tagRowSort(element("div", "row projectRow"), item.exclusiveBytes || item.bytes, item.modifiedAt, item.provider + " " + item.name);
     if (item.id) {
       const check = element("input");
       check.type = "checkbox";
@@ -1056,11 +1064,14 @@ function showAIModels(report) {
     }
     const text = element("div", "identity");
     const nameLine = element("span", "name");
-    nameLine.append(element("span", "tagPill", item.provider), item.name);
-    text.append(nameLine, element("span", "path", shorten(item.path)));
-    text.title = item.path + (item.sharedBlobs ? "\n总大小 " + format(item.bytes) + "，独占 " + format(item.exclusiveBytes) : "");
+    const kLabel = kindTag[item.kind || "model"];
+    nameLine.append(element("span", "tagPill", kLabel ? item.provider + " · " + kLabel : item.provider), item.name);
+    const shortPath = shorten(item.path);
+    const subPath = item.detail && !item.detail.startsWith(shortPath) ? item.detail + " · " + shortPath : (item.detail || shortPath);
+    text.append(nameLine, element("span", "path", subPath));
+    text.title = item.path + (item.detail ? "\n" + item.detail : "") + (item.sharedBlobs ? "\n总大小 " + format(item.bytes) + "，独占 " + format(item.exclusiveBytes) : "");
     const meta = element("div", "projectMeta");
-    meta.append(element("span", item.id ? "ready" : "", item.reason), element("time", "", dateTime(item.modifiedAt)));
+    meta.append(element("span", item.id ? "ready" : "", localizeReason(item.reason)), element("time", "", dateTime(item.modifiedAt)));
     const sizeLabel = item.sharedBlobs ? format(item.exclusiveBytes) : format(item.bytes);
     const val = element("span", "value", sizeLabel);
     if (item.sharedBlobs) val.title = "独占大小 " + format(item.exclusiveBytes) + " / 含共用总计 " + format(item.bytes);
@@ -1068,17 +1079,18 @@ function showAIModels(report) {
     list.append(row);
   }
 }
+$("aiKindGroup").onchange = () => { if (aiReport) { showAIModels(aiReport); applyInsightFilterAndSort(); } };
 
 $("reviewAI").onclick = () => {
-  if (busy || !aiChecks.size || aiChecks.size > 50) return;
+  if (busy || !aiChecks.size || aiChecks.size > 100) return;
   openReviewModal({
-    title: "核对 " + aiChecks.size + " 个本地 AI 模型",
-    intro: "将移到系统回收站。Ollama 共用权重块会自动保留，不会破坏其他标签。请先停止正在加载模型的进程。",
+    title: "核对 " + aiChecks.size + " 项本地 AI 模型与 Agent 缓存",
+    intro: "将移到系统回收站。Ollama 共用权重块及只读会话历史、工作树自动受保护。请先退出正在运行的模型或 Agent 进程。",
     foot: "可从系统回收站恢复。清空系统回收站后才会释放空间。",
     button: "移到系统回收站…",
     lines: Array.from(aiChecks.values(), item => "[" + item.provider + "] " + item.name + "　" + format(item.exclusiveBytes) + "\n" + item.path),
     onConfirm: async () => {
-      setBusy(true, "重新核对模型…");
+      setBusy(true, "重新核对模型与 Agent 缓存…");
       let result;
       try {
         result = await call("TrashAIModels", Array.from(aiChecks.keys()));
@@ -1092,7 +1104,7 @@ $("reviewAI").onclick = () => {
       if (result.cancelled) return;
       invalidateReports();
       await loadInsight();
-      showTrashReceipt("本地模型清理结果", result, "已移到系统回收站");
+      showTrashReceipt("AI 模型与 Agent 清理结果", result, "已移到系统回收站");
     }
   });
 };

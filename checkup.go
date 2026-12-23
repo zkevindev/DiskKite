@@ -121,7 +121,7 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		}
 	}()
 
-	// 2: Local AI models (Ollama / Hugging Face / LM Studio)
+	// 2: Local AI models & local AI Agents
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -136,17 +136,17 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 				ready++
 			}
 		}
-		sub := "未在默认位置发现本地 AI 模型"
+		sub := "未在默认位置发现本地 AI 模型或 Agent 缓存"
 		if len(r.Items) > 0 {
-			sub = fmt.Sprintf("共 %d 个模型或权重目录 · 移到回收站可恢复", len(r.Items))
+			sub = fmt.Sprintf("共 %d 项（模型与本地 Agent）· 其中 %d 项可核对移到回收站", len(r.Items), ready)
 		}
 		slots[2] = slot{
 			ok: true, warnings: r.Warnings,
 			cat: CheckupCategory{
-				Key: "aimodels", Title: "本地 AI 模型", Subtitle: sub,
+				Key: "aimodels", Title: "AI 模型与本地 Agent", Subtitle: sub,
 				TargetView: "insights", TargetMode: "aimodels",
 				ActionableBytes: r.EligibleBytes, TotalBytes: r.Bytes,
-				Count: ready, ActionLabel: "去核对模型",
+				Count: ready, ActionLabel: "去核对 AI 与 Agent",
 			},
 		}
 	}()
@@ -257,7 +257,7 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		}()
 	}
 
-	// 7: IDE, test browsers, AI agents & Android caches
+	// 7: IDE, test browsers & Android caches
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -272,14 +272,14 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 				ready++
 			}
 		}
-		sub := "未发现 JetBrains、Playwright、AI 代理或 Gradle 缓存"
+		sub := "未发现 JetBrains、Playwright、编辑器或 Gradle 缓存"
 		if len(r.Items) > 0 {
 			sub = fmt.Sprintf("共 %d 项 · 其中 %d 项可核对移到系统回收站", len(r.Items), ready)
 		}
 		slots[7] = slot{
 			ok: true, warnings: r.Warnings,
 			cat: CheckupCategory{
-				Key: "idecaches", Title: "IDE 与 AI 代理缓存", Subtitle: sub,
+				Key: "idecaches", Title: "IDE 与测试工具缓存", Subtitle: sub,
 				TargetView: "insights", TargetMode: "idecaches",
 				ActionableBytes: r.EligibleBytes, TotalBytes: r.Bytes,
 				Count: ready, ActionLabel: "去核对缓存",

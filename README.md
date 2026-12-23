@@ -27,7 +27,7 @@ DiskKite 是一款面向日常用户与开发者的跨平台桌面磁盘空间�
 
 ## 下载安装
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)，或直接下载 **v1.23.3**。安装发行包无需 Go、Xcode 或 Node.js。
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)，或直接下载 **v1.24.0**。安装发行包无需 Go、Xcode 或 Node.js。
 
 macOS 也支持通过 Homebrew Cask 安装与升级：
 
@@ -64,9 +64,9 @@ brew install --cask zkevindev/diskkite/diskkite
 
 | 想解决的问题 | 打开哪里 | 可以做什么 |
 | --- | --- | --- |
-| 本地大模型权重占了多少空间？ | 深度分析 → AI 模型 | 识别 Ollama（区分共用/独占权重块与孤立块）、Hugging Face 与 LM Studio，移到系统回收站 |
+| 本地大模型与 AI Agent 占了多少空间？ | 深度分析 → AI 与 Agent | 识别 Ollama / Hugging Face / LM Studio / ModelScope 本地模型，以及 Codex / Claude Code / Cursor Agent / OpenCode / Worktree Desk / T3 Code / Orca / Gemini 等本地 Agent 缓存与只读会话/工作树数据 |
 | Docker / OrbStack 镜像和构建层占了多少？ | 深度分析 → 容器镜像 | 连接本机容器引擎套接字，清理闲置构建层、已停止容器与未使用镜像，保护运行中容器与数据卷 |
-| JetBrains、Playwright 或 AI 编程代理缓存？ | 深度分析 → IDE 与代理 | 识别 JetBrains 旧版缓存、Playwright/Puppeteer、VS Code/Cursor 孤立工作区、Claude Code/Codex/Aider 缓存与 Android |
+| JetBrains、Playwright 或编辑器旧缓存？ | 深度分析 → IDE 与测试 | 识别 JetBrains 旧版缓存、Playwright/Puppeteer、VS Code/Cursor/Windsurf 孤立工作区、Gradle Wrapper 与 Android |
 | 历史 Node / Python / Rust / Go 版本占了多少？ | 深度分析 → 工具链 | 扫描 nvm/fnm/Volta、pyenv/uv/Conda、rustup、rbenv、Go SDK、mise/asdf 与 Homebrew 旧版本，自动保护当前激活版本 |
 | 浏览器、微信/Slack、日志或 iCloud 本地大文件？ | 深度分析 → 浏览器与通讯 | 分类清理浏览器与通讯软件缓存、崩溃日志，并支持 macOS iCloud 本地大副本仅释放本地块（保留云端） |
 | 下载目录里有哪些用完忘删的 .dmg / .pkg？ | 深度分析 → 安装包 | 扫描下载、桌面与文稿中的遗留安装包，自动保护已挂载镜像，支持空格键 Quick Look 预览 |
@@ -88,11 +88,14 @@ brew install --cask zkevindev/diskkite/diskkite
 
 ## 核心功能一览
 
-### 整理本地 AI 模型权重
+### 整理本地 AI 模型与本地 Agent
 
-打开「深度分析 → AI 模型」，自动扫描 `~/.ollama/models`、`~/.cache/huggingface/hub` 与 LM Studio 模型目录。对于 Ollama，DiskKite 会解析清单并按引用计数区分**共用权重块与独占权重块**，同时识别中断下载留下的未引用孤立块——移走单个标签时只移走清单和独占块，不会破坏其他标签。
+打开「深度分析 → AI 与 Agent」，自动扫描本地模型目录（Ollama、Hugging Face Hub、LM Studio、ModelScope、PyTorch Hub、Whisper 等）以及主流本地 AI Agent 与工作区宿主（Codex、Claude Code / Claude Desktop、Cursor Agent、OpenCode、Worktree Desk / T3 Code / Orca、Gemini、Antigravity、Kiro、Trae、Cherry Studio、Chatbox、Aider、Cline / Roo Code）。
 
-![本地 AI 模型界面示例，展示 Ollama 共用与独占权重块、Hugging Face 与 LM Studio 模型，以及未引用模型块](docs/images/ai-models.png)
+- **模型权重**：对于 Ollama，按引用计数区分共用与独占权重块及未引用孤立块，移走单个标签不会破坏其他标签。
+- **本地 Agent 安全分层**：临时目录、日志、编译缓存、历史更新备份（如 `update-backups`）与旧版 Agent 运行时可核对移入系统回收站；而对话历史（`sessions`/`projects`/`opencode.db`）、本地工作树（`worktrees`）、扩展和最新版本均保持只读锁定展示，方便看清占用而不误删。
+
+![本地 AI 模型与 Agent 界面示例，展示分类筛选、Ollama 模型、Codex 与 Worktree Desk 可清缓存，以及只读锁定的会话历史与工作树](docs/images/ai-models.png)
 
 确认后移入系统回收站（清空前可恢复）。[查看详情](docs/guide.md#本地-ai-模型xcode-与容器镜像)
 
@@ -165,7 +168,7 @@ brew install --cask zkevindev/diskkite/diskkite
 | 操作入口 | 文件去向 | 如何恢复 |
 | --- | --- | --- |
 | 大文件、安全清理、重复文件 | DiskKite 回收区 | 在「回收区」恢复原位，重启后仍可操作 |
-| 深度分析 → AI 模型、IDE 与测试、Xcode、疑似残留 | 系统回收站或废纸篓 | 清倒前可在系统回收站恢复；Ollama 共用权重块自动保留，永久保护路径与 Android AVD 始终锁定 |
+| 深度分析 → AI 与 Agent、IDE 与测试、Xcode、疑似残留 | 系统回收站或废纸篓 | 清倒前可在系统回收站恢复；Ollama 共用权重块、本地 Agent 会话历史/工作树、永久保护路径与 Android AVD 始终锁定 |
 | 深度分析 → 项目清理 | 系统回收站或废纸篓中的完整目录 | 在系统中恢复到对应项目下 |
 | 回收区 → 移到系统回收站 | 系统回收站或废纸篓 | 通过系统管理，DiskKite 不再提供恢复 |
 | macOS 按应用 → 卸载应用 | 系统废纸篓中的独立项目 | 清倒前可在访达中按原路径移回 |
@@ -192,10 +195,10 @@ Windows 和 Linux 的「空间分析」以及三平台的自选目录、外接�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.3/DiskKite-1.23.3-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.3/DiskKite-1.23.3-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.3/DiskKite-1.23.3-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.3/DiskKite-1.23.3-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.3/DiskKite-1.23.3-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.3/DiskKite-1.23.3-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.3/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/SHA256SUMS.txt

@@ -21,7 +21,7 @@ DiskKite is a cross-platform desktop disk space analyzer and safe cleanup utilit
 
 ## Download & Install
 
-Download the latest build from [GitHub Releases](https://github.com/zkevindev/DiskKite/releases/latest) (**v1.23.3**), or install on macOS via Homebrew:
+Download the latest build from [GitHub Releases](https://github.com/zkevindev/DiskKite/releases/latest) (**v1.24.0**), or install on macOS via Homebrew:
 
 ```sh
 brew tap zkevindev/diskkite https://github.com/zkevindev/DiskKite
@@ -44,7 +44,7 @@ Verify downloads against [SHA256SUMS.txt][checksums].
 - **One-Click Space Checkup, Cleanup Ledger & Report Export**: Parallel read-only summary across 12 storage categories with lifetime reclaimed ledger (`~/.diskkite/ledger.jsonl`) and sanitized Markdown / JSON report export.
 - **System Status, Safe Maintenance & LaunchAgent Guard**: Real-time read-only CPU, memory pressure, disk, battery health, and user `LaunchAgents` inspection; safe Quick Look cache refresh plus copyable admin commands; optional macOS LaunchAgent scheduled snapshots with low-disk and growth-spike alerts.
 - **Multi-Volume Switcher**: Monitor built-in and external drives from the sidebar and jump directly into read-only Treemap and File Type ring analysis.
-- **Local AI Models & AI Coding Agents**: Inspect Ollama (reference-counted shared vs. exclusive blobs plus orphan blobs), Hugging Face Hub, and LM Studio weights; clean Claude Code, Codex, and Aider temporary logs/caches while keeping conversation histories read-only.
+- **Local AI Models & Local AI Agents**: Inspect Ollama (reference-counted shared vs. exclusive blobs plus orphan blobs), Hugging Face Hub, LM Studio, ModelScope, PyTorch Hub, and Whisper; audit and safely clean caches, logs, updater backups, and old versions for Codex, Claude Code/Desktop, Cursor Agent, OpenCode, Worktree Desk / T3 Code / Orca, Gemini, Antigravity, Kiro, Trae, Cherry Studio, Chatbox, and Aider—while strictly locking chat histories, worktrees, databases, and latest agent runtimes as read-only.
 - **Containers & Images**: Connects directly to local Unix sockets for OrbStack, Docker Desktop, Colima, Rancher Desktop, and Podman. Protects running containers, referenced images, and volumes.
 - **Toolchains, Browsers, Messengers, iCloud & Installers**: Clean inactive `nvm`/`fnm`/`pyenv`/`uv`/`Conda`/`rustup`/`rbenv`/`Go`/`mise`/`asdf` versions (active versions locked), browser & messenger caches (chat databases protected), user logs/crash reports, leftover `.dmg`/`.pkg`/`.iso`/`.xip` installers, and evict macOS iCloud Drive local copies (`brctl evict`) without deleting cloud files.
 - **APFS Lossless Deduplication & Quick Look**: Deduplicate verified identical copies on macOS APFS via Copy-on-Write (`clonefile`) — keeping every path intact while freeing duplicate blocks — and press `Space` for native Quick Look preview.
@@ -69,10 +69,10 @@ Verify downloads against [SHA256SUMS.txt][checksums].
 
 All scanning, hashing, and cleanup verification run locally. The only optional network request is checking GitHub Releases for a newer version, which can be disabled in **Settings → Privacy & Network** for 100% offline use. Preferences and baselines live in `~/.diskkite/` and `~/.diskkite-recovery/`.
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.3/DiskKite-1.23.3-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.3/DiskKite-1.23.3-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.3/DiskKite-1.23.3-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.3/DiskKite-1.23.3-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.3/DiskKite-1.23.3-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.3/DiskKite-1.23.3-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.3/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/SHA256SUMS.txt

@@ -43,7 +43,7 @@
     <div class="privacy">
       <span><i class="i-lock"></i>仅在本机处理</span>
       <div class="privacy-actions">
-        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.23.3</button>
+        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.24.0</button>
         <button id="settingsBtn" class="settings-trigger" aria-pressed="false" title="偏好设置" aria-label="偏好设置"><i class="i-settings"></i></button>
       </div>
     </div>
@@ -380,7 +380,7 @@
           <div class="settings-card">
             <div class="setting-row">
               <div class="setting-info">
-                <strong id="setAboutVersion">DiskKite v1.23.3</strong>
+                <strong id="setAboutVersion">DiskKite v1.24.0</strong>
                 <span class="note" id="setUpdateStatus">本机分析 · 无需登录 · 无需 API 密钥</span>
               </div>
               <div class="setting-actions">
@@ -412,9 +412,9 @@
           <span class="tab-group-label">开发与 AI</span>
           <button id="projects" aria-pressed="false">项目清理</button>
           <button id="worktrees" aria-pressed="false">Git 工作树</button>
-          <button id="aimodels" aria-pressed="false">AI 模型</button>
+          <button id="aimodels" aria-pressed="false">AI 与 Agent</button>
           <button id="docker" aria-pressed="false">容器镜像</button>
-          <button id="idecaches" aria-pressed="false">IDE 与代理</button>
+          <button id="idecaches" aria-pressed="false">IDE 与测试</button>
           <button id="toolchains" aria-pressed="false">工具链</button>
           <button id="xcode" aria-pressed="false" hidden>Xcode</button>
           <span class="tab-group-sep" aria-hidden="true"></span>
@@ -450,6 +450,12 @@
         <div id="toolchainTools" class="inlineTools" hidden>
           <label><input id="toolchainOnly" type="checkbox">仅看历史版本</label>
         </div>
+        <select id="aiKindGroup" aria-label="AI 与 Agent 分类筛选" hidden>
+          <option value="all">全部分类</option>
+          <option value="model">本地模型</option>
+          <option value="agent-cache">Agent 可清缓存</option>
+          <option value="agent-data">Agent 只读数据</option>
+        </select>
         <select id="appCacheGroup" aria-label="缓存来源筛选" hidden>
           <option value="all">全部来源</option>
           <option value="browser">浏览器缓存</option>
@@ -506,7 +512,7 @@
         <button class="subtle" id="growthReset" hidden>重设基准…</button>
         <button class="subtle" id="growthClear" hidden>清除基准…</button>
         <button id="reviewProjects" class="primary" hidden disabled>核对目录…</button>
-        <button id="reviewAI" class="primary" hidden disabled>核对模型…</button>
+        <button id="reviewAI" class="primary" hidden disabled>核对清理…</button>
         <button id="reviewIDE" class="primary" hidden disabled>核对缓存…</button>
         <button id="reviewToolchains" class="primary" hidden disabled>核对版本…</button>
         <button id="reviewAppCaches" class="primary" hidden disabled>核对缓存…</button>

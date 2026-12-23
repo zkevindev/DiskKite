@@ -334,63 +334,6 @@ func scanGradleAndAndroid(ctx context.Context, home string, protected func(strin
 	return out, warnings
 }
 
-func scanAIAgentCaches(ctx context.Context, home, appSupportBase string, protected func(string) bool) ([]ideCacheTicket, int) {
-	var out []ideCacheTicket
-	warnings := 0
-	type target struct {
-		cat, name, detail, path, reason string
-		eligible                        bool
-	}
-	var targets []target
-	claudeDir := filepath.Join(home, ".claude")
-	targets = append(targets,
-		target{"Claude Code", "调试日志（debug）", "~/.claude/debug", filepath.Join(claudeDir, "debug"), "AI 代理日志缓存 · 可移入回收站", true},
-		target{"Claude Code", "Shell 快照（shell-snapshots）", "~/.claude/shell-snapshots", filepath.Join(claudeDir, "shell-snapshots"), "AI 代理临时快照 · 可移入回收站", true},
-		target{"Claude Code", "文件编辑快照（file-history）", "~/.claude/file-history", filepath.Join(claudeDir, "file-history"), "历史编辑缓存 · 核对后可移入回收站", true},
-		target{"Claude Code", "临时任务缓存（todos）", "~/.claude/todos", filepath.Join(claudeDir, "todos"), "过期任务缓存 · 可移入回收站", true},
-		target{"Claude Code", "特性标记缓存（statsig）", "~/.claude/statsig", filepath.Join(claudeDir, "statsig"), "可重建缓存 · 可移入回收站", true},
-		target{"Claude Code", "会话历史记录（projects）", "~/.claude/projects（含对话记录，只读展示）", filepath.Join(claudeDir, "projects"), "含对话历史（只读保护）", false},
-	)
-	codexDir := filepath.Join(home, ".codex")
-	targets = append(targets,
-		target{"Codex", "运行日志（log）", "~/.codex/log", filepath.Join(codexDir, "log"), "AI 代理日志 · 可移入回收站", true},
-		target{"Codex", "临时文件（tmp）", "~/.codex/tmp", filepath.Join(codexDir, "tmp"), "AI 代理临时缓存 · 可移入回收站", true},
-		target{"Codex", "会话历史（sessions）", "~/.codex/sessions（含对话记录，只读展示）", filepath.Join(codexDir, "sessions"), "含对话历史（只读保护）", false},
-	)
-	for _, aiderName := range []string{".aider.tags.cache.v3", ".aider.tags.cache.v4"} {
-		targets = append(targets, target{
-			"Aider", "代码索引缓存（" + aiderName + "）", "~/" + aiderName,
-			filepath.Join(home, aiderName), "可重建索引缓存 · 可移入回收站", true,
-		})
-	}
-	for _, editor := range []string{"Code", "Cursor", "Windsurf"} {
-		for _, ext := range []struct{ label, id string }{
-			{"Cline", "saoudrizwan.claude-dev"},
-			{"Roo Code", "rooveterinaryinc.roo-cline"},
-		} {
-			p := filepath.Join(appSupportBase, editor, "User", "globalStorage", ext.id, "tasks")
-			targets = append(targets, target{
-				ext.label, editor + " 任务记录缓存", ext.id + "/tasks（含代理对话与截图）",
-				p, "含历史任务（只读展示）", false,
-			})
-		}
-	}
-	for _, tg := range targets {
-		if ctx.Err() != nil {
-			return out, warnings
-		}
-		if st, err := os.Lstat(tg.path); err != nil || !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
-			continue
-		}
-		t, ok, w := inspectIDEDir(ctx, tg.cat, tg.name, tg.detail, tg.path, tg.eligible, tg.reason, protected)
-		warnings += w
-		if ok {
-			out = append(out, t)
-		}
-	}
-	return out, warnings
-}
-
 func scanIDECaches(ctx context.Context, home string, protected func(string) bool) (IDECacheReport, []ideCacheTicket, error) {
 	if err := ctx.Err(); err != nil {
 		return IDECacheReport{}, nil, err
@@ -428,13 +371,6 @@ func scanIDECaches(ctx context.Context, home string, protected func(string) bool
 			w    int
 		}) {
 			res.list, res.w = scanGradleAndAndroid(ctx, home, protected)
-			return
-		}(),
-		func() (res struct {
-			list []ideCacheTicket
-			w    int
-		}) {
-			res.list, res.w = scanAIAgentCaches(ctx, home, appSupportBase, protected)
 			return
 		}(),
 	} {
@@ -583,7 +519,7 @@ func (d *Disk) TrashIDECaches(ctx context.Context, ids []string) (ProjectResult,
 		out.Bytes += ticket.item.Bytes
 	}
 	if len(out.Moved) > 0 {
-		d.recordLedger("idecaches", "trash", len(out.Moved), out.Bytes, fmt.Sprintf("移入系统回收站 %d 项 IDE 与 AI 代理缓存", len(out.Moved)))
+		d.recordLedger("idecaches", "trash", len(out.Moved), out.Bytes, fmt.Sprintf("移入系统回收站 %d 项 IDE 与测试工具缓存", len(out.Moved)))
 	}
 	return out, nil
 }

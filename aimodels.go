@@ -37,8 +37,10 @@ type aiModelTicket struct {
 
 type AIModelItem struct {
 	ID             string `json:"id,omitempty"`
+	Kind           string `json:"kind,omitempty"` // "model" | "agent-cache" | "agent-data"
 	Provider       string `json:"provider"`
 	Name           string `json:"name"`
+	Detail         string `json:"detail,omitempty"`
 	Path           string `json:"path"`
 	Bytes          int64  `json:"bytes"`
 	ExclusiveBytes int64  `json:"exclusiveBytes"`
@@ -230,12 +232,13 @@ func scanOllamaModels(ctx context.Context, home string) ([]aiModelTicket, int) {
 		}
 		reason := "可移到系统回收站"
 		if shared > 0 && exclusive == 0 {
-			reason = fmt.Sprintf("权重块均与其他标签共用，仅移除清单")
+			reason = "权重块均与其他标签共用，仅移除清单"
 		} else if shared > 0 {
 			reason = fmt.Sprintf("含 %d 个共用权重块，仅移走独占块", shared)
 		}
 		out = append(out, aiModelTicket{
 			item: AIModelItem{
+				Kind:           "model",
 				Provider:       "Ollama",
 				Name:           m.name,
 				Path:           m.path,
@@ -270,6 +273,7 @@ func scanOllamaModels(ctx context.Context, home string) ([]aiModelTicket, int) {
 		sort.Strings(orphanTargets)
 		out = append(out, aiModelTicket{
 			item: AIModelItem{
+				Kind:           "model",
 				Provider:       "Ollama",
 				Name:           fmt.Sprintf("未引用模型块 (%d 个)", len(orphanTargets)),
 				Path:           blobsDir,
@@ -333,6 +337,7 @@ func scanHFModels(ctx context.Context, home string) ([]aiModelTicket, int) {
 		}
 		out = append(out, aiModelTicket{
 			item: AIModelItem{
+				Kind:           "model",
 				Provider:       "Hugging Face",
 				Name:           name,
 				Path:           dir,
@@ -422,6 +427,7 @@ func scanLMStudioModels(ctx context.Context, home string) ([]aiModelTicket, int)
 				}
 				out = append(out, aiModelTicket{
 					item: AIModelItem{
+						Kind:           "model",
 						Provider:       "LM Studio",
 						Name:           pub.Name() + "/" + repo.Name(),
 						Path:           dir,
@@ -441,6 +447,341 @@ func scanLMStudioModels(ctx context.Context, home string) ([]aiModelTicket, int)
 	return out, warnings
 }
 
+func inspectAIDir(ctx context.Context, kind, provider, name, detail, dir string, eligible bool, reason string) (aiModelTicket, bool, int) {
+	st, err := os.Lstat(dir)
+	if err != nil || !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
+		return aiModelTicket{}, false, 0
+	}
+	if scan.CheckPath(dir) != nil {
+		return aiModelTicket{}, false, 1
+	}
+	stamp, err := scan.Identify(dir, true)
+	if err != nil {
+		return aiModelTicket{}, false, 1
+	}
+	res, err := scan.Tree(ctx, dir, nil)
+	if err != nil {
+		return aiModelTicket{}, false, 1
+	}
+	if res.Bytes <= 0 {
+		return aiModelTicket{}, false, res.Warnings
+	}
+	if eligible {
+		if res.Warnings > 0 {
+			eligible = false
+			reason = "无法完整统计"
+		} else if hasGitDir(dir) {
+			eligible = false
+			reason = "含 Git 目录"
+		}
+	}
+	t := aiModelTicket{
+		item: AIModelItem{
+			Kind:           kind,
+			Provider:       provider,
+			Name:           name,
+			Detail:         detail,
+			Path:           dir,
+			Bytes:          res.Bytes,
+			ExclusiveBytes: res.Bytes,
+			ModifiedAt:     max(res.LatestModifiedAt, res.ModifiedAt),
+			Eligible:       eligible,
+			Reason:         reason,
+		},
+		targets:  []string{dir},
+		stamps:   map[string]scan.Stamp{dir: stamp},
+		isFolder: true,
+	}
+	return t, true, res.Warnings
+}
+
+func inspectAIFile(ctx context.Context, kind, provider, name, detail, file string, eligible bool, reason string) (aiModelTicket, bool, int) {
+	if ctx.Err() != nil {
+		return aiModelTicket{}, false, 0
+	}
+	st, err := os.Lstat(file)
+	if err != nil || !st.Mode().IsRegular() || st.Mode()&os.ModeSymlink != 0 {
+		return aiModelTicket{}, false, 0
+	}
+	if scan.CheckPath(file) != nil {
+		return aiModelTicket{}, false, 1
+	}
+	stamp, err := scan.Identify(file, false)
+	if err != nil || stamp.Allocated <= 0 {
+		return aiModelTicket{}, false, 0
+	}
+	t := aiModelTicket{
+		item: AIModelItem{
+			Kind:           kind,
+			Provider:       provider,
+			Name:           name,
+			Detail:         detail,
+			Path:           file,
+			Bytes:          stamp.Allocated,
+			ExclusiveBytes: stamp.Allocated,
+			ModifiedAt:     stamp.Modified / 1e6,
+			Eligible:       eligible,
+			Reason:         reason,
+		},
+		targets:  []string{file},
+		stamps:   map[string]scan.Stamp{file: stamp},
+		isFolder: false,
+	}
+	return t, true, 0
+}
+
+func scanExtraModelCaches(ctx context.Context, home string) ([]aiModelTicket, int) {
+	_, appSupportBase := ideBaseDirs(home, runtime.GOOS)
+	var out []aiModelTicket
+	warnings := 0
+
+	// ModelScope Hub subdirectories
+	msRoot := filepath.Join(home, ".cache", "modelscope", "hub")
+	if entries, err := os.ReadDir(msRoot); err == nil && scan.CheckPath(msRoot) == nil {
+		for _, e := range entries {
+			if ctx.Err() != nil {
+				return out, warnings
+			}
+			if !e.IsDir() || e.Type()&os.ModeSymlink != 0 || strings.HasPrefix(e.Name(), ".") {
+				continue
+			}
+			t, ok, w := inspectAIDir(ctx, "model", "ModelScope", e.Name(), "魔搭本地模型缓存", filepath.Join(msRoot, e.Name()), true, "可重新下载 · 可移入回收站")
+			warnings += w
+			if ok {
+				out = append(out, t)
+			}
+		}
+	}
+
+	type spec struct {
+		provider, name, detail, dir, reason string
+		eligible                            bool
+	}
+	specs := []spec{
+		{"Hugging Face", "Xet 分块缓存 (xet)", "~/.cache/huggingface/xet", filepath.Join(home, ".cache", "huggingface", "xet"), "可重新下载 · 可移入回收站", true},
+		{"PyTorch", "Torch Hub 模型缓存", "~/.cache/torch/hub", filepath.Join(home, ".cache", "torch", "hub"), "可重新下载 · 可移入回收站", true},
+		{"Whisper", "Whisper 语音模型缓存", "~/.cache/whisper", filepath.Join(home, ".cache", "whisper"), "可重新下载 · 可移入回收站", true},
+		{"ComfyUI", "ComfyUI 本地模型目录", "含自建或手动下载模型（只读展示）", filepath.Join(appSupportBase, "ComfyUI", "models"), "本地模型目录（只读保护）", false},
+		{"Jan", "Jan 本地模型目录", "含本地模型权重（只读展示）", filepath.Join(home, "jan", "models"), "本地模型目录（只读保护）", false},
+		{"GPT4All", "GPT4All 本地模型缓存", "含本地模型权重（只读展示）", filepath.Join(home, ".cache", "gpt4all"), "本地模型目录（只读保护）", false},
+	}
+	for _, sp := range specs {
+		if ctx.Err() != nil {
+			return out, warnings
+		}
+		t, ok, w := inspectAIDir(ctx, "model", sp.provider, sp.name, sp.detail, sp.dir, sp.eligible, sp.reason)
+		warnings += w
+		if ok {
+			out = append(out, t)
+		}
+	}
+	return out, warnings
+}
+
+func scanLocalAIAgents(ctx context.Context, home string) ([]aiModelTicket, int) {
+	cacheBase, appSupportBase := ideBaseDirs(home, runtime.GOOS)
+	var out []aiModelTicket
+	warnings := 0
+
+	type dirTarget struct {
+		kind, provider, name, detail, dir, reason string
+		eligible                                  bool
+	}
+	var targets []dirTarget
+
+	// 1. Codex CLI & Desktop
+	codexDir := filepath.Join(home, ".codex")
+	targets = append(targets,
+		dirTarget{"agent-cache", "Codex", "临时目录 (.tmp)", "~/.codex/.tmp", filepath.Join(codexDir, ".tmp"), "Agent 临时缓存 · 可移入回收站", true},
+		dirTarget{"agent-cache", "Codex", "临时文件 (tmp)", "~/.codex/tmp", filepath.Join(codexDir, "tmp"), "Agent 临时缓存 · 可移入回收站", true},
+		dirTarget{"agent-cache", "Codex", "本地缓存 (cache)", "~/.codex/cache", filepath.Join(codexDir, "cache"), "可重建缓存 · 可移入回收站", true},
+		dirTarget{"agent-cache", "Codex", "运行日志 (log)", "~/.codex/log", filepath.Join(codexDir, "log"), "AI 代理日志缓存 · 可移入回收站", true},
+		dirTarget{"agent-cache", "Codex", "可视化缓存 (visualizations)", "~/.codex/visualizations", filepath.Join(codexDir, "visualizations"), "Agent 缓存产物 · 可移入回收站", true},
+		dirTarget{"agent-cache", "Codex", "运行时缓存 (codex-runtimes)", "~/.cache/codex-runtimes", filepath.Join(home, ".cache", "codex-runtimes"), "可重新下载 · 可移入回收站", true},
+		dirTarget{"agent-cache", "Codex", "桌面端缓存 (Caches/Codex)", "Library/Caches/Codex", filepath.Join(cacheBase, "Codex"), "Agent 应用缓存 · 可移入回收站", true},
+		dirTarget{"agent-cache", "Codex", "桌面端缓存 (com.openai.codex)", "Library/Caches/com.openai.codex", filepath.Join(cacheBase, "com.openai.codex"), "Agent 应用缓存 · 可移入回收站", true},
+		dirTarget{"agent-data", "Codex", "代码工作树 (worktrees)", "~/.codex/worktrees（含本地分支工作区）", filepath.Join(codexDir, "worktrees"), "含本地工作树（只读保护）", false},
+		dirTarget{"agent-data", "Codex", "会话历史 (sessions)", "~/.codex/sessions（含对话记录）", filepath.Join(codexDir, "sessions"), "含对话历史（只读保护）", false},
+		dirTarget{"agent-data", "Codex", "归档会话 (archived_sessions)", "~/.codex/archived_sessions（含归档对话）", filepath.Join(codexDir, "archived_sessions"), "含对话历史（只读保护）", false},
+		dirTarget{"agent-data", "Codex", "产物会话 (artifact-sessions)", "Codex/artifact-sessions（含任务产物）", filepath.Join(appSupportBase, "Codex", "artifact-sessions"), "含任务产物（只读保护）", false},
+	)
+
+	// 2. Claude Code & Claude Desktop
+	claudeDir := filepath.Join(home, ".claude")
+	targets = append(targets,
+		dirTarget{"agent-cache", "Claude Code", "调试日志 (debug)", "~/.claude/debug", filepath.Join(claudeDir, "debug"), "AI 代理日志缓存 · 可移入回收站", true},
+		dirTarget{"agent-cache", "Claude Code", "Shell 快照 (shell-snapshots)", "~/.claude/shell-snapshots", filepath.Join(claudeDir, "shell-snapshots"), "AI 代理临时快照 · 可移入回收站", true},
+		dirTarget{"agent-cache", "Claude Code", "文件编辑快照 (file-history)", "~/.claude/file-history", filepath.Join(claudeDir, "file-history"), "历史编辑缓存 · 核对后可移入回收站", true},
+		dirTarget{"agent-cache", "Claude Code", "临时任务缓存 (todos)", "~/.claude/todos", filepath.Join(claudeDir, "todos"), "过期任务缓存 · 可移入回收站", true},
+		dirTarget{"agent-cache", "Claude Code", "特性标记缓存 (statsig)", "~/.claude/statsig", filepath.Join(claudeDir, "statsig"), "可重建缓存 · 可移入回收站", true},
+		dirTarget{"agent-data", "Claude Code", "会话历史记录 (projects)", "~/.claude/projects（含对话记录）", filepath.Join(claudeDir, "projects"), "含对话历史（只读保护）", false},
+		dirTarget{"agent-data", "Claude Desktop", "本地组件 (claude-code)", "Claude/claude-code（本地运行环境）", filepath.Join(appSupportBase, "Claude", "claude-code"), "Agent 运行数据（只读保护）", false},
+		dirTarget{"agent-data", "Claude Desktop", "本地沙盒镜像 (claude-code-vm)", "Claude/claude-code-vm（本地 VM）", filepath.Join(appSupportBase, "Claude", "claude-code-vm"), "本地 VM 环境（只读保护）", false},
+		dirTarget{"agent-data", "Claude Desktop", "本地 Agent 会话", "Claude/local-agent-mode-sessions", filepath.Join(appSupportBase, "Claude", "local-agent-mode-sessions"), "含对话历史（只读保护）", false},
+	)
+
+	// 3. Cursor Agent (versioned CLI + compile cache + extensions)
+	cursorVersRoot := filepath.Join(home, ".local", "share", "cursor-agent", "versions")
+	if entries, err := os.ReadDir(cursorVersRoot); err == nil && scan.CheckPath(cursorVersRoot) == nil {
+		type verEntry struct {
+			name string
+			path string
+			mod  int64
+		}
+		var vers []verEntry
+		for _, e := range entries {
+			if !e.IsDir() || e.Type()&os.ModeSymlink != 0 || strings.HasPrefix(e.Name(), ".") {
+				continue
+			}
+			info, infoErr := e.Info()
+			var mod int64
+			if infoErr == nil {
+				mod = info.ModTime().UnixNano()
+			}
+			vers = append(vers, verEntry{name: e.Name(), path: filepath.Join(cursorVersRoot, e.Name()), mod: mod})
+		}
+		if len(vers) > 0 {
+			sort.Slice(vers, func(i, j int) bool {
+				if vers[i].name != vers[j].name {
+					return vers[i].name > vers[j].name
+				}
+				return vers[i].mod > vers[j].mod
+			})
+			for i, v := range vers {
+				if ctx.Err() != nil {
+					return out, warnings
+				}
+				if i == 0 {
+					t, ok, w := inspectAIDir(ctx, "agent-data", "Cursor Agent", "最新版本 ("+v.name+")", "~/.local/share/cursor-agent/versions/"+v.name, v.path, false, "当前最新版本（受保护）")
+					warnings += w
+					if ok {
+						out = append(out, t)
+					}
+				} else {
+					t, ok, w := inspectAIDir(ctx, "agent-cache", "Cursor Agent", "旧版运行时 ("+v.name+")", "已有更新版本 "+vers[0].name, v.path, true, "历史版本 · 核对后可移入回收站")
+					warnings += w
+					if ok {
+						out = append(out, t)
+					}
+				}
+			}
+		}
+	}
+	targets = append(targets,
+		dirTarget{"agent-cache", "Cursor Agent", "编译缓存 (cursor-compile-cache)", "Library/Caches/cursor-compile-cache", filepath.Join(cacheBase, "cursor-compile-cache"), "可重建缓存 · 可移入回收站", true},
+		dirTarget{"agent-data", "Cursor", "已安装扩展 (extensions)", "~/.cursor/extensions", filepath.Join(home, ".cursor", "extensions"), "编辑器与 Agent 扩展（只读保护）", false},
+	)
+
+	// 4. OpenCode
+	targets = append(targets,
+		dirTarget{"agent-cache", "OpenCode", "本地缓存 (cache/opencode)", "~/.cache/opencode", filepath.Join(home, ".cache", "opencode"), "可重建缓存 · 可移入回收站", true},
+		dirTarget{"agent-cache", "OpenCode", "运行日志 (log)", "~/.local/share/opencode/log", filepath.Join(home, ".local", "share", "opencode", "log"), "AI 代理日志缓存 · 可移入回收站", true},
+		dirTarget{"agent-cache", "OpenCode", "历史快照缓存 (snapshot)", "~/.local/share/opencode/snapshot", filepath.Join(home, ".local", "share", "opencode", "snapshot"), "历史快照缓存 · 核对后可移入回收站", true},
+		dirTarget{"agent-data", "OpenCode", "会话存储 (storage)", "~/.local/share/opencode/storage", filepath.Join(home, ".local", "share", "opencode", "storage"), "含对话历史（只读保护）", false},
+	)
+	if t, ok, w := inspectAIFile(ctx, "agent-data", "OpenCode", "本地数据库 (opencode.db)", "~/.local/share/opencode/opencode.db", filepath.Join(home, ".local", "share", "opencode", "opencode.db"), false, "含对话数据库（只读保护）"); ok {
+		warnings += w
+		out = append(out, t)
+	} else {
+		warnings += w
+	}
+
+	// 5. Worktree Desk / T3 Code / Orca (local Agent workspace hosts)
+	targets = append(targets,
+		dirTarget{"agent-cache", "Worktree Desk", "历史更新备份 (update-backups)", "~/.worktree-desk/update-backups", filepath.Join(home, ".worktree-desk", "update-backups"), "旧版更新备份 · 核对后可移入回收站", true},
+		dirTarget{"agent-cache", "T3 Code", "更新下载缓存 (t3code-updater)", "Library/Caches/t3code-updater", filepath.Join(cacheBase, "t3code-updater"), "更新器缓存 · 可移入回收站", true},
+		dirTarget{"agent-cache", "Orca", "更新下载缓存 (orca-updater)", "Library/Caches/orca-updater", filepath.Join(cacheBase, "orca-updater"), "更新器缓存 · 可移入回收站", true},
+		dirTarget{"agent-cache", "Orca", "应用缓存 (com.stablyai.orca)", "Library/Caches/com.stablyai.orca", filepath.Join(cacheBase, "com.stablyai.orca"), "Agent 应用缓存 · 可移入回收站", true},
+		dirTarget{"agent-data", "Worktree Desk", "用户与代理数据 (userdata)", "~/.worktree-desk/userdata（含会话与插件）", filepath.Join(home, ".worktree-desk", "userdata"), "含对话历史与配置（只读保护）", false},
+		dirTarget{"agent-data", "Worktree Desk", "工作树目录 (worktrees)", "~/.worktree-desk/worktrees", filepath.Join(home, ".worktree-desk", "worktrees"), "含本地工作树（只读保护）", false},
+		dirTarget{"agent-data", "T3 Code", "用户与代理数据 (userdata)", "~/.t3/userdata", filepath.Join(home, ".t3", "userdata"), "含对话历史与配置（只读保护）", false},
+		dirTarget{"agent-data", "T3 Code", "工作树目录 (worktrees)", "~/.t3/worktrees", filepath.Join(home, ".t3", "worktrees"), "含本地工作树（只读保护）", false},
+		dirTarget{"agent-data", "T3 Code", "桌面端应用数据 (t3code-v2)", "Application Support/t3code-v2", filepath.Join(appSupportBase, "t3code-v2"), "Agent 运行数据（只读保护）", false},
+		dirTarget{"agent-data", "Orca", "桌面端应用数据 (orca)", "Application Support/orca", filepath.Join(appSupportBase, "orca"), "Agent 运行数据（只读保护）", false},
+	)
+
+	// 6. Gemini / Antigravity / Kiro / Trae / Aider / Cline / Roo Code / Desktop AI Apps
+	targets = append(targets,
+		dirTarget{"agent-cache", "Gemini", "桌面端缓存 (com.google.GeminiMacOS)", "Library/Caches/com.google.GeminiMacOS", filepath.Join(cacheBase, "com.google.GeminiMacOS"), "Agent 应用缓存 · 可移入回收站", true},
+		dirTarget{"agent-data", "Gemini", "本地代理数据 (~/.gemini)", "~/.gemini（含配置与会话）", filepath.Join(home, ".gemini"), "含对话历史与配置（只读保护）", false},
+		dirTarget{"agent-data", "Antigravity", "本地代理数据 (~/.antigravity_cockpit)", "~/.antigravity_cockpit", filepath.Join(home, ".antigravity_cockpit"), "Agent 运行数据（只读保护）", false},
+		dirTarget{"agent-data", "Local Agents", "共享代理与技能 (~/.agents)", "~/.agents", filepath.Join(home, ".agents"), "含本地技能与配置（只读保护）", false},
+		dirTarget{"agent-data", "Kiro", "Agent 数据 (~/.kiro/crew)", "~/.kiro/crew", filepath.Join(home, ".kiro", "crew"), "Agent 运行数据（只读保护）", false},
+		dirTarget{"agent-data", "Trae", "扩展目录 (~/.trae/extensions)", "~/.trae/extensions", filepath.Join(home, ".trae", "extensions"), "编辑器与 Agent 扩展（只读保护）", false},
+		dirTarget{"agent-data", "Trae CN", "扩展目录 (~/.trae-cn/extensions)", "~/.trae-cn/extensions", filepath.Join(home, ".trae-cn", "extensions"), "编辑器与 Agent 扩展（只读保护）", false},
+	)
+	for _, aiderName := range []string{".aider.tags.cache.v3", ".aider.tags.cache.v4"} {
+		targets = append(targets, dirTarget{
+			"agent-cache", "Aider", "代码索引缓存 (" + aiderName + ")", "~/" + aiderName,
+			filepath.Join(home, aiderName), "可重建索引缓存 · 可移入回收站", true,
+		})
+	}
+
+	// Electron caches inside desktop AI / Agent apps
+	electronApps := []struct{ provider, folder string }{
+		{"Codex", "Codex"},
+		{"Claude Desktop", "Claude"},
+		{"Antigravity", "Antigravity"},
+		{"Antigravity", "Antigravity IDE"},
+		{"Kiro", "Kiro"},
+		{"Trae", "Trae"},
+		{"Trae CN", "Trae CN"},
+		{"Cherry Studio", "CherryStudio"},
+		{"Chatbox", "xyz.chatboxapp.app"},
+	}
+	for _, app := range electronApps {
+		base := filepath.Join(appSupportBase, app.folder)
+		if st, err := os.Lstat(base); err != nil || !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
+			continue
+		}
+		for _, sub := range []struct{ dir, label string }{
+			{"Cache", "网页缓存 (Cache)"},
+			{"Code Cache", "编译缓存 (Code Cache)"},
+			{"GPUCache", "GPU 缓存 (GPUCache)"},
+			{"GraphiteDawnCache", "图形渲染缓存 (GraphiteDawnCache)"},
+			{"component_crx_cache", "组件缓存 (component_crx_cache)"},
+		} {
+			targets = append(targets, dirTarget{
+				"agent-cache", app.provider, app.provider + " " + sub.label,
+				app.folder + "/" + sub.dir, filepath.Join(base, sub.dir),
+				"可重建缓存 · 可移入回收站", true,
+			})
+		}
+	}
+
+	// Cline & Roo Code task histories inside VS Code / Cursor / Windsurf (read-only)
+	for _, editor := range []string{"Code", "Cursor", "Windsurf"} {
+		for _, ext := range []struct{ label, id string }{
+			{"Cline", "saoudrizwan.claude-dev"},
+			{"Roo Code", "rooveterinaryinc.roo-cline"},
+		} {
+			p := filepath.Join(appSupportBase, editor, "User", "globalStorage", ext.id, "tasks")
+			targets = append(targets, dirTarget{
+				"agent-data", ext.label, editor + " 任务历史记录", ext.id + "/tasks（含代理对话与截图）",
+				p, "含历史任务（只读保护）", false,
+			})
+		}
+	}
+
+	seen := map[string]bool{}
+	for _, tg := range targets {
+		if ctx.Err() != nil {
+			return out, warnings
+		}
+		cleanPath := filepath.Clean(tg.dir)
+		if seen[cleanPath] {
+			continue
+		}
+		seen[cleanPath] = true
+		t, ok, w := inspectAIDir(ctx, tg.kind, tg.provider, tg.name, tg.detail, cleanPath, tg.eligible, tg.reason)
+		warnings += w
+		if ok {
+			out = append(out, t)
+		}
+	}
+	return out, warnings
+}
+
 func hasGitDir(dir string) bool {
 	_, err := os.Lstat(filepath.Join(dir, ".git"))
 	return !os.IsNotExist(err)
@@ -452,7 +793,14 @@ func scanAIModels(ctx context.Context, home string) (AIModelReport, []aiModelTic
 	}
 	var tickets []aiModelTicket
 	warnings := 0
-	for _, fn := range []func(context.Context, string) ([]aiModelTicket, int){scanOllamaModels, scanHFModels, scanLMStudioModels} {
+	scanners := []func(context.Context, string) ([]aiModelTicket, int){
+		scanOllamaModels,
+		scanHFModels,
+		scanLMStudioModels,
+		scanExtraModelCaches,
+		scanLocalAIAgents,
+	}
+	for _, fn := range scanners {
 		list, w := fn(ctx, home)
 		if err := ctx.Err(); err != nil {
 			return AIModelReport{}, nil, err
@@ -461,6 +809,9 @@ func scanAIModels(ctx context.Context, home string) (AIModelReport, []aiModelTic
 		warnings += w
 	}
 	sort.SliceStable(tickets, func(i, j int) bool {
+		if tickets[i].item.Eligible != tickets[j].item.Eligible {
+			return tickets[i].item.Eligible
+		}
 		if tickets[i].item.ExclusiveBytes != tickets[j].item.ExclusiveBytes {
 			return tickets[i].item.ExclusiveBytes > tickets[j].item.ExclusiveBytes
 		}
@@ -524,8 +875,8 @@ func confirmAIModels(ctx context.Context, items []AIModelItem) (bool, error) {
 		Parent:  parent,
 		Title:   "DiskKite",
 		Type:    mygo.MessageWarning,
-		Message: fmt.Sprintf("将 %d 个本地 AI 模型移到系统回收站？", len(items)),
-		Detail:  previewDialogLines(lines, 12) + fmt.Sprintf("\n\n预计可释放独占空间 %.1f MiB。移到系统回收站后可恢复，清空回收站后才会释放空间。共用的 Ollama 模型块会自动保留，请先停止正在加载模型的进程。", float64(total)/(1<<20)),
+		Message: fmt.Sprintf("将 %d 项本地 AI 模型或 Agent 缓存移到系统回收站？", len(items)),
+		Detail:  previewDialogLines(lines, 12) + fmt.Sprintf("\n\n预计可释放独占空间 %.1f MiB。移到系统回收站后可恢复，清空回收站后才会释放空间。共用的 Ollama 模型块与只读会话/工作树受保护，请先停止正在运行的模型或 Agent 进程。", float64(total)/(1<<20)),
 		Buttons: []string{"取消", "移到系统回收站"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1},
 	})
 	return answer.Button == 1, err
@@ -536,8 +887,8 @@ func (d *Disk) TrashAIModels(ctx context.Context, ids []string) (ProjectResult, 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out ProjectResult
-	if len(ids) == 0 || len(ids) > 50 {
-		return out, errors.New("请勾选 1 至 50 个本地模型")
+	if len(ids) == 0 || len(ids) > 100 {
+		return out, errors.New("请勾选 1 至 100 项本地模型或 Agent 缓存")
 	}
 	seen := map[string]bool{}
 	var chosen []aiModelTicket
@@ -630,7 +981,7 @@ func (d *Disk) TrashAIModels(ctx context.Context, ids []string) (ProjectResult, 
 		}
 	}
 	if len(out.Moved) > 0 {
-		d.recordLedger("aimodels", "trash", len(out.Moved), out.Bytes, fmt.Sprintf("移入系统回收站 %d 个本地 AI 模型", len(out.Moved)))
+		d.recordLedger("aimodels", "trash", len(out.Moved), out.Bytes, fmt.Sprintf("移入系统回收站 %d 项本地 AI 模型与 Agent 缓存", len(out.Moved)))
 	}
 	return out, nil
 }
