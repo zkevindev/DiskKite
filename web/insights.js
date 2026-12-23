@@ -101,7 +101,7 @@ function tagRowSort(row, bytes, time, name) {
 }
 
 function setInsightBusy(active) {
-  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "duplicateMinimum", "recordSpace", "takeTimelineBtn", "timelineFrom", "timelineTo", "chooseProjects", "projectOnly", "xcodeOnly", "dockerOnly", "ideOnly", "toolchainOnly", "appCacheGroup", "insightSearch", "insightSort", "insightSelectAll", "insightHeaderAll"]) {
+  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "selectAllDuplicates", "duplicateMinimum", "recordSpace", "takeTimelineBtn", "timelineFrom", "timelineTo", "chooseProjects", "projectOnly", "xcodeOnly", "dockerOnly", "ideOnly", "toolchainOnly", "appCacheGroup", "insightSearch", "insightSort", "insightSelectAll", "insightHeaderAll"]) {
     if ($(id)) $(id).disabled = active;
   }
   for (const button of $("projectAges").children) button.disabled = active;
@@ -231,15 +231,53 @@ function insightRow(item, label) {
   return row;
 }
 
+let duplicateReport = null;
+let duplicateGroupHooks = [];
+
+function totalSelectableCopies() {
+  if (!duplicateReport || duplicateReport.readOnly) return 0;
+  let total = 0;
+  for (const h of duplicateGroupHooks) {
+    const k = h.getKeeper();
+    if (!k?.id) continue;
+    for (const c of h.group.copies) {
+      if (c.id && c !== k) total++;
+    }
+  }
+  return Math.min(total, 500);
+}
+
+function syncSelectAllDuplicatesUI() {
+  const btn = $("selectAllDuplicates");
+  if (!btn) return;
+  if (insightMode !== "duplicates" || !duplicateReport || duplicateReport.readOnly) {
+    btn.hidden = true;
+    return;
+  }
+  const selectable = totalSelectableCopies();
+  btn.hidden = !selectable;
+  if (!selectable) return;
+  if (copyChecks.size >= selectable) {
+    btn.textContent = tr("取消全选 (" + copyChecks.size + " 份)", "Clear All (" + copyChecks.size + ")");
+  } else {
+    btn.textContent = tr("全选全部组副本 (" + selectable + " 份)", "Select All Copies (" + selectable + ")");
+  }
+}
+
 function showDuplicates(result) {
+  duplicateReport = result;
+  duplicateGroupHooks = [];
   $("insightSummary").textContent = result.count + " 组 · 副本逻辑大小 " + format(result.extraBytes);
   $("insightDetail").textContent = result.count > result.groups.length ? "仅显示前 " + result.groups.length + " 组" : "文件最近修改";
-  if (!result.count) return placeholder("insightRows", "当前大小范围内未发现重复文件。");
+  if (!result.count) {
+    syncSelectAllDuplicatesUI();
+    return placeholder("insightRows", "当前大小范围内未发现重复文件。");
+  }
   $("reviewCopies").hidden = result.readOnly;
   $("cloneCopies").hidden = result.readOnly || !mac;
   $("insightNote").textContent = result.readOnly ?
     "仅个人目录下的下载、桌面、文档和媒体目录中符合条件的普通文件可移动。受保护路径和未完整列出的组只读。" :
-    "优先保留无副本后缀、修改较新、路径较短的文件。勾选的副本将移到回收区。";
+    "优先保留无副本后缀、修改较新、路径较短的文件。可点击顶部「全选全部组副本」一键勾选所有推荐副本，支持 APFS 无损去重或移到回收区。";
   const list = $("insightRows");
   for (const group of result.groups) {
     const box = element("details");
@@ -247,10 +285,26 @@ function showDuplicates(result) {
       "　·　副本 " + format((group.count - 1) * group.size));
     const name = group.copies[0].path.split(separator).pop();
     summary.append(element("span", "sampleName", name));
+    const selectedCount = element("span", "checkedCopies");
+    summary.append(selectedCount);
     summary.title = name;
     box.append(summary);
+    let currentKeeper = group.copies.find(item => item.recommended);
+    let populatedRefresh = null;
+    const hook = {
+      group,
+      getKeeper: () => currentKeeper,
+      setKeeper: next => { currentKeeper = next; },
+      refresh: () => {
+        if (populatedRefresh) return populatedRefresh();
+        let cnt = 0;
+        for (const c of group.copies) if (c.id && copyChecks.has(c.id)) cnt++;
+        selectedCount.textContent = cnt ? "已选 " + cnt : "";
+      }
+    };
+    duplicateGroupHooks.push(hook);
     function populate() {
-      populateCopies(box, group);
+      populatedRefresh = populateCopies(box, group, selectedCount, hook);
       if (group.count > group.copies.length) box.append(element("div", "note", "仅列出前 " + group.copies.length + " 个路径"));
     }
     if (!list.childElementCount) {
@@ -261,6 +315,7 @@ function showDuplicates(result) {
     }
     list.append(box);
   }
+  syncSelectAllDuplicatesUI();
 }
 
 const residualChecks = new Map();
@@ -596,6 +651,9 @@ const copyChecks = new Map();
 
 function resetCopies() {
   copyChecks.clear();
+  duplicateReport = null;
+  duplicateGroupHooks = [];
+  if ($("selectAllDuplicates")) $("selectAllDuplicates").hidden = true;
   $("reviewCopies").hidden = true;
   $("reviewCopies").disabled = true;
   $("cloneCopies").hidden = true;
@@ -611,14 +669,42 @@ function updateCopyCount() {
     copyChecks.size ? "已选 " + copyChecks.size + " 份 · 逻辑大小 " + format(total) : "";
   $("reviewCopies").disabled = busy || !copyChecks.size || copyChecks.size > 500;
   $("cloneCopies").disabled = busy || !copyChecks.size || copyChecks.size > 500;
+  syncSelectAllDuplicatesUI();
 }
 
-function populateCopies(box, group) {
-  let keeper = group.copies.find(item => item.recommended);
+$("selectAllDuplicates").onclick = () => {
+  if (busy || !duplicateReport || duplicateReport.readOnly) return;
+  const selectable = totalSelectableCopies();
+  if (!selectable) return;
+  const shouldSelect = copyChecks.size < selectable;
+  copyChecks.clear();
+  if (shouldSelect) {
+    let picked = 0;
+    for (const h of duplicateGroupHooks) {
+      const keeper = h.getKeeper();
+      if (!keeper?.id) continue;
+      for (const item of h.group.copies) {
+        if (picked >= 500) break;
+        if (item.id && item !== keeper) {
+          copyChecks.set(item.id, {item, keeper, size: h.group.size});
+          picked++;
+        }
+      }
+      if (picked >= 500) break;
+    }
+  }
+  for (const h of duplicateGroupHooks) h.refresh();
+  updateCopyCount();
+};
+
+function populateCopies(box, group, selectedCount, hook) {
+  let keeper = hook ? hook.getKeeper() : group.copies.find(item => item.recommended);
   const controls = [];
   const toggle = element("button", "groupToggle");
-  const selectedCount = element("span", "checkedCopies");
-  box.querySelector("summary").append(selectedCount);
+  if (!selectedCount) {
+    selectedCount = element("span", "checkedCopies");
+    box.querySelector("summary").append(selectedCount);
+  }
   if (keeper?.id) box.append(toggle);
   const refresh = () => {
     let count = 0;
@@ -660,6 +746,7 @@ function populateCopies(box, group) {
         if (busy) return;
         for (const copy of group.copies) copyChecks.delete(copy.id);
         keeper = item;
+        if (hook) hook.setKeeper(item);
         refresh();
       };
       row.prepend(check);
@@ -673,6 +760,7 @@ function populateCopies(box, group) {
     box.append(row);
   }
   refresh();
+  return refresh;
 }
 
 $("reviewCopies").onclick = () => {

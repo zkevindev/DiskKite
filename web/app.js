@@ -476,13 +476,17 @@ function setReviewRows(rows) {
 }
 
 function updateReview() {
+  const allWrap = $("analysisAllWrap");
+  const allChk = $("analysisAll");
   if (browsingApps()) {
     $("review").hidden = true;
     $("reviewCount").textContent = "";
+    if (allWrap) allWrap.hidden = true;
     return;
   }
   $("review").hidden = readOnly();
   if (readOnly()) {
+    if (allWrap) allWrap.hidden = true;
     const bytes = matchingRows.reduce((sum, item) => sum + (item.advice?.bytes || 0), 0);
     $("reviewCount").textContent = bytes ? "识别到 " + format(bytes) + " 旧缓存 · 仅供查看" :
       "只读分析 · 不会移动或删除文件";
@@ -493,6 +497,12 @@ function updateReview() {
   const list = picked.length ? picked : choices;
   const total = list.reduce((sum, item) => sum + item.advice.bytes, 0);
   const count = list.reduce((sum, item) => sum + item.advice.count, 0);
+  if (allWrap && allChk) {
+    allWrap.hidden = chartVisible() || !choices.length;
+    allChk.disabled = busy;
+    allChk.checked = choices.length > 0 && picked.length === choices.length;
+    allChk.indeterminate = picked.length > 0 && picked.length < choices.length;
+  }
   if (chartVisible()) {
     $("chartReview").hidden = !choices.length;
     $("chartReview").disabled = busy || !picked.length;
@@ -1809,6 +1819,20 @@ $("eligibleOnly").onclick = () => {
   onlyEligible = !onlyEligible;
   renderFilter();
   renderDirectories();
+};
+$("analysisAll").onchange = () => {
+  if (busy || readOnly()) return;
+  const checked = $("analysisAll").checked;
+  const choices = matchingRows.filter(item => item.advice?.id);
+  for (const item of choices) {
+    if (checked) chosenRows.add(item.advice.id);
+    else chosenRows.delete(item.advice.id);
+  }
+  for (const input of $("directories").querySelectorAll("input[type=checkbox]")) {
+    input.checked = checked;
+    input.indeterminate = false;
+  }
+  updateReview();
 };
 $("clean").onclick = clean;
 $("all").onchange = () => {

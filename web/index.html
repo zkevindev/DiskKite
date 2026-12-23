@@ -43,7 +43,7 @@
     <div class="privacy">
       <span><i class="i-lock"></i>仅在本机处理</span>
       <div class="privacy-actions">
-        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.23.1</button>
+        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.23.2</button>
         <button id="settingsBtn" class="settings-trigger" aria-pressed="false" title="偏好设置" aria-label="偏好设置"><i class="i-settings"></i></button>
       </div>
     </div>
@@ -380,7 +380,7 @@
           <div class="settings-card">
             <div class="setting-row">
               <div class="setting-info">
-                <strong id="setAboutVersion">DiskKite v1.23.1</strong>
+                <strong id="setAboutVersion">DiskKite v1.23.2</strong>
                 <span class="note" id="setUpdateStatus">本机分析 · 无需登录 · 无需 API 密钥</span>
               </div>
               <div class="setting-actions">
@@ -429,6 +429,7 @@
           <option value="100">≥ 100 MiB</option><option value="1024">≥ 1 GiB</option>
         </select>
         <button id="chooseDuplicates" class="subtle">选择目录…</button>
+        <button id="selectAllDuplicates" class="subtle" hidden>全选全部组副本</button>
         <button id="chooseProjects" class="subtle" hidden>选择目录…</button>
         <button id="chooseRepo" class="subtle" hidden>选择仓库或工作区…</button>
         <div id="xcodeTools" class="inlineTools" hidden>
@@ -639,6 +640,7 @@
         </div>
       </div>
       <div class="table-head">
+        <label id="analysisAllWrap" hidden><input type="checkbox" id="analysisAll"><span>全选</span></label>
         <span id="analyzed">按占用排序</span>
         <button id="eligibleOnly" title="仅显示含可删除文件的项目" aria-pressed="false">智能分析<i class="i-chevron"></i></button>
         <button class="sort updated" data-field="modifiedAt" title="按文件或目录自身的修改时间排序">最近修改<i class="i-chevron"></i></button>
