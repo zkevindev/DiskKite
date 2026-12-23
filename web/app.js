@@ -119,7 +119,7 @@ function showVolume(volume) {
   const unitDiv = decimal ? 1000 ** 3 : gib;
   $("capacity").textContent = format(volume.total);
   $("free").textContent = (volume.available / unitDiv).toFixed(1);
-  $("freeUnit").textContent = (decimal ? "GB" : "GiB") + " 可用";
+  $("freeUnit").textContent = (decimal ? "GB" : "GiB") + tr(" 可用", " free");
   $("available").textContent = format(volume.available);
   $("others").textContent = format(other);
   $("data").textContent = format(volume.data);
@@ -1089,9 +1089,9 @@ async function loadVolumes() {
 function showSelectedVolume(vol) {
   if (!vol) return;
   activeVolumePath = vol.path;
-  $("volumeName").textContent = vol.name;
-  $("usedLabel").textContent = vol.builtin && mac ? "数据卷" : "已用空间";
-  $("otherLabel").textContent = vol.builtin && mac ? "系统及其他" : "保留及其他";
+  $("volumeName").textContent = vol.builtin ? tr(vol.name, "Built-in Disk") : vol.name;
+  $("usedLabel").textContent = vol.builtin && mac ? tr("数据卷", "Data Volume") : tr("已用空间", "Used Space");
+  $("otherLabel").textContent = vol.builtin && mac ? tr("系统及其他", "System & Other") : tr("保留及其他", "Reserved & Other");
   showVolume({total: vol.total, data: vol.data, available: vol.available});
   $("analyzeVolume").hidden = vol.builtin;
 }
@@ -1451,7 +1451,7 @@ async function saveSettingsPatch(patch) {
   try {
     const saved = await call("SaveSettings", next);
     applySettings(saved, true);
-    $("settingsSaved").textContent = "已保存设置 · " + dateTime(Date.now(), true);
+    $("settingsSaved").textContent = tr("已保存设置 · ", "Settings saved · ") + dateTime(Date.now(), true);
   } catch (error) {
     showError(error);
     renderSettingsControls();

@@ -1,5 +1,5 @@
-// Bilingual (zh / en) UI translator with lossless zh snapshot restoration
-// plus dynamic localization for backend-supplied titles, subtitles, and reasons.
+// Complete bilingual (zh / en) UI translator with lossless zh snapshot restoration,
+// full <option>/placeholder coverage, and automatic dynamic-text localization in English mode.
 const enTextById = {
   checkup: "Space Checkup",
   health: "System Status",
@@ -28,9 +28,11 @@ const enTextById = {
   residuals: "Leftovers",
   history: "Space Trends",
   chooseDuplicates: "Choose Folder…",
+  selectAllDuplicates: "Select All Copies",
   chooseProjects: "Choose Folder…",
   chooseRepo: "Choose Repo / Workspace…",
   recordSpace: "Record Capacity",
+  takeTimelineBtn: "Take Folder Snapshot",
   growthAction: "Record Baseline…",
   growthReset: "Reset Baseline…",
   growthClear: "Clear Baseline…",
@@ -51,6 +53,7 @@ const enTextById = {
   exportCheckupJson: "Export JSON…",
   checkupSpace: "Open Space Analysis ›",
   openLedgerBtn: "View Ledger…",
+  addPresetBtn: "+ Custom Preset…",
   analyzeVolume: "Analyze Volume ›",
   devBack: "All Tools",
   devAll: "View All Candidate Files",
@@ -78,18 +81,34 @@ const enTextById = {
   setDocIssues: "Feedback",
   setReset: "Reset to Defaults",
   addProtectedBtn: "Add Folder…",
-  addPresetBtn: "+ Custom Preset…",
-  takeTimelineBtn: "Take Folder Snapshot",
-  insightSelectAll: "Select Eligible",
   closeProtectedBtn: "Done",
   closeLedgerBtn: "Done",
-  clearLedgerDlgBtn: "Clear Ledger…"
+  clearLedgerDlgBtn: "Clear Ledger…",
+  insightSelectAll: "Select Eligible",
+  savePresetBtn: "Save Preset",
+  updateOpenWebBtn: "Open Releases in Browser",
+  updateDownloadBtn: "Download & Verify (SHA-256)",
+  prevPage: "Previous",
+  nextPage: "Next"
 };
 
 const enExactText = {
   "分析与查找": "Analyze & Find",
   "清理与恢复": "Clean & Recover",
   "仅在本机处理": "Processed locally only",
+  "内置磁盘": "Built-in Disk",
+  "个人目录所在卷": "Home Volume",
+  "数据卷": "Data Volume",
+  "已用空间": "Used Space",
+  "系统及其他": "System & Other",
+  "保留及其他": "Reserved & Other",
+  "可用空间": "Available",
+  "本机偏好": "Preferences",
+  "实时只读监控": "Live read-only",
+  "只读分析": "Read-only",
+  "智能分析": "Smart Analysis",
+  "仅看可删": "Cleanable Only",
+  "仅看缓存": "Caches Only",
   "空间体检": "Space Checkup",
   "系统状态": "System Status",
   "空间分析": "Space Analysis",
@@ -107,10 +126,71 @@ const enExactText = {
   "内存占用": "Memory Usage",
   "电池电量": "Battery",
   "快捷方案": "Presets",
-  "启用顶部菜单栏常驻图标": "Show Menu Bar Icon",
-  "在系统菜单栏实时显示可用空间，并支持一键打开常用页面": "Display live free space in the menu bar with quick jumps to core views",
-  "关闭主窗口时驻留菜单栏": "Keep Running in Menu Bar on Close",
-  "点击窗口关闭按钮后隐藏主窗口而非退出应用（需先开启菜单栏图标）": "Hide the window instead of quitting when clicking Close (requires menu bar icon)",
+  "文件": "Files",
+  "开发与 AI": "Dev & AI",
+  "系统与趋势": "System & Trends",
+  "全选": "Select All",
+  "本页": "Page",
+  "全部": "All",
+  "仅看可核对": "Eligible only",
+  "仅看可清理": "Cleanable only",
+  "仅看历史版本": "Old versions only",
+  "仅看可移入项": "Eligible only",
+  "至少未修改": "Untouched for",
+  "按大小降序": "Largest first",
+  "按最近修改": "Recently modified",
+  "按名称": "Name",
+  "按占用排序": "Sorted by size",
+  "最近修改": "Modified",
+  "最近更新": "Updated",
+  "占用空间": "Size",
+  "全部来源": "All sources",
+  "浏览器缓存": "Browsers",
+  "通讯软件缓存": "Messengers",
+  "日志与崩溃报告": "Logs & Crashes",
+  "iCloud 本地副本": "iCloud Local",
+  "磁盘容量": "Disk Capacity",
+  "多快照时间轴对比": "Snapshot Timeline",
+  "目录变化": "Folder Growth",
+  "应用变化": "App Growth",
+  "项目产物变化": "Project Growth",
+  "隐形空间诊断": "APFS Hidden Space",
+  "基准快照": "From",
+  "对比快照": "To",
+  "仅看变化": "Changes only",
+  "占用增长": "Increased",
+  "占用减少": "Decreased",
+  "全部项目": "All items",
+  "全部类型": "All types",
+  "全部修改时间": "Any age",
+  "选择扫描范围": "Choose scan scope",
+  "每 3 秒自动刷新": "Auto-refresh every 3s",
+  "系统状态只读监控": "Read-only system telemetry",
+  "一键并行体检": "Parallel Space Checkup",
+  "预计可清理": "Estimated Cleanable",
+  "已识别缓存": "Recognized Caches",
+  "全选可清理项": "Select All Cleanable",
+  "缓存来源": "Cache Sources",
+  "尚未选择": "Nothing selected",
+  "可移入回收区": "Ready for Recovery",
+  "未修改时长": "Inactivity Age",
+  "开发工具": "Developer Tool",
+  "已识别": "Recognized",
+  "可移入": "Actionable",
+  "关联占用": "Related Space",
+  "占用排行": "Top Usage",
+  "文件类型": "File Type",
+  "数量": "Count",
+  "占用": "Size",
+  "占比": "Share",
+  "移到回收区…": "Move to Recovery…",
+  "核对所选…": "Review Selected…",
+  "取消": "Cancel",
+  "完成": "Done",
+  "关闭": "Close",
+  "返回": "Back",
+  "移除": "Remove",
+  "保存并应用": "Save & Apply",
   "外观与显示": "Appearance & Display",
   "界面语言": "Language",
   "切换简体中文或英文界面": "Switch between Simplified Chinese and English",
@@ -123,6 +203,10 @@ const enExactText = {
   "二进制（GiB / MiB）或与访达一致的十进制（GB / MB）": "Binary (GiB / MiB) or Finder-style decimal (GB / MB)",
   "启动默认页面": "Startup View",
   "打开 DiskKite 后自动进入的视图": "Initial view opened when launching DiskKite",
+  "启用顶部菜单栏常驻图标": "Show Menu Bar Icon",
+  "在系统菜单栏实时显示可用空间，并支持一键打开常用页面": "Display live free space in the menu bar with quick jumps to core views",
+  "关闭主窗口时驻留菜单栏": "Keep Running in Menu Bar on Close",
+  "点击窗口关闭按钮后隐藏主窗口而非退出应用（需先开启菜单栏图标）": "Hide the window instead of quitting when clicking Close (requires menu bar icon)",
   "扫描与默认阈值": "Scanning & Defaults",
   "安全清理默认未修改天数": "Safe Cleanup Default Age",
   "开发工具缓存页默认选中的时长门槛": "Default inactivity threshold for developer caches",
@@ -138,24 +222,52 @@ const enExactText = {
   "按计划静默记录一次容量快照，空间不足或异常暴涨时发送系统通知，不删除任何文件": "Quietly records space snapshots on schedule and notifies on low free space or sudden spikes without deleting anything",
   "检查周期": "Check Interval",
   "低空间提醒阈值（GiB）": "Low Free-Space Alert (GiB)",
+  "可用空间低于该值时推送系统提醒（5–500）": "Notify when free space drops below this threshold (5–500)",
   "异常增长提醒阈值（GiB）": "Growth Spike Alert (GiB)",
+  "较上次快照额外消耗超过该值时提醒（1–200）": "Notify when usage jumps by more than this amount since last snapshot (1–200)",
   "每天": "Daily",
   "每周": "Weekly",
+  "尚未运行": "Not yet run",
+  "尚未运行（开启后按周期静默记录空间快照）": "Not yet run (records space snapshots automatically when enabled)",
   "隐私与网络": "Privacy & Network",
   "启动时自动检查新版本": "Check for Updates on Launch",
   "关闭后应用完全离线运行，不发起任何网络请求；仍可手动点击检查更新": "Turn off for 100% offline operation; manual checks remain available",
   "权限与本机数据": "Permissions & Local Data",
   "完全磁盘访问权限（macOS）": "Full Disk Access (macOS)",
+  "检测权限状态中…": "Checking permissions…",
+  "检测中": "Checking",
+  "已授权": "Granted",
+  "部分受限": "Limited",
+  "可读取系统废纸篓与应用容器，获得完整统计结果。": "Can read System Trash and app containers for complete analysis.",
+  "目前无法读取系统废纸篓等受保护目录，授权后可显示完整隐形空间与应用占用。": "Protected folders like System Trash are currently restricted. Grant Full Disk Access for full diagnostics.",
   "本地配置与历史数据": "Local Config & History",
   "清理历史账单": "Cleanup History Ledger",
   "DiskKite 回收区": "DiskKite Recovery Zone",
   "关于 DiskKite": "About DiskKite",
   "本机分析 · 无需登录 · 无需 API 密钥": "Local-only · No login · No API keys",
+  "所有更改自动保存到 ~/.diskkite/settings.json": "Changes are saved automatically to ~/.diskkite/settings.json",
+  "已恢复默认设置": "Settings reset to defaults",
   "配置仅保存在本机，不会上传。只读命令行参数不受界面偏好影响。": "Preferences are stored locally only and never uploaded. CLI flags stay read-only.",
   "体检完全只读，不会自动删除任何文件。点击任意卡片前往对应页面逐项核对。": "Checkup is strictly read-only and never deletes files automatically. Click any card to review.",
   "系统状态完全只读；需要管理员权限的维护命令仅提供核对复制，不会后台提权。": "System status is strictly read-only; admin maintenance commands are copyable for manual verification without background elevation.",
+  "按磁盘分配块统计，APFS 副本可能共享空间。": "Measured by allocated disk blocks; APFS clones may share extents.",
   "安全系统维护": "Safe System Maintenance",
-  "用户级启动项（~/Library/LaunchAgents）": "User LaunchAgents (~/Library/LaunchAgents)"
+  "用户级启动项（~/Library/LaunchAgents）": "User LaunchAgents (~/Library/LaunchAgents)",
+  "刷新 Quick Look 缩略图缓存": "Refresh Quick Look Thumbnail Cache",
+  "重置访达快速预览与缩略图缓存，解决预览空白或图标错乱（用户级操作，无需管理员密码）": "Reset Finder Quick Look and thumbnail cache to fix blank previews (safe user-level action, no sudo)",
+  "刷新系统 DNS 缓存": "Flush System DNS Cache",
+  "清理本机 DNS 解析缓存，解决网络解析异常或域名切换延迟（需要终端输入管理员密码）": "Clear local DNS resolver cache to fix stale domain lookups (requires sudo in Terminal)",
+  "重置系统字体缓存": "Reset System Font Cache",
+  "清理受损字体缓存并在重启后重建，修复应用字体显示异常（需要终端管理员权限）": "Clear corrupted font caches to fix glyph rendering issues (requires sudo in Terminal)",
+  "重建主卷 Spotlight 索引": "Rebuild Spotlight Index",
+  "当访达搜索结果缺失或索引体积异常膨胀时，可手动触发重建（需要管理员权限）": "Rebuild main volume Spotlight index if search results are missing or bloated (requires sudo in Terminal)",
+  "新建自定义清理方案": "Create Custom Preset",
+  "勾选常用检查模块，保存后可在「空间体检」顶部一键组合查看。": "Choose categories to group together as a quick preset on Space Checkup.",
+  "发现新版本": "Update Available",
+  "扫描排除规则": "Scan Exclusion Rules",
+  "在访达中显示": "Reveal in Finder",
+  "在文件资源管理器中显示": "Reveal in Explorer",
+  "在文件管理器中显示": "Reveal in File Manager"
 };
 
 const enCheckupTitles = {
@@ -218,8 +330,44 @@ const enReasonMap = {
   "编辑器缓存 · 可移入回收站": "Editor cache · Trashable",
   "孤立工作区缓存 · 可核对": "Orphaned workspace cache · Review",
   "可重新下载 · 可核对": "Redownloadable · Review",
-  "可重建索引缓存 · 可移入回收站": "Rebuildable index · Trashable"
+  "可重建索引缓存 · 可移入回收站": "Rebuildable index · Trashable",
+  "未使用镜像 · 可移除": "Unused image · Removable",
+  "悬空镜像 · 可移除": "Dangling image · Removable",
+  "已停止 · 可移除": "Stopped · Removable",
+  "可回收": "Reclaimable",
+  "运行中（受保护）": "Running (protected)",
+  "容器引用中（受保护）": "Referenced by container (protected)"
 };
+
+const enPlaceholders = {
+  paletteInput: "Jump to view, volume, or action… (⌘K)",
+  insightSearch: "Filter by name, path, or tag…",
+  fileQuery: "Search files",
+  query: "Filter by name",
+  growthSearch: "Search apps",
+  presetNameInput: "Preset name, e.g. Pre-Release Cleanup"
+};
+
+const enPatterns = [
+  [/^(\d+)\s*天$/, "$1d"],
+  [/^(\d+)\s*天未修改$/, "$1d untouched"],
+  [/^(GiB|GB)\s*可用$/, "$1 free"],
+  [/^已保存设置\s*·\s*(.+)$/, "Settings saved · $1"],
+  [/^用于「大文件」和「重复文件」，当前\s*(\d+)\s*条规则$/, "Applies to Large Files & Duplicates · $1 rule(s)"],
+  [/^在项目清理.*当前\s*(\d+)\s*条路径$/, "Locked across all cleanup modules · $1 protected path(s)"],
+  [/^(.+?)\s*·\s*占用\s*([^·]+)\s*·\s*容量历史\s*(\d+)\s*条\s*·\s*趋势基准\s*(\d+)\s*份$/, "$1 · $2 · $3 history pts · $4 baselines"],
+  [/^(.+?)\s*·\s*当前占用\s*(.+)$/, "$1 · Currently $2"],
+  [/^体检完成\s*·\s*(.+)$/, "Checkup ready · $1"],
+  [/^今天\s+(.+)$/, "Today $1"],
+  [/^总容量\s*(.+)$/, "Total $1"],
+  [/^共\s*(\d+)\s*项\s*·\s*(.+)$/, "$1 items · $2"],
+  [/^可核对\s*(\d+)\s*项\s*·\s*(.+)$/, "$1 reviewable · $2"],
+  [/^可清理\s*(\d+)\s*项\s*·\s*(.+)$/, "$1 cleanable · $2"],
+  [/^已连接\s*(.+?)\s*·\s*共\s*(\d+)\s*项$/, "Connected: $1 · $2 items"],
+  [/^正在.+…$/, "Scanning…"],
+  [/^当前已是最新版本\s*v([\d.]+)。?$/, "Already up to date (v$1)."],
+  [/^发现新版本\s*v([\d.]+).*$/, "Update available: v$1"]
+];
 
 function isEn() {
   return typeof appSettings !== "undefined" && appSettings.language === "en";
@@ -229,9 +377,21 @@ function tr(zh, en) {
   return isEn() ? en : zh;
 }
 
+function translateZhToEn(text) {
+  if (!text) return text;
+  const trimmed = text.trim();
+  if (!trimmed || trimmed === "简体中文") return text;
+  if (enExactText[trimmed]) return enExactText[trimmed];
+  if (enReasonMap[trimmed]) return enReasonMap[trimmed];
+  for (const [re, rep] of enPatterns) {
+    if (re.test(trimmed)) return trimmed.replace(re, rep);
+  }
+  return text;
+}
+
 function localizeReason(text) {
   if (!isEn() || !text) return text || "";
-  return enReasonMap[text] || text;
+  return translateZhToEn(text);
 }
 
 function localizeCheckupCard(cat) {
@@ -254,8 +414,11 @@ function localizeCheckupCard(cat) {
 function setElementLabel(el, text) {
   if (!el) return;
   const icon = el.querySelector(":scope > i");
+  const input = el.querySelector(":scope > input");
   if (icon) {
     el.replaceChildren(icon, document.createTextNode(text));
+  } else if (input) {
+    el.replaceChildren(input, document.createTextNode(text));
   } else {
     el.textContent = text;
   }
@@ -266,36 +429,107 @@ function getElementLabel(el) {
   return el.textContent.trim();
 }
 
-function applyLanguage(lang) {
-  const en = lang === "en";
-  document.documentElement.lang = en ? "en" : "zh-CN";
-  for (const [id, enLabel] of Object.entries(enTextById)) {
-    const el = $(id);
-    if (!el) continue;
-    if (!el.dataset.zh) el.dataset.zh = getElementLabel(el);
-    setElementLabel(el, en ? enLabel : el.dataset.zh);
+const origTextNodes = new WeakMap();
+let i18nObserver = null;
+let i18nApplying = false;
+
+function translateTextNode(node, en) {
+  if (!node || node.nodeType !== Node.TEXT_NODE) return;
+  const parent = node.parentElement;
+  if (!parent || parent.tagName === "SCRIPT" || parent.tagName === "STYLE" || parent.tagName === "PRE") return;
+  if (parent.closest("#setLang")) return;
+  const cur = node.nodeValue;
+  if (!cur || !cur.trim()) return;
+  if (en) {
+    if (!origTextNodes.has(node) && /[\u4e00-\u9fff]/.test(cur)) {
+      origTextNodes.set(node, cur);
+    }
+    const base = origTextNodes.get(node) || cur;
+    const translated = translateZhToEn(base);
+    if (translated !== cur) node.nodeValue = translated;
+  } else if (origTextNodes.has(node)) {
+    const zh = origTextNodes.get(node);
+    if (cur !== zh) node.nodeValue = zh;
   }
-  for (const el of document.querySelectorAll(".nav-group, .settings-heading, .setting-info strong, .setting-info .note, .kicker, .seg button, .privacy > span, #checkupView footer .note, #settingsView footer .note, #healthView footer .note")) {
-    if (el.id && enTextById[el.id]) continue;
-    if (!el.dataset.zh) el.dataset.zh = getElementLabel(el);
-    const zh = el.dataset.zh;
-    if (en && enExactText[zh]) {
-      setElementLabel(el, enExactText[zh]);
-    } else if (!en && zh) {
-      setElementLabel(el, zh);
+}
+
+function translateSubtree(root, en) {
+  if (!root) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    translateTextNode(node, en);
+  }
+  if (root.querySelectorAll) {
+    for (const opt of root.querySelectorAll("option")) {
+      if (!opt.dataset.zh && /[\u4e00-\u9fff]/.test(opt.textContent)) opt.dataset.zh = opt.textContent;
+      if (en) {
+        const mapped = translateZhToEn(opt.dataset.zh || opt.textContent);
+        if (mapped !== opt.textContent) opt.textContent = mapped;
+      } else if (opt.dataset.zh && opt.textContent !== opt.dataset.zh) {
+        opt.textContent = opt.dataset.zh;
+      }
     }
   }
-  const headingMap = {
-    checkup: en ? "Space Checkup" : "空间体检",
-    health: en ? "System Status" : "系统状态",
-    settings: en ? "Settings" : "设置",
-    insights: en ? "Deep Analysis" : "深度分析",
-    analysis: en ? "Space Analysis" : "空间分析",
-    cleanup: en ? (mac ? "Tool Caches" : "Cache Stats") : cacheTitle(),
-    large: en ? "Large Files" : "大文件",
-    safe: en ? "Safe Cleanup" : "安全清理",
-    bin: en ? "Recovery Zone" : "回收区"
-  };
-  if ($("heading") && headingMap[view]) $("heading").textContent = headingMap[view];
-  if ($("paletteInput")) $("paletteInput").placeholder = en ? "Jump to view, volume, or action… (⌘K)" : "快速跳转到页面、外接卷或操作… (⌘K)";
+}
+
+function ensureI18nObserver() {
+  if (i18nObserver || typeof MutationObserver === "undefined" || !document.body) return;
+  i18nObserver = new MutationObserver(records => {
+    if (i18nApplying || !isEn()) return;
+    i18nApplying = true;
+    try {
+      for (const rec of records) {
+        if (rec.type === "characterData") {
+          translateTextNode(rec.target, true);
+        } else {
+          for (const added of rec.addedNodes) {
+            if (added.nodeType === Node.TEXT_NODE) translateTextNode(added, true);
+            else if (added.nodeType === Node.ELEMENT_NODE) translateSubtree(added, true);
+          }
+        }
+      }
+    } finally {
+      i18nApplying = false;
+    }
+  });
+  i18nObserver.observe(document.body, {subtree: true, childList: true, characterData: true});
+}
+
+function applyLanguage(lang) {
+  const en = lang === "en";
+  i18nApplying = true;
+  try {
+    document.documentElement.lang = en ? "en" : "zh-CN";
+    for (const [id, enLabel] of Object.entries(enTextById)) {
+      const el = $(id);
+      if (!el) continue;
+      if (!el.dataset.zh) el.dataset.zh = getElementLabel(el);
+      setElementLabel(el, en ? enLabel : el.dataset.zh);
+    }
+    for (const [id, enPh] of Object.entries(enPlaceholders)) {
+      const el = $(id);
+      if (!el) continue;
+      if (!el.dataset.zhPh) el.dataset.zhPh = el.placeholder || "";
+      el.placeholder = en ? enPh : el.dataset.zhPh;
+    }
+    translateSubtree(document.body, en);
+    const headingMap = {
+      checkup: en ? "Space Checkup" : "空间体检",
+      health: en ? "System Status" : "系统状态",
+      settings: en ? "Settings" : "设置",
+      insights: en ? "Deep Analysis" : "深度分析",
+      analysis: en ? "Space Analysis" : "空间分析",
+      cleanup: en ? (mac ? "Tool Caches" : "Cache Stats") : cacheTitle(),
+      large: en ? "Large Files" : "大文件",
+      safe: en ? "Safe Cleanup" : "安全清理",
+      bin: en ? "Recovery Zone" : "回收区"
+    };
+    if ($("heading") && headingMap[view]) $("heading").textContent = headingMap[view];
+    if (view === "settings" && $("status")) $("status").textContent = en ? "Preferences" : "本机偏好";
+    if (typeof renderPresetChips === "function") renderPresetChips();
+  } finally {
+    i18nApplying = false;
+  }
+  ensureI18nObserver();
 }
