@@ -436,7 +436,7 @@ func confirmToolchains(ctx context.Context, items []ToolchainItem) (bool, error)
 	answer, err := mygo.Dialog.Message(mygo.MessageOptions{
 		Parent: parent, Title: "DiskKite", Type: mygo.MessageWarning,
 		Message: fmt.Sprintf("将 %d 个历史工具链版本移到系统回收站？", len(items)),
-		Detail:  strings.Join(lines, "\n") + fmt.Sprintf("\n\n共 %.1f MiB。当前默认/激活版本已自动保护。移到系统回收站后清倒前可恢复。", float64(total)/(1<<20)),
+		Detail:  previewDialogLines(lines, 12) + fmt.Sprintf("\n\n共 %.1f MiB。当前默认/激活版本已自动保护。移到系统回收站后清倒前可恢复。", float64(total)/(1<<20)),
 		Buttons: []string{"取消", "移到系统回收站"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1},
 	})
 	return answer.Button == 1, err
@@ -447,8 +447,8 @@ func (d *Disk) TrashToolchains(ctx context.Context, ids []string) (ProjectResult
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out ProjectResult
-	if len(ids) == 0 || len(ids) > 15 {
-		return out, errors.New("请勾选 1 至 15 个历史工具链版本")
+	if len(ids) == 0 || len(ids) > 100 {
+		return out, errors.New("请勾选 1 至 100 个历史工具链版本")
 	}
 	seen := map[string]bool{}
 	var chosen []toolchainTicket

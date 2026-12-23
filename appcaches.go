@@ -378,7 +378,7 @@ func confirmAppCaches(ctx context.Context, items []AppCacheItem, mode string) (b
 		answer, err := mygo.Dialog.Message(mygo.MessageOptions{
 			Parent: parent, Title: "DiskKite", Type: mygo.MessageWarning,
 			Message: fmt.Sprintf("释放 %d 个 iCloud 文件的本地下载副本？", len(items)),
-			Detail:  strings.Join(lines, "\n") + fmt.Sprintf("\n\n预计释放 %.1f MiB 本地磁盘空间。云端文件完整保留，下次访问时会自动从 iCloud 下载。", float64(total)/(1<<20)),
+			Detail:  previewDialogLines(lines, 12) + fmt.Sprintf("\n\n预计释放 %.1f MiB 本地磁盘空间。云端文件完整保留，下次访问时会自动从 iCloud 下载。", float64(total)/(1<<20)),
 			Buttons: []string{"取消", "释放本地副本"}, DefaultButton: 0, CancelButton: 0,
 		})
 		return answer.Button == 1, err
@@ -386,7 +386,7 @@ func confirmAppCaches(ctx context.Context, items []AppCacheItem, mode string) (b
 	answer, err := mygo.Dialog.Message(mygo.MessageOptions{
 		Parent: parent, Title: "DiskKite", Type: mygo.MessageWarning,
 		Message: fmt.Sprintf("将 %d 个浏览器、通讯或日志缓存移到系统回收站？", len(items)),
-		Detail:  strings.Join(lines, "\n") + fmt.Sprintf("\n\n共 %.1f MiB。请先退出对应浏览器或通讯软件。移到系统回收站后清倒前可恢复。", float64(total)/(1<<20)),
+		Detail:  previewDialogLines(lines, 12) + fmt.Sprintf("\n\n共 %.1f MiB。请先退出对应浏览器或通讯软件。移到系统回收站后清倒前可恢复。", float64(total)/(1<<20)),
 		Buttons: []string{"取消", "移到系统回收站"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1},
 	})
 	return answer.Button == 1, err
@@ -405,8 +405,8 @@ func (d *Disk) TrashAppCaches(ctx context.Context, ids []string) (ProjectResult,
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out ProjectResult
-	if len(ids) == 0 || len(ids) > 15 {
-		return out, errors.New("请勾选 1 至 15 个应用或日志缓存项")
+	if len(ids) == 0 || len(ids) > 100 {
+		return out, errors.New("请勾选 1 至 100 个应用或日志缓存项")
 	}
 	seen := map[string]bool{}
 	var chosen []appCacheTicket
@@ -488,8 +488,8 @@ func (d *Disk) EvictICloudFiles(ctx context.Context, ids []string) (ProjectResul
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out ProjectResult
-	if len(ids) == 0 || len(ids) > 20 {
-		return out, errors.New("请勾选 1 至 20 个 iCloud 本地文件")
+	if len(ids) == 0 || len(ids) > 100 {
+		return out, errors.New("请勾选 1 至 100 个 iCloud 本地文件")
 	}
 	seen := map[string]bool{}
 	var chosen []appCacheTicket

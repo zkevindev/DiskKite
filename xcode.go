@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
 
 	"github.com/egoist/mygo"
@@ -102,7 +101,7 @@ func confirmXcode(ctx context.Context, items []XcodeItem) (bool, error) {
 		Title:   "DiskKite",
 		Type:    mygo.MessageWarning,
 		Message: fmt.Sprintf("将 %d 个 Xcode 开发目录移到废纸篓？", len(items)),
-		Detail:  strings.Join(lines, "\n") + fmt.Sprintf("\n\n共 %.1f MiB。移到废纸篓后可恢复，清倒废纸篓后释放空间。请先退出 Xcode 和模拟器，下次构建或调试设备时会重新生成缓存。", float64(total)/(1<<20)),
+		Detail:  previewDialogLines(lines, 12) + fmt.Sprintf("\n\n共 %.1f MiB。移到废纸篓后可恢复，清倒废纸篓后释放空间。请先退出 Xcode 和模拟器，下次构建或调试设备时会重新生成缓存。", float64(total)/(1<<20)),
 		Buttons: []string{"取消", "移到废纸篓"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1},
 	})
 	return answer.Button == 1, err
@@ -113,8 +112,8 @@ func (d *Disk) TrashXcode(ctx context.Context, ids []string) (ProjectResult, err
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out ProjectResult
-	if len(ids) == 0 || len(ids) > 10 {
-		return out, errors.New("请勾选 1 至 10 个 Xcode 目录")
+	if len(ids) == 0 || len(ids) > 100 {
+		return out, errors.New("请勾选 1 至 100 个 Xcode 目录")
 	}
 	seen := map[string]bool{}
 	var chosen []xcodeTicket

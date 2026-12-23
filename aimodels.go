@@ -525,7 +525,7 @@ func confirmAIModels(ctx context.Context, items []AIModelItem) (bool, error) {
 		Title:   "DiskKite",
 		Type:    mygo.MessageWarning,
 		Message: fmt.Sprintf("将 %d 个本地 AI 模型移到系统回收站？", len(items)),
-		Detail:  strings.Join(lines, "\n") + fmt.Sprintf("\n\n预计可释放独占空间 %.1f MiB。移到系统回收站后可恢复，清空回收站后才会释放空间。共用的 Ollama 模型块会自动保留，请先停止正在加载模型的进程。", float64(total)/(1<<20)),
+		Detail:  previewDialogLines(lines, 12) + fmt.Sprintf("\n\n预计可释放独占空间 %.1f MiB。移到系统回收站后可恢复，清空回收站后才会释放空间。共用的 Ollama 模型块会自动保留，请先停止正在加载模型的进程。", float64(total)/(1<<20)),
 		Buttons: []string{"取消", "移到系统回收站"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1},
 	})
 	return answer.Button == 1, err
@@ -536,8 +536,8 @@ func (d *Disk) TrashAIModels(ctx context.Context, ids []string) (ProjectResult, 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out ProjectResult
-	if len(ids) == 0 || len(ids) > 10 {
-		return out, errors.New("请勾选 1 至 10 个本地模型")
+	if len(ids) == 0 || len(ids) > 50 {
+		return out, errors.New("请勾选 1 至 50 个本地模型")
 	}
 	seen := map[string]bool{}
 	var chosen []aiModelTicket

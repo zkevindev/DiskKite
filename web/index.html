@@ -43,7 +43,7 @@
     <div class="privacy">
       <span><i class="i-lock"></i>仅在本机处理</span>
       <div class="privacy-actions">
-        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.23.0</button>
+        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.23.1</button>
         <button id="settingsBtn" class="settings-trigger" aria-pressed="false" title="偏好设置" aria-label="偏好设置"><i class="i-settings"></i></button>
       </div>
     </div>
@@ -380,7 +380,7 @@
           <div class="settings-card">
             <div class="setting-row">
               <div class="setting-info">
-                <strong id="setAboutVersion">DiskKite v1.23.0</strong>
+                <strong id="setAboutVersion">DiskKite v1.23.1</strong>
                 <span class="note" id="setUpdateStatus">本机分析 · 无需登录 · 无需 API 密钥</span>
               </div>
               <div class="setting-actions">
@@ -473,7 +473,7 @@
         <span id="timelineSummary" class="note"></span>
       </div>
       <div id="insightFilterBar" class="insight-filter-bar" hidden>
-        <div class="search"><i class="i-search"></i><input id="insightSearch" type="search" placeholder="筛选名称、路径或分类…" aria-label="筛选结果"></div>
+        <div class="search"><i class="i-search"></i><input id="insightSearch" type="search" placeholder="筛选名称、路径或标签…" aria-label="筛选结果"></div>
         <select id="insightSort" aria-label="排序方式">
           <option value="bytes">按大小降序</option>
           <option value="time">按最近修改</option>
@@ -498,7 +498,7 @@
         </div>
         <label><input id="projectOnly" type="checkbox">仅看可核对</label>
       </div>
-      <div class="table-head"><span id="insightSummary" aria-live="polite"></span><span id="insightDetail"></span></div>
+      <div class="table-head"><label id="insightHeaderAllWrap" hidden><input type="checkbox" id="insightHeaderAll"><span>全选</span></label><span id="insightSummary" aria-live="polite"></span><span id="insightDetail"></span></div>
       <div class="scroll" id="insightRows"></div>
       <footer>
         <div class="analysisStatus"><div id="copyCount" aria-live="polite"></div><div class="note" id="insightNote"></div></div>

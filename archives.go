@@ -324,7 +324,7 @@ func confirmArchives(ctx context.Context, items []ArchiveItem) (bool, error) {
 	answer, err := mygo.Dialog.Message(mygo.MessageOptions{
 		Parent: parent, Title: "DiskKite", Type: mygo.MessageWarning,
 		Message: fmt.Sprintf("将 %d 个已解压的压缩包移到系统回收站？", len(items)),
-		Detail:  strings.Join(lines, "\n") + fmt.Sprintf("\n\n共 %.1f MiB。对应的解压目录保持不动；压缩包移到系统回收站后清倒前可恢复。", float64(total)/(1<<20)),
+		Detail:  previewDialogLines(lines, 12) + fmt.Sprintf("\n\n共 %.1f MiB。对应的解压目录保持不动；压缩包移到系统回收站后清倒前可恢复。", float64(total)/(1<<20)),
 		Buttons: []string{"取消", "移到系统回收站"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1},
 	})
 	return answer.Button == 1, err
@@ -335,8 +335,8 @@ func (d *Disk) TrashArchives(ctx context.Context, ids []string) (ProjectResult, 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out ProjectResult
-	if len(ids) == 0 || len(ids) > 30 {
-		return out, errors.New("请勾选 1 至 30 个压缩包")
+	if len(ids) == 0 || len(ids) > 200 {
+		return out, errors.New("请勾选 1 至 200 个压缩包")
 	}
 	seen := map[string]bool{}
 	var chosen []archiveTicket

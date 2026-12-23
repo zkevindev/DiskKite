@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -96,7 +95,7 @@ func confirmResiduals(ctx context.Context, items []FileRow) (bool, error) {
 		Title:   "DiskKite",
 		Type:    mygo.MessageWarning,
 		Message: fmt.Sprintf("将 %d 个疑似残留目录移到系统回收站？", len(items)),
-		Detail:  strings.Join(lines, "\n") + fmt.Sprintf("\n\n共 %.1f MiB。请再次确认对应应用已卸载且目录内不含个人数据。移到系统回收站后清倒前可恢复。", float64(total)/(1<<20)),
+		Detail:  previewDialogLines(lines, 12) + fmt.Sprintf("\n\n共 %.1f MiB。请再次确认对应应用已卸载且目录内不含个人数据。移到系统回收站后清倒前可恢复。", float64(total)/(1<<20)),
 		Buttons: []string{"取消", "移到系统回收站"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1},
 	})
 	return answer.Button == 1, err
@@ -107,8 +106,8 @@ func (d *Disk) TrashResiduals(ctx context.Context, ids []string) (ProjectResult,
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out ProjectResult
-	if len(ids) == 0 || len(ids) > 10 {
-		return out, errors.New("请勾选 1 至 10 个疑似残留目录")
+	if len(ids) == 0 || len(ids) > 100 {
+		return out, errors.New("请勾选 1 至 100 个疑似残留目录")
 	}
 	seen := map[string]bool{}
 	var chosen []residualTicket

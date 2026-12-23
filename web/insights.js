@@ -5,6 +5,56 @@ const insightModes = ["duplicates", "installers", "archives", "residuals", "proj
 const viewingHidden = () => insightMode === "history" && $("trendMode").value === "hidden";
 const viewingTimeline = () => insightMode === "history" && $("trendMode").value === "timeline";
 const filterableModes = new Set(["projects", "worktrees", "aimodels", "docker", "idecaches", "toolchains", "appcaches", "installers", "archives", "xcode", "residuals"]);
+const batchLimits = {projects:100, aimodels:50, idecaches:500, toolchains:100, appcaches:100, installers:200, archives:200, xcode:100, docker:200, residuals:100};
+
+function syncSelectAllUI() {
+  const wrap = $("insightHeaderAllWrap");
+  const headerChk = $("insightHeaderAll");
+  const btn = $("insightSelectAll");
+  if (!wrap || !headerChk || !btn) return;
+  if (!filterableModes.has(insightMode)) {
+    wrap.hidden = true;
+    btn.hidden = true;
+    return;
+  }
+  const boxes = Array.from($("insightRows").querySelectorAll(".row:not([hidden]) input[type=checkbox]"));
+  const total = boxes.length;
+  wrap.hidden = !total;
+  btn.hidden = !total;
+  if (!total) return;
+  const checked = boxes.filter(b => b.checked).length;
+  const limit = batchLimits[insightMode] || 100;
+  const selectable = Math.min(total, limit);
+  headerChk.checked = checked > 0 && checked >= selectable;
+  headerChk.indeterminate = checked > 0 && checked < selectable;
+  if (checked > 0 && checked >= selectable) {
+    btn.textContent = tr("取消全选 (" + checked + " 项)", "Clear All (" + checked + ")");
+  } else {
+    const q = ($("insightSearch")?.value || "").trim();
+    btn.textContent = q
+      ? tr("全选筛选结果 (" + selectable + " 项)", "Select Filtered (" + selectable + ")")
+      : tr("全选可核对项 (" + selectable + " 项)", "Select All (" + selectable + ")");
+  }
+}
+
+function toggleSelectAllVisible(forceSelect) {
+  const boxes = Array.from($("insightRows").querySelectorAll(".row:not([hidden]) input[type=checkbox]"));
+  if (!boxes.length) return;
+  const limit = batchLimits[insightMode] || 100;
+  const selectable = Math.min(boxes.length, limit);
+  const currentlyAll = boxes.filter(b => b.checked).length >= selectable;
+  const shouldSelect = forceSelect !== undefined ? forceSelect : !currentlyAll;
+  let picked = 0;
+  for (const b of boxes) {
+    const next = shouldSelect && picked < limit;
+    if (b.checked !== next) {
+      b.checked = next;
+      b.dispatchEvent(new Event("change"));
+    }
+    if (next) picked++;
+  }
+  syncSelectAllUI();
+}
 
 function applyInsightFilterAndSort() {
   const list = $("insightRows");
@@ -40,8 +90,7 @@ function applyInsightFilterAndSort() {
     if (match) shown++;
     list.append(row);
   }
-  const hasChecks = rows.some(r => !r.hidden && r.querySelector("input[type=checkbox]"));
-  $("insightSelectAll").hidden = !hasChecks;
+  syncSelectAllUI();
 }
 
 function tagRowSort(row, bytes, time, name) {
@@ -52,22 +101,22 @@ function tagRowSort(row, bytes, time, name) {
 }
 
 function setInsightBusy(active) {
-  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "duplicateMinimum", "recordSpace", "takeTimelineBtn", "timelineFrom", "timelineTo", "chooseProjects", "projectOnly", "xcodeOnly", "dockerOnly", "ideOnly", "toolchainOnly", "appCacheGroup", "insightSearch", "insightSort", "insightSelectAll"]) {
+  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "duplicateMinimum", "recordSpace", "takeTimelineBtn", "timelineFrom", "timelineTo", "chooseProjects", "projectOnly", "xcodeOnly", "dockerOnly", "ideOnly", "toolchainOnly", "appCacheGroup", "insightSearch", "insightSort", "insightSelectAll", "insightHeaderAll"]) {
     if ($(id)) $(id).disabled = active;
   }
   for (const button of $("projectAges").children) button.disabled = active;
   for (const button of $("xcodeAges").children) button.disabled = active;
-  $("reviewProjects").disabled = active || !projectChecks.size || projectChecks.size > 10;
-  $("reviewAI").disabled = active || !aiChecks.size || aiChecks.size > 10;
-  $("reviewIDE").disabled = active || !ideChecks.size || ideChecks.size > 15;
-  $("reviewToolchains").disabled = active || !toolchainChecks.size || toolchainChecks.size > 15;
-  $("reviewAppCaches").disabled = active || !appCacheTrashChecks.size || appCacheTrashChecks.size > 15;
-  $("evictICloud").disabled = active || !appCacheEvictChecks.size || appCacheEvictChecks.size > 20;
-  $("reviewInstallers").disabled = active || !installerChecks.size || installerChecks.size > 30;
-  $("reviewArchives").disabled = active || !archiveChecks.size || archiveChecks.size > 30;
-  $("reviewXcode").disabled = active || !xcodeChecks.size || xcodeChecks.size > 10;
-  $("reviewContainers").disabled = active || !containerChecks.size || containerChecks.size > 20;
-  $("reviewResiduals").disabled = active || !residualChecks.size || residualChecks.size > 10;
+  $("reviewProjects").disabled = active || !projectChecks.size || projectChecks.size > 100;
+  $("reviewAI").disabled = active || !aiChecks.size || aiChecks.size > 50;
+  $("reviewIDE").disabled = active || !ideChecks.size || ideChecks.size > 500;
+  $("reviewToolchains").disabled = active || !toolchainChecks.size || toolchainChecks.size > 100;
+  $("reviewAppCaches").disabled = active || !appCacheTrashChecks.size || appCacheTrashChecks.size > 100;
+  $("evictICloud").disabled = active || !appCacheEvictChecks.size || appCacheEvictChecks.size > 100;
+  $("reviewInstallers").disabled = active || !installerChecks.size || installerChecks.size > 200;
+  $("reviewArchives").disabled = active || !archiveChecks.size || archiveChecks.size > 200;
+  $("reviewXcode").disabled = active || !xcodeChecks.size || xcodeChecks.size > 100;
+  $("reviewContainers").disabled = active || !containerChecks.size || containerChecks.size > 200;
+  $("reviewResiduals").disabled = active || !residualChecks.size || residualChecks.size > 100;
   if (view === "insights" && insightMode === "projects" && !projectRoot) $("refresh").hidden = true;
   for (const id of ["trendMode", "growthAction", "growthReset", "growthClear", "growthFilter"]) $(id).disabled = active;
   if (view === "insights" && trackingGrowth()) $("refresh").hidden = true;
@@ -86,6 +135,7 @@ function openInsight(mode) {
   $("insightSearch").value = "";
   $("insightSort").value = "bytes";
   $("insightFilterBar").hidden = !filterableModes.has(mode);
+  $("insightHeaderAllWrap").hidden = true;
   $("timelineBar").hidden = !viewingTimeline();
   resetCopies();
   resetProjects();
@@ -223,9 +273,10 @@ function resetResiduals() {
 function updateResidualCount() {
   const count = residualChecks.size;
   const bytes = Array.from(residualChecks.values()).reduce((total, item) => total + item.bytes, 0);
-  $("copyCount").textContent = count > 10 ? "每次最多移入 10 个目录，请减少勾选" :
+  $("copyCount").textContent = count > 100 ? "每次最多移入 100 个目录，请减少勾选" :
     count ? "已选 " + count + " 个疑似残留 · " + format(bytes) : "";
-  $("reviewResiduals").disabled = busy || !count || count > 10;
+  $("reviewResiduals").disabled = busy || !count || count > 100;
+  syncSelectAllUI();
 }
 
 function showResiduals(result) {
@@ -261,7 +312,7 @@ function showResiduals(result) {
 }
 
 $("reviewResiduals").onclick = () => {
-  if (busy || !residualChecks.size || residualChecks.size > 10) return;
+  if (busy || !residualChecks.size || residualChecks.size > 100) return;
   openReviewModal({
     title: "核对 " + residualChecks.size + " 个疑似残留目录",
     intro: "请再次确认对应应用已卸载且目录内不含个人数据。确认后会重新核验已安装应用列表与文件占用。",
@@ -794,9 +845,10 @@ for (const button of $("projectAges").children) {
 function updateProjectCount() {
   const count = projectChecks.size;
   const bytes = Array.from(projectChecks.values()).reduce((total, item) => total + item.bytes, 0);
-  $("copyCount").textContent = count > 10 ? "每次最多移动 10 个目录，请减少勾选" :
+  $("copyCount").textContent = count > 100 ? "每次最多移动 100 个目录，请减少勾选" :
     count ? "已选 " + count + " 个目录 · " + format(bytes) : "";
-  $("reviewProjects").disabled = busy || !count || count > 10;
+  $("reviewProjects").disabled = busy || !count || count > 100;
+  syncSelectAllUI();
 }
 
 function showProjects(report) {
@@ -841,10 +893,10 @@ function showProjects(report) {
     list.append(row);
   }
 }
-$("projectOnly").onchange = () => { if (projectReport) showProjects(projectReport); };
+$("projectOnly").onchange = () => { if (projectReport) { showProjects(projectReport); applyInsightFilterAndSort(); } };
 
 $("reviewProjects").onclick = () => {
-  if (busy || !projectChecks.size || projectChecks.size > 10) return;
+  if (busy || !projectChecks.size || projectChecks.size > 100) return;
   openReviewModal({
     title: "核对 " + projectChecks.size + " 个完整目录",
     intro: "将移动整个目录，包括手动添加的文件。请先确认能重新安装依赖或构建，并退出相关工具。",
@@ -882,9 +934,10 @@ function resetAI() {
 function updateAICount() {
   const count = aiChecks.size;
   const bytes = Array.from(aiChecks.values()).reduce((total, item) => total + item.exclusiveBytes, 0);
-  $("copyCount").textContent = count > 10 ? "每次最多移入 10 个模型，请减少勾选" :
+  $("copyCount").textContent = count > 50 ? "每次最多移入 50 个模型，请减少勾选" :
     count ? "已选 " + count + " 个模型 · 预计释放 " + format(bytes) : "";
-  $("reviewAI").disabled = busy || !count || count > 10;
+  $("reviewAI").disabled = busy || !count || count > 50;
+  syncSelectAllUI();
 }
 
 function showAIModels(report) {
@@ -929,7 +982,7 @@ function showAIModels(report) {
 }
 
 $("reviewAI").onclick = () => {
-  if (busy || !aiChecks.size || aiChecks.size > 10) return;
+  if (busy || !aiChecks.size || aiChecks.size > 50) return;
   openReviewModal({
     title: "核对 " + aiChecks.size + " 个本地 AI 模型",
     intro: "将移到系统回收站。Ollama 共用权重块会自动保留，不会破坏其他标签。请先停止正在加载模型的进程。",
@@ -969,9 +1022,10 @@ function resetIDE() {
 function updateIDECount() {
   const count = ideChecks.size;
   const bytes = Array.from(ideChecks.values()).reduce((total, item) => total + item.bytes, 0);
-  $("copyCount").textContent = count > 15 ? "每次最多移入 15 个目录，请减少勾选" :
+  $("copyCount").textContent = count > 500 ? "每次最多移入 500 个目录，请减少勾选" :
     count ? "已选 " + count + " 项缓存 · " + format(bytes) : "";
-  $("reviewIDE").disabled = busy || !count || count > 15;
+  $("reviewIDE").disabled = busy || !count || count > 500;
+  syncSelectAllUI();
 }
 
 function showIDECaches(report) {
@@ -1013,10 +1067,10 @@ function showIDECaches(report) {
     list.append(row);
   }
 }
-$("ideOnly").onchange = () => { if (ideReport) showIDECaches(ideReport); };
+$("ideOnly").onchange = () => { if (ideReport) { showIDECaches(ideReport); applyInsightFilterAndSort(); } };
 
 $("reviewIDE").onclick = () => {
-  if (busy || !ideChecks.size || ideChecks.size > 15) return;
+  if (busy || !ideChecks.size || ideChecks.size > 500) return;
   openReviewModal({
     title: "核对 " + ideChecks.size + " 个 IDE 与工具缓存目录",
     intro: "将整目录移到系统回收站。请先退出相关 IDE、编辑器或测试进程，后续使用时会自动重建或重新下载。",
@@ -1066,9 +1120,10 @@ for (const button of $("xcodeAges").children) {
 function updateXcodeCount() {
   const count = xcodeChecks.size;
   const bytes = Array.from(xcodeChecks.values()).reduce((total, item) => total + item.bytes, 0);
-  $("copyCount").textContent = count > 10 ? "每次最多移入 10 个目录，请减少勾选" :
+  $("copyCount").textContent = count > 100 ? "每次最多移入 100 个目录，请减少勾选" :
     count ? "已选 " + count + " 个目录 · " + format(bytes) : "";
-  $("reviewXcode").disabled = busy || !count || count > 10;
+  $("reviewXcode").disabled = busy || !count || count > 100;
+  syncSelectAllUI();
 }
 
 function showXcode(report) {
@@ -1110,10 +1165,10 @@ function showXcode(report) {
     list.append(row);
   }
 }
-$("xcodeOnly").onchange = () => { if (xcodeReport) showXcode(xcodeReport); };
+$("xcodeOnly").onchange = () => { if (xcodeReport) { showXcode(xcodeReport); applyInsightFilterAndSort(); } };
 
 $("reviewXcode").onclick = () => {
-  if (busy || !xcodeChecks.size || xcodeChecks.size > 10) return;
+  if (busy || !xcodeChecks.size || xcodeChecks.size > 100) return;
   openReviewModal({
     title: "核对 " + xcodeChecks.size + " 个 Xcode 开发目录",
     intro: "将整目录移到废纸篓。请先退出 Xcode 和模拟器，下次构建或调试设备时会自动重建缓存。",
@@ -1153,9 +1208,10 @@ function resetContainers() {
 function updateContainerCount() {
   const count = containerChecks.size;
   const bytes = Array.from(containerChecks.values()).reduce((total, item) => total + item.bytes, 0);
-  $("copyCount").textContent = count > 20 ? "每次最多清理 20 项，请减少勾选" :
+  $("copyCount").textContent = count > 200 ? "每次最多清理 200 项，请减少勾选" :
     count ? "已选 " + count + " 项 · 预计回收 " + format(bytes) : "";
-  $("reviewContainers").disabled = busy || !count || count > 20;
+  $("reviewContainers").disabled = busy || !count || count > 200;
+  syncSelectAllUI();
 }
 
 function showContainers(report) {
@@ -1204,10 +1260,10 @@ function showContainers(report) {
     list.append(row);
   }
 }
-$("dockerOnly").onchange = () => { if (containerReport) showContainers(containerReport); };
+$("dockerOnly").onchange = () => { if (containerReport) { showContainers(containerReport); applyInsightFilterAndSort(); } };
 
 $("reviewContainers").onclick = () => {
-  if (busy || !containerChecks.size || containerChecks.size > 20) return;
+  if (busy || !containerChecks.size || containerChecks.size > 200) return;
   openReviewModal({
     title: "核对 " + containerChecks.size + " 项容器资源",
     intro: "将由本机容器引擎直接移除，不经过回收站。运行中的容器与挂载数据卷保持不变。",
@@ -1356,9 +1412,10 @@ function resetToolchains() {
 function updateToolchainCount() {
   const count = toolchainChecks.size;
   const bytes = Array.from(toolchainChecks.values()).reduce((sum, item) => sum + item.bytes, 0);
-  $("copyCount").textContent = count > 15 ? "每次最多移入 15 个版本，请减少勾选" :
+  $("copyCount").textContent = count > 100 ? "每次最多移入 100 个版本，请减少勾选" :
     count ? "已选 " + count + " 个历史版本 · " + format(bytes) : "";
-  $("reviewToolchains").disabled = busy || !count || count > 15;
+  $("reviewToolchains").disabled = busy || !count || count > 100;
+  syncSelectAllUI();
 }
 
 function showToolchains(report) {
@@ -1411,10 +1468,10 @@ function showToolchains(report) {
     list.append(row);
   }
 }
-$("toolchainOnly").onchange = () => { if (toolchainReport) showToolchains(toolchainReport); };
+$("toolchainOnly").onchange = () => { if (toolchainReport) { showToolchains(toolchainReport); applyInsightFilterAndSort(); } };
 
 $("reviewToolchains").onclick = () => {
-  if (busy || !toolchainChecks.size || toolchainChecks.size > 15) return;
+  if (busy || !toolchainChecks.size || toolchainChecks.size > 100) return;
   openReviewModal({
     title: "核对 " + toolchainChecks.size + " 个历史工具链版本",
     intro: "当前激活或默认版本已自动保护。确认后会再次核对路径、保护白名单与文件占用。",
@@ -1462,8 +1519,9 @@ function updateAppCacheCount() {
   if (tc) parts.push("回收站 " + tc + " 项 (" + format(tBytes) + ")");
   if (ec) parts.push("释放本地副本 " + ec + " 项 (" + format(eBytes) + ")");
   $("copyCount").textContent = parts.join(" · ");
-  $("reviewAppCaches").disabled = busy || !tc || tc > 15;
-  $("evictICloud").disabled = busy || !ec || ec > 20;
+  $("reviewAppCaches").disabled = busy || !tc || tc > 100;
+  $("evictICloud").disabled = busy || !ec || ec > 100;
+  syncSelectAllUI();
 }
 
 function showAppCaches(report) {
@@ -1514,10 +1572,10 @@ function showAppCaches(report) {
     list.append(row);
   }
 }
-$("appCacheGroup").onchange = () => { if (appCacheReport) showAppCaches(appCacheReport); };
+$("appCacheGroup").onchange = () => { if (appCacheReport) { showAppCaches(appCacheReport); applyInsightFilterAndSort(); } };
 
 $("reviewAppCaches").onclick = () => {
-  if (busy || !appCacheTrashChecks.size || appCacheTrashChecks.size > 15) return;
+  if (busy || !appCacheTrashChecks.size || appCacheTrashChecks.size > 100) return;
   openReviewModal({
     title: "核对 " + appCacheTrashChecks.size + " 项浏览器、通讯或日志缓存",
     intro: "请先退出对应浏览器或通讯软件。仅清理缓存与日志目录，不触碰聊天记录数据库、书签或密码。",
@@ -1545,7 +1603,7 @@ $("reviewAppCaches").onclick = () => {
 };
 
 $("evictICloud").onclick = () => {
-  if (busy || !appCacheEvictChecks.size || appCacheEvictChecks.size > 20) return;
+  if (busy || !appCacheEvictChecks.size || appCacheEvictChecks.size > 100) return;
   openReviewModal({
     title: "释放 " + appCacheEvictChecks.size + " 个 iCloud 本地副本",
     intro: "将通过 macOS brctl evict 仅释放这些文件占用的本地磁盘块。云端原文件完整保留，下次打开时会自动按需下载。",
@@ -1583,9 +1641,10 @@ function resetInstallers() {
 function updateInstallerCount() {
   const count = installerChecks.size;
   const bytes = Array.from(installerChecks.values()).reduce((sum, item) => sum + item.bytes, 0);
-  $("copyCount").textContent = count > 30 ? "每次最多移入 30 个安装包，请减少勾选" :
+  $("copyCount").textContent = count > 200 ? "每次最多移入 200 个安装包，请减少勾选" :
     count ? "已选 " + count + " 个安装包 · " + format(bytes) : "";
-  $("reviewInstallers").disabled = busy || !count || count > 30;
+  $("reviewInstallers").disabled = busy || !count || count > 200;
+  syncSelectAllUI();
 }
 
 function showInstallers(report) {
@@ -1632,7 +1691,7 @@ function showInstallers(report) {
 }
 
 $("reviewInstallers").onclick = () => {
-  if (busy || !installerChecks.size || installerChecks.size > 30) return;
+  if (busy || !installerChecks.size || installerChecks.size > 200) return;
   openReviewModal({
     title: "核对 " + installerChecks.size + " 个遗留安装包",
     intro: "确认相关软件已完成安装后即可安全移到系统回收站。当前已挂载的 .dmg 镜像已自动保护。",
@@ -1670,9 +1729,10 @@ function resetArchives() {
 function updateArchiveCount() {
   const count = archiveChecks.size;
   const bytes = Array.from(archiveChecks.values()).reduce((sum, item) => sum + item.bytes, 0);
-  $("copyCount").textContent = count > 30 ? "每次最多移入 30 个压缩包，请减少勾选" :
+  $("copyCount").textContent = count > 200 ? "每次最多移入 200 个压缩包，请减少勾选" :
     count ? "已选 " + count + " 个已解压压缩包 · " + format(bytes) : "";
-  $("reviewArchives").disabled = busy || !count || count > 30;
+  $("reviewArchives").disabled = busy || !count || count > 200;
+  syncSelectAllUI();
 }
 
 function showArchives(report) {
@@ -1728,7 +1788,7 @@ function showArchives(report) {
 }
 
 $("reviewArchives").onclick = () => {
-  if (busy || !archiveChecks.size || archiveChecks.size > 30) return;
+  if (busy || !archiveChecks.size || archiveChecks.size > 200) return;
   openReviewModal({
     title: "核对 " + archiveChecks.size + " 个已解压压缩包",
     intro: "这些压缩包同级已存在同名解压目录。仅移走压缩包本身，不触碰解压后的目录。",
@@ -1829,21 +1889,8 @@ $("takeTimelineBtn").onclick = async () => {
 // Unified live filter, sort, and select-all for Deep Analysis lists
 $("insightSearch").oninput = () => applyInsightFilterAndSort();
 $("insightSort").onchange = () => applyInsightFilterAndSort();
-$("insightSelectAll").onclick = () => {
-  const boxes = Array.from($("insightRows").querySelectorAll(".row:not([hidden]) input[type=checkbox]"));
-  if (!boxes.length) return;
-  const allChecked = boxes.every(b => b.checked);
-  const limit = 15;
-  let picked = 0;
-  for (const b of boxes) {
-    const next = !allChecked && picked < limit;
-    if (b.checked !== next) {
-      b.checked = next;
-      b.dispatchEvent(new Event("change"));
-    }
-    if (next) picked++;
-  }
-};
+$("insightSelectAll").onclick = () => toggleSelectAllVisible();
+$("insightHeaderAll").onchange = () => toggleSelectAllVisible($("insightHeaderAll").checked);
 
 initSpaceChart();
 start().catch(showError);

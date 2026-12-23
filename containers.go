@@ -77,6 +77,13 @@ func (d *Disk) Containers(ctx context.Context) (ContainerReport, error) {
 	return report, nil
 }
 
+func previewDialogLines(lines []string, limit int) string {
+	if len(lines) <= limit {
+		return strings.Join(lines, "\n")
+	}
+	return strings.Join(lines[:limit], "\n") + fmt.Sprintf("\n… 以及另外 %d 项", len(lines)-limit)
+}
+
 func confirmContainers(ctx context.Context, items []ContainerItem) (bool, error) {
 	parent := mygo.CallerWindow(ctx)
 	if parent == nil {
@@ -94,7 +101,7 @@ func confirmContainers(ctx context.Context, items []ContainerItem) (bool, error)
 		Title:   "DiskKite",
 		Type:    mygo.MessageWarning,
 		Message: fmt.Sprintf("由容器引擎直接清理 %d 项资源？", len(items)),
-		Detail:  strings.Join(lines, "\n") + fmt.Sprintf("\n\n预计可回收 %.1f MiB。操作由本机容器引擎直接执行，不经过回收站。运行中的容器与数据卷保持不变，虚拟磁盘释放可能有延迟。", float64(total)/(1<<20)),
+		Detail:  previewDialogLines(lines, 12) + fmt.Sprintf("\n\n预计可回收 %.1f MiB。操作由本机容器引擎直接执行，不经过回收站。运行中的容器与数据卷保持不变，虚拟磁盘释放可能有延迟。", float64(total)/(1<<20)),
 		Buttons: []string{"取消", "确认清理"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1},
 	})
 	return answer.Button == 1, err
@@ -105,8 +112,8 @@ func (d *Disk) CleanContainers(ctx context.Context, ids []string) (ContainerOutc
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out ContainerOutcome
-	if len(ids) == 0 || len(ids) > 20 {
-		return out, errors.New("请勾选 1 至 20 项容器资源")
+	if len(ids) == 0 || len(ids) > 200 {
+		return out, errors.New("请勾选 1 至 200 项容器资源")
 	}
 	seen := map[string]bool{}
 	var chosen []containerTicket

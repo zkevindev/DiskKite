@@ -813,9 +813,11 @@ aside {overflow-y:auto;scrollbar-width:thin}
 .tab-group-label {font-size:10.5px;font-weight:650;color:var(--muted);padding:0 5px 0 6px;align-self:center;user-select:none;opacity:.85}
 .tab-group-sep {width:1px;height:14px;background:var(--line);align-self:center;margin:0 3px}
 .insight-filter-bar {display:flex;align-items:center;gap:8px;padding:6px var(--inset) 4px}
-.insight-filter-bar .search {flex:1;max-width:340px}
+.insight-filter-bar .search {flex:1;max-width:380px;min-width:220px}
 .insight-filter-bar select {width:auto;height:30px;padding:0 26px 0 10px;font-size:12px;border:1px solid var(--line);border-radius:8px;background:var(--control)}
-.insight-filter-bar button {height:30px;font-size:12px;padding-inline:11px}
+.insight-filter-bar button {height:30px;font-size:12px;padding-inline:11px;white-space:nowrap}
+#insightHeaderAllWrap {display:inline-flex;align-items:center;gap:7px;margin-right:10px;color:var(--ink);font-weight:560;cursor:pointer;flex-shrink:0}
+#insightHeaderAllWrap[hidden] {display:none}
 .timeline-bar {display:flex;align-items:center;gap:10px;padding:8px var(--inset) 4px;flex-wrap:wrap;font-size:12.5px}
 .timeline-bar label {display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
 .timeline-bar select {height:30px;padding:0 24px 0 9px;border:1px solid var(--line);border-radius:8px;background:var(--control);font-size:12px}

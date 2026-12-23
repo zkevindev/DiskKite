@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"strings"
 	"sync"
 
 	"github.com/egoist/mygo"
@@ -86,7 +85,7 @@ func confirmProjects(ctx context.Context, items []scan.ProjectItem) (bool, error
 	answer, err := mygo.Dialog.Message(mygo.MessageOptions{
 		Parent: parent, Title: "DiskKite", Type: mygo.MessageWarning,
 		Message: fmt.Sprintf("将 %d 个完整目录移到系统回收站？", len(items)),
-		Detail:  strings.Join(lines, "\n") + "\n\n目录中的手动改动也会移走。请先退出构建和开发工具。可能需要重新安装依赖或构建，恢复请使用系统回收站。",
+		Detail:  previewDialogLines(lines, 12) + "\n\n目录中的手动改动也会移走。请先退出构建和开发工具。可能需要重新安装依赖或构建，恢复请使用系统回收站。",
 		Buttons: []string{"取消", "移到系统回收站"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1},
 	})
 	return answer.Button == 1, err
@@ -97,8 +96,8 @@ func (d *Disk) TrashProjects(ctx context.Context, ids []string) (ProjectResult, 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out ProjectResult
-	if len(ids) == 0 || len(ids) > 10 {
-		return out, errors.New("请勾选 1 至 10 个项目产物目录")
+	if len(ids) == 0 || len(ids) > 100 {
+		return out, errors.New("请勾选 1 至 100 个项目产物目录")
 	}
 	seen := map[string]bool{}
 	var items []scan.ProjectItem

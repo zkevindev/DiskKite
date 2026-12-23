@@ -21,7 +21,7 @@ DiskKite is a cross-platform desktop disk space analyzer and safe cleanup utilit
 
 ## Download & Install
 
-Download the latest build from [GitHub Releases](https://github.com/zkevindev/DiskKite/releases/latest) (**v1.23.0**), or install on macOS via Homebrew:
+Download the latest build from [GitHub Releases](https://github.com/zkevindev/DiskKite/releases/latest) (**v1.23.1**), or install on macOS via Homebrew:
 
 ```sh
 brew tap zkevindev/diskkite https://github.com/zkevindev/DiskKite
@@ -69,10 +69,10 @@ Verify downloads against [SHA256SUMS.txt][checksums].
 
 All scanning, hashing, and cleanup verification run locally. The only optional network request is checking GitHub Releases for a newer version, which can be disabled in **Settings → Privacy & Network** for 100% offline use. Preferences and baselines live in `~/.diskkite/` and `~/.diskkite-recovery/`.
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.0/DiskKite-1.23.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.0/DiskKite-1.23.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.0/DiskKite-1.23.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.0/DiskKite-1.23.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.0/DiskKite-1.23.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.0/DiskKite-1.23.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.1/DiskKite-1.23.1-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.1/DiskKite-1.23.1-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.1/DiskKite-1.23.1-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.1/DiskKite-1.23.1-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.1/DiskKite-1.23.1-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.1/DiskKite-1.23.1-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.23.1/SHA256SUMS.txt
