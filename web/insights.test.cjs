@@ -7,8 +7,11 @@ function setup() {
   const nodes = new Map();
   const node = () => ({
     children: [],
+    dataset: {},
     setAttribute(k,v) { this[k] = v; },
     replaceChildren(...items) { this.children = items; },
+    append(...items) { this.children.push(...items); },
+    querySelectorAll() { return []; },
     focus() {}
   });
   const $ = id => {
@@ -26,8 +29,16 @@ function setup() {
   $("insightCatalog").querySelectorAll = () => groups.flat();
   const opened = [];
   const context = vm.createContext({
-    $, busy:false, view:"insights", document:{addEventListener(){}},
-    element: (tag,cls,text) => ({...node(),textContent:text}),
+    $, busy:false, view:"insights", mac:true, separator:"/", document:{addEventListener(){}},
+    element: (tag,cls,text) => ({...node(), tag, className:cls, textContent:text}),
+    format: b => b + " B",
+    shorten: p => p,
+    dateTime: () => "2026-12-28",
+    localizeReason: r => r,
+    revealButton: () => node(),
+    quickLookButton: () => node(),
+    attachQuickLook(){},
+    placeholder(){},
     initSpaceChart(){}, start:async()=>{}, call:async()=>{}, showError(){}, displayRules(){}
   });
   vm.runInContext(fs.readFileSync(__dirname + "/insights.js","utf8"),context);
@@ -66,4 +77,32 @@ test("opening the catalog, reselecting, protected modes and active scans do not 
   context.goToInsight("history","timeline");
   assert.equal($("trendMode").value,"timeline");
   assert.deepEqual(opened,["history"]);
+});
+
+test("shared insightTables controller registers all 9 reviewable modules and tracks selection cleanly", () => {
+  const {$,context} = setup();
+  const keys = Array.from(vm.runInContext("Object.keys(insightTables).sort()", context));
+  assert.deepEqual(keys, ["aimodels","archives","docker","idecaches","installers","projects","residuals","toolchains","xcode"]);
+
+  // Render sample installers via the shared controller and toggle checkbox selection
+  vm.runInContext(`insightTables.installers.render({
+    bytes: 300, eligibleBytes: 200,
+    items: [
+      {id:"t1", name:"App.dmg", source:"下载", ext:"dmg", path:"/tmp/App.dmg", bytes:200, modifiedAt:1000, reason:"可移入"},
+      {id:"", name:"Mounted.dmg", source:"下载", ext:"dmg", path:"/tmp/Mounted.dmg", bytes:100, modifiedAt:900, reason:"已挂载"}
+    ]
+  })`, context);
+  const rows = $("insightRows").children;
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].dataset.sortBytes, "200");
+  assert.equal($("reviewInstallers").disabled, true);
+
+  const chk = rows[0].children[0];
+  chk.checked = true;
+  chk.onchange();
+  assert.equal($("reviewInstallers").disabled, false);
+  assert.match($("copyCount").textContent, /已选 1 个安装包/);
+
+  vm.runInContext("resetAllInsightViews()", context);
+  assert.equal($("reviewInstallers").disabled, true);
 });

@@ -6,6 +6,137 @@ const viewingHidden = () => insightMode === "history" && $("trendMode").value ==
 const viewingTimeline = () => insightMode === "history" && $("trendMode").value === "timeline";
 const filterableModes = new Set(["projects", "worktrees", "aimodels", "docker", "idecaches", "toolchains", "appcaches", "installers", "archives", "xcode", "residuals"]);
 const batchLimits = {projects:100, aimodels:100, idecaches:500, toolchains:100, appcaches:100, installers:200, archives:200, xcode:100, docker:200, residuals:100};
+const insightTables = {};
+
+function resetAllInsightViews() {
+  resetCopies();
+  for (const tbl of Object.values(insightTables)) tbl.reset();
+  resetAppCaches();
+}
+
+function buildCopyCmdButton(command, label = "复制命令") {
+  const copyBtn = element("button", "subtle cmdCopy", label);
+  copyBtn.onclick = () => {
+    navigator.clipboard?.writeText(command);
+    copyBtn.textContent = "已复制";
+    setTimeout(() => { copyBtn.textContent = label; }, 1600);
+  };
+  return copyBtn;
+}
+
+async function runInsightAction(busyText, rpcMethod, ids, onSuccess) {
+  setBusy(true, busyText);
+  let result;
+  try {
+    result = await call(rpcMethod, ids);
+  } catch (error) {
+    setBusy(false);
+    await loadInsight();
+    showError(error);
+    return;
+  }
+  setBusy(false);
+  if (result.cancelled) return;
+  invalidateReports();
+  await loadInsight();
+  onSuccess(result);
+}
+
+// Generic controller for reviewable Deep Analysis tables (residuals, projects, AI, IDE, Xcode, containers, toolchains, installers, archives).
+function createInsightTable(spec) {
+  let report;
+  const checks = new Map();
+  const limit = spec.limit || batchLimits[spec.mode] || 100;
+  const getBytes = spec.itemBytes || (item => item.bytes || 0);
+  const getTime = spec.itemTime || (item => item.modifiedAt || 0);
+  const getSortName = spec.itemSortName || (item => item.name || item.path || "");
+
+  function updateCount() {
+    const count = checks.size;
+    const bytes = Array.from(checks.values()).reduce((total, item) => total + getBytes(item), 0);
+    $("copyCount").textContent = spec.countText
+      ? spec.countText(count, bytes, limit)
+      : (count > limit ? "每次最多移入 " + limit + " 项，请减少勾选" : count ? "已选 " + count + " 项 · " + format(bytes) : "");
+    $(spec.reviewBtn).disabled = busy || !count || count > limit;
+    syncSelectAllUI();
+  }
+
+  function reset() {
+    report = undefined;
+    checks.clear();
+    if (spec.onReset) spec.onReset();
+    $(spec.reviewBtn).disabled = true;
+  }
+
+  function setBusyState(active) {
+    $(spec.reviewBtn).disabled = active || !checks.size || checks.size > limit;
+  }
+
+  function render(data) {
+    report = data;
+    checks.clear();
+    updateCount();
+    const list = $("insightRows");
+    list.replaceChildren();
+    list.scrollTop = 0;
+    const items = data.items || [];
+    const ready = items.filter(item => item.id);
+    const visible = spec.filterItems ? spec.filterItems(data, ready) : items;
+    spec.summary(data, ready);
+    if (!visible.length) {
+      return placeholder("insightRows", spec.emptyText(data));
+    }
+    for (const item of visible) {
+      const row = tagRowSort(element("div", "row projectRow"), getBytes(item), getTime(item), getSortName(item));
+      if (item.id) {
+        const check = element("input");
+        check.type = "checkbox";
+        check.setAttribute("aria-label", "选择 " + (spec.ariaTarget ? spec.ariaTarget(item) : (item.name || item.path)));
+        check.onchange = () => {
+          if (check.checked) checks.set(item.id, item);
+          else checks.delete(item.id);
+          updateCount();
+        };
+        row.append(check);
+      } else {
+        row.append(element("i", "i-lock"));
+      }
+      spec.renderRow(item, row);
+      list.append(row);
+    }
+  }
+
+  if (spec.filterControl && $(spec.filterControl)) {
+    $(spec.filterControl).onchange = () => {
+      if (report) {
+        render(report);
+        applyInsightFilterAndSort();
+      }
+    };
+  }
+
+  $(spec.reviewBtn).onclick = () => {
+    if (busy || !checks.size || checks.size > limit) return;
+    const r = spec.review;
+    openReviewModal({
+      title: r.title(checks.size),
+      intro: r.intro,
+      foot: r.foot,
+      button: r.button,
+      lines: Array.from(checks.values(), r.line),
+      onConfirm: () => runInsightAction(
+        r.busyText,
+        r.rpc,
+        Array.from(checks.keys()),
+        r.onSuccess || (result => showTrashReceipt(r.receiptTitle, result, r.movedLabel || "已移到系统回收站"))
+      )
+    });
+  };
+
+  const controller = {checks, reset, render, updateCount, setBusyState, getReport: () => report};
+  insightTables[spec.mode] = controller;
+  return controller;
+}
 
 function syncSelectAllUI() {
   const wrap = $("insightHeaderAllWrap");
@@ -109,17 +240,9 @@ function setInsightBusy(active) {
   }
   for (const button of $("projectAges").children) button.disabled = active;
   for (const button of $("xcodeAges").children) button.disabled = active;
-  $("reviewProjects").disabled = active || !projectChecks.size || projectChecks.size > 100;
-  $("reviewAI").disabled = active || !aiChecks.size || aiChecks.size > 100;
-  $("reviewIDE").disabled = active || !ideChecks.size || ideChecks.size > 500;
-  $("reviewToolchains").disabled = active || !toolchainChecks.size || toolchainChecks.size > 100;
+  for (const tbl of Object.values(insightTables)) tbl.setBusyState(active);
   $("reviewAppCaches").disabled = active || !appCacheTrashChecks.size || appCacheTrashChecks.size > 100;
   $("evictICloud").disabled = active || !appCacheEvictChecks.size || appCacheEvictChecks.size > 100;
-  $("reviewInstallers").disabled = active || !installerChecks.size || installerChecks.size > 200;
-  $("reviewArchives").disabled = active || !archiveChecks.size || archiveChecks.size > 200;
-  $("reviewXcode").disabled = active || !xcodeChecks.size || xcodeChecks.size > 100;
-  $("reviewContainers").disabled = active || !containerChecks.size || containerChecks.size > 200;
-  $("reviewResiduals").disabled = active || !residualChecks.size || residualChecks.size > 100;
   if (view === "insights" && insightMode === "projects" && !projectRoot) $("refresh").hidden = true;
   for (const id of ["trendMode", "growthAction", "growthReset", "growthClear", "growthFilter"]) $(id).disabled = active;
   if (view === "insights" && trackingGrowth()) $("refresh").hidden = true;
@@ -173,17 +296,7 @@ function openInsight(mode) {
   $("insightFilterBar").hidden = !filterableModes.has(mode);
   $("insightHeaderAllWrap").hidden = true;
   $("timelineBar").hidden = !viewingTimeline();
-  resetCopies();
-  resetProjects();
-  resetAI();
-  resetIDE();
-  resetToolchains();
-  resetAppCaches();
-  resetInstallers();
-  resetArchives();
-  resetXcode();
-  resetContainers();
-  resetResiduals();
+  resetAllInsightViews();
   syncInsightNavigation();
   $("insightSelectAll").hidden = true;
   $("duplicateMinimum").hidden = $("chooseDuplicates").hidden = mode !== "duplicates";
@@ -355,81 +468,37 @@ function showDuplicates(result) {
   syncSelectAllDuplicatesUI();
 }
 
-const residualChecks = new Map();
-
-function resetResiduals() {
-  residualChecks.clear();
-  $("reviewResiduals").disabled = true;
-}
-
-function updateResidualCount() {
-  const count = residualChecks.size;
-  const bytes = Array.from(residualChecks.values()).reduce((total, item) => total + item.bytes, 0);
-  $("copyCount").textContent = count > 100 ? "每次最多移入 100 个目录，请减少勾选" :
-    count ? "已选 " + count + " 个疑似残留 · " + format(bytes) : "";
-  $("reviewResiduals").disabled = busy || !count || count > 100;
-  syncSelectAllUI();
-}
-
-function showResiduals(result) {
-  residualChecks.clear();
-  updateResidualCount();
-  const ready = result.items.filter(item => item.id).length;
-  $("insightSummary").textContent = "疑似残留 " + result.count + " 项 · " + format(result.bytes);
-  $("insightDetail").textContent = ready ? "可核对 " + ready + " 项 · 移到系统回收站" : "最近修改　 /　 占用空间";
-  if (!result.count) return placeholder("insightRows", "已核实的目录中未发现超过 30 天未修改的疑似残留。");
-  for (const item of result.items) {
-    const row = element("div", "row projectRow");
-    if (item.id) {
-      const check = element("input");
-      check.type = "checkbox";
-      check.setAttribute("aria-label", "选择 " + item.path);
-      check.onchange = () => {
-        if (check.checked) residualChecks.set(item.id, item);
-        else residualChecks.delete(item.id);
-        updateResidualCount();
-      };
-      row.append(check);
-    } else {
-      row.append(element("i", "i-lock"));
-    }
+const residualsTable = createInsightTable({
+  mode: "residuals",
+  reviewBtn: "reviewResiduals",
+  limit: 100,
+  ariaTarget: item => item.path,
+  itemSortName: item => item.path.split(separator).pop() || item.path,
+  countText: (count, bytes, limit) => count > limit ? "每次最多移入 100 个目录，请减少勾选" : count ? "已选 " + count + " 个疑似残留 · " + format(bytes) : "",
+  summary: (result, ready) => {
+    $("insightSummary").textContent = "疑似残留 " + result.count + " 项 · " + format(result.bytes);
+    $("insightDetail").textContent = ready.length ? "可核对 " + ready.length + " 项 · 移到系统回收站" : "最近修改　 /　 占用空间";
+  },
+  emptyText: () => "已核实的目录中未发现超过 30 天未修改的疑似残留。",
+  renderRow: (item, row) => {
     const text = element("div", "identity");
     const nameLine = element("span", "name");
     nameLine.append(element("span", "tagPill", item.kind), item.path.split(separator).pop());
     text.append(nameLine, element("span", "path", shorten(item.path)));
     text.title = item.path;
     row.append(text, updateCell(item), element("span", "value", format(item.bytes)), revealButton(item.path));
-    $("insightRows").append(row);
-  }
-}
-
-$("reviewResiduals").onclick = () => {
-  if (busy || !residualChecks.size || residualChecks.size > 100) return;
-  openReviewModal({
-    title: "核对 " + residualChecks.size + " 个疑似残留目录",
+  },
+  review: {
+    title: n => "核对 " + n + " 个疑似残留目录",
     intro: "请再次确认对应应用已卸载且目录内不含个人数据。确认后会重新核验已安装应用列表与文件占用。",
     foot: "将整目录移到系统回收站。清倒回收站前可按原路径恢复。",
     button: "移到系统回收站…",
-    lines: Array.from(residualChecks.values(), item => "[" + item.kind + "] " + item.path + "　" + format(item.bytes)),
-    onConfirm: async () => {
-      setBusy(true, "重新核对残留目录…");
-      let result;
-      try {
-        result = await call("TrashResiduals", Array.from(residualChecks.keys()));
-      } catch (error) {
-        setBusy(false);
-        await loadInsight();
-        showError(error);
-        return;
-      }
-      setBusy(false);
-      if (result.cancelled) return;
-      invalidateReports();
-      await loadInsight();
-      showTrashReceipt("疑似残留清理结果", result, "已移到系统回收站");
-    }
-  });
-};
+    line: item => "[" + item.kind + "] " + item.path + "　" + format(item.bytes),
+    busyText: "重新核对残留目录…",
+    rpc: "TrashResiduals",
+    receiptTitle: "疑似残留清理结果"
+  }
+});
 
 function spaceDelta(delta) {
   return (delta > 0 ? "+" : delta < 0 ? "−" : "") + format(Math.abs(delta));
@@ -546,17 +615,7 @@ function showHiddenSpace(report) {
 
 async function loadInsight(save = false) {
   if (busy) return;
-  resetCopies();
-  resetProjects();
-  resetAI();
-  resetIDE();
-  resetToolchains();
-  resetAppCaches();
-  resetInstallers();
-  resetArchives();
-  resetXcode();
-  resetContainers();
-  resetResiduals();
+  resetAllInsightViews();
   if (trackingGrowth()) return growthTask("load");
   const worktrees = insightMode === "worktrees";
   if (worktrees && !worktreeRoot) return openInsight(insightMode);
@@ -640,17 +699,10 @@ async function loadInsight(save = false) {
         duplicates ? [Number($("duplicateMinimum").value)] : [];
       const result = await window.mygo.callWith(method, args, {signal: pendingScan.signal});
       if (worktrees) showWorktrees(result);
-      else if (projects) showProjects(result);
-      else if (aimodels) showAIModels(result);
-      else if (docker) showContainers(result);
-      else if (idecaches) showIDECaches(result);
-      else if (toolchains) showToolchains(result);
+      else if (insightTables[insightMode]) insightTables[insightMode].render(result);
       else if (appcaches) showAppCaches(result);
-      else if (installers) showInstallers(result);
-      else if (archives) showArchives(result);
-      else if (xcode) showXcode(result);
       else if (duplicates) showDuplicates(result);
-      else showResiduals(result);
+      else residualsTable.render(result);
       applyInsightFilterAndSort();
       if (result.warnings) showError("有 " + result.warnings + " 项无法核实，结果可能不完整。");
     }
@@ -955,15 +1007,6 @@ function showTrashReceipt(title, result, movedLabel) {
 
 let projectRoot = "";
 let projectDays = 30;
-let projectReport;
-const projectChecks = new Map();
-
-function resetProjects() {
-  projectReport = undefined;
-  projectChecks.clear();
-  $("projectPaths").replaceChildren();
-  $("reviewProjects").disabled = true;
-}
 
 $("chooseProjects").onclick = async () => {
   setBusy(true);
@@ -990,45 +1033,24 @@ for (const button of $("projectAges").children) {
   };
 }
 
-function updateProjectCount() {
-  const count = projectChecks.size;
-  const bytes = Array.from(projectChecks.values()).reduce((total, item) => total + item.bytes, 0);
-  $("copyCount").textContent = count > 100 ? "每次最多移动 100 个目录，请减少勾选" :
-    count ? "已选 " + count + " 个目录 · " + format(bytes) : "";
-  $("reviewProjects").disabled = busy || !count || count > 100;
-  syncSelectAllUI();
-}
-
-function showProjects(report) {
-  projectReport = report;
-  projectChecks.clear();
-  updateProjectCount();
-  const list = $("insightRows");
-  list.replaceChildren();
-  list.scrollTop = 0;
-  const ready = report.items.filter(item => item.id);
-  const visible = $("projectOnly").checked ? ready : report.items;
-  $("insightSummary").textContent = "共 " + report.items.length + " 个目录 · " + format(report.bytes);
-  $("insightDetail").textContent = "可核对 " + ready.length + " 个 · " + format(report.eligibleBytes);
-  if (!visible.length) {
-    placeholder("insightRows", report.items.length ? "没有符合当前条件的目录，可取消「仅看可核对」查看原因。" : "没有找到常见依赖或构建目录。");
-  }
-  for (const item of visible) {
-    const row = element("div", "row projectRow");
+createInsightTable({
+  mode: "projects",
+  reviewBtn: "reviewProjects",
+  filterControl: "projectOnly",
+  limit: 100,
+  onReset: () => $("projectPaths").replaceChildren(),
+  ariaTarget: item => item.path,
+  itemTime: item => Math.max(item.modifiedAt || 0, item.projectAt || 0),
+  itemSortName: item => item.project.split(separator).pop() + " / " + item.path.split(separator).pop(),
+  countText: (count, bytes, limit) => count > limit ? "每次最多移动 100 个目录，请减少勾选" : count ? "已选 " + count + " 个目录 · " + format(bytes) : "",
+  filterItems: (report, ready) => $("projectOnly").checked ? ready : report.items,
+  summary: (report, ready) => {
+    $("insightSummary").textContent = "共 " + report.items.length + " 个目录 · " + format(report.bytes);
+    $("insightDetail").textContent = "可核对 " + ready.length + " 个 · " + format(report.eligibleBytes);
+  },
+  emptyText: report => report.items.length ? "没有符合当前条件的目录，可取消「仅看可核对」查看原因。" : "没有找到常见依赖或构建目录。",
+  renderRow: (item, row) => {
     const name = item.project.split(separator).pop() + " / " + item.path.split(separator).pop();
-    if (item.id) {
-      const check = element("input");
-      check.type = "checkbox";
-      check.setAttribute("aria-label", "选择 " + item.path);
-      check.onchange = () => {
-        if (check.checked) projectChecks.set(item.id, item);
-        else projectChecks.delete(item.id);
-        updateProjectCount();
-      };
-      row.append(check);
-    } else {
-      row.append(element("i", "i-lock"));
-    }
     const text = element("div", "identity");
     text.append(element("span", "name", name), element("span", "path", shorten(item.path)));
     text.title = item.path;
@@ -1038,93 +1060,44 @@ function showProjects(report) {
       element("time", "", "最近修改 " + dateTime(Math.max(item.modifiedAt, item.projectAt))));
     meta.title = "项目修改 " + dateTime(item.projectAt, true) + "\n产物修改 " + dateTime(item.modifiedAt, true);
     row.append(text, meta, element("span", "value", format(item.bytes)), revealButton(item.path));
-    list.append(row);
-  }
-}
-$("projectOnly").onchange = () => { if (projectReport) { showProjects(projectReport); applyInsightFilterAndSort(); } };
-
-$("reviewProjects").onclick = () => {
-  if (busy || !projectChecks.size || projectChecks.size > 100) return;
-  openReviewModal({
-    title: "核对 " + projectChecks.size + " 个完整目录",
+  },
+  review: {
+    title: n => "核对 " + n + " 个完整目录",
     intro: "将移动整个目录，包括手动添加的文件。请先确认能重新安装依赖或构建，并退出相关工具。",
     foot: "请从系统回收站恢复。清空系统回收站后才会释放空间。",
     button: "移到系统回收站…",
-    lines: Array.from(projectChecks.values(), item => item.path + "　" + format(item.bytes)),
-    onConfirm: async () => {
-      setBusy(true, "重新核对项目…");
-      let result;
-      try {
-        result = await call("TrashProjects", Array.from(projectChecks.keys()));
-      } catch (error) {
-        setBusy(false);
-        await loadInsight();
-        showError(error);
-        return;
-      }
-      setBusy(false);
-      if (result.cancelled) return;
-      invalidateReports();
-      await loadInsight();
-      showTrashReceipt("项目清理结果", result, "已移到系统回收站");
-    }
-  });
-};
+    line: item => item.path + "　" + format(item.bytes),
+    busyText: "重新核对项目…",
+    rpc: "TrashProjects",
+    receiptTitle: "项目清理结果"
+  }
+});
 
 // --- AI Models & Local Agents ---
-let aiReport;
-const aiChecks = new Map();
-
-function resetAI() {
-  aiReport = undefined;
-  aiChecks.clear();
-  $("reviewAI").disabled = true;
-}
-
-function updateAICount() {
-  const count = aiChecks.size;
-  const bytes = Array.from(aiChecks.values()).reduce((total, item) => total + item.exclusiveBytes, 0);
-  $("copyCount").textContent = count > 100 ? "每次最多移入 100 项，请减少勾选" :
-    count ? "已选 " + count + " 项 · 预计释放 " + format(bytes) : "";
-  $("reviewAI").disabled = busy || !count || count > 100;
-  syncSelectAllUI();
-}
-
-function showAIModels(report) {
-  aiReport = report;
-  aiChecks.clear();
-  updateAICount();
-  const list = $("insightRows");
-  list.replaceChildren();
-  const kind = $("aiKindGroup")?.value || "all";
-  const rows = kind === "all" ? report.items : report.items.filter(item => (item.kind || "model") === kind);
-  const ready = report.items.filter(item => item.id);
-  $("insightSummary").textContent = "共 " + report.items.length + " 项（模型与本地 Agent）· " + format(report.bytes);
-  $("insightDetail").textContent = "可核对 " + ready.length + " 项 · " + format(report.eligibleBytes);
-  if (!rows.length) {
-    return placeholder("insightRows", report.items.length
-      ? "当前分类下暂无项目，可切换为「全部分类」查看。"
-      : "未在默认位置发现本地 AI 模型或本地 Agent 缓存目录。");
-  }
-  const kindTag = {model: "模型", "agent-cache": "缓存", "agent-data": "只读数据"};
-  for (const item of rows) {
-    const row = tagRowSort(element("div", "row projectRow"), item.exclusiveBytes || item.bytes, item.modifiedAt, item.provider + " " + item.name);
-    if (item.id) {
-      const check = element("input");
-      check.type = "checkbox";
-      check.setAttribute("aria-label", "选择 " + item.name);
-      check.onchange = () => {
-        if (check.checked) aiChecks.set(item.id, item);
-        else aiChecks.delete(item.id);
-        updateAICount();
-      };
-      row.append(check);
-    } else {
-      row.append(element("i", "i-lock"));
-    }
+const aiKindTag = {model: "模型", "agent-cache": "缓存", "agent-data": "只读数据"};
+createInsightTable({
+  mode: "aimodels",
+  reviewBtn: "reviewAI",
+  filterControl: "aiKindGroup",
+  limit: 100,
+  itemBytes: item => item.exclusiveBytes || item.bytes || 0,
+  itemSortName: item => item.provider + " " + item.name,
+  countText: (count, bytes, limit) => count > limit ? "每次最多移入 100 项，请减少勾选" : count ? "已选 " + count + " 项 · 预计释放 " + format(bytes) : "",
+  filterItems: report => {
+    const kind = $("aiKindGroup")?.value || "all";
+    return kind === "all" ? report.items : report.items.filter(item => (item.kind || "model") === kind);
+  },
+  summary: (report, ready) => {
+    $("insightSummary").textContent = "共 " + report.items.length + " 项（模型与本地 Agent）· " + format(report.bytes);
+    $("insightDetail").textContent = "可核对 " + ready.length + " 项 · " + format(report.eligibleBytes);
+  },
+  emptyText: report => report.items.length
+    ? "当前分类下暂无项目，可切换为「全部分类」查看。"
+    : "未在默认位置发现本地 AI 模型或本地 Agent 缓存目录。",
+  renderRow: (item, row) => {
     const text = element("div", "identity");
     const nameLine = element("span", "name");
-    const kLabel = kindTag[item.kind || "model"];
+    const kLabel = aiKindTag[item.kind || "model"];
     nameLine.append(element("span", "tagPill", kLabel ? item.provider + " · " + kLabel : item.provider), item.name);
     const shortPath = shorten(item.path);
     const subPath = item.detail && !item.detail.startsWith(shortPath) ? item.detail + " · " + shortPath : (item.detail || shortPath);
@@ -1132,90 +1105,38 @@ function showAIModels(report) {
     text.title = item.path + (item.detail ? "\n" + item.detail : "") + (item.sharedBlobs ? "\n总大小 " + format(item.bytes) + "，独占 " + format(item.exclusiveBytes) : "");
     const meta = element("div", "projectMeta");
     meta.append(element("span", item.id ? "ready" : "", localizeReason(item.reason)), element("time", "", dateTime(item.modifiedAt)));
-    const sizeLabel = item.sharedBlobs ? format(item.exclusiveBytes) : format(item.bytes);
-    const val = element("span", "value", sizeLabel);
+    const val = element("span", "value", item.sharedBlobs ? format(item.exclusiveBytes) : format(item.bytes));
     if (item.sharedBlobs) val.title = "独占大小 " + format(item.exclusiveBytes) + " / 含共用总计 " + format(item.bytes);
     row.append(text, meta, val, revealButton(item.path));
-    list.append(row);
-  }
-}
-$("aiKindGroup").onchange = () => { if (aiReport) { showAIModels(aiReport); applyInsightFilterAndSort(); } };
-
-$("reviewAI").onclick = () => {
-  if (busy || !aiChecks.size || aiChecks.size > 100) return;
-  openReviewModal({
-    title: "核对 " + aiChecks.size + " 项本地 AI 模型与 Agent 缓存",
+  },
+  review: {
+    title: n => "核对 " + n + " 项本地 AI 模型与 Agent 缓存",
     intro: "将移到系统回收站。Ollama 共用权重块及只读会话历史、工作树自动受保护。请先退出正在运行的模型或 Agent 进程。",
     foot: "可从系统回收站恢复。清空系统回收站后才会释放空间。",
     button: "移到系统回收站…",
-    lines: Array.from(aiChecks.values(), item => "[" + item.provider + "] " + item.name + "　" + format(item.exclusiveBytes) + "\n" + item.path),
-    onConfirm: async () => {
-      setBusy(true, "重新核对模型与 Agent 缓存…");
-      let result;
-      try {
-        result = await call("TrashAIModels", Array.from(aiChecks.keys()));
-      } catch (error) {
-        setBusy(false);
-        await loadInsight();
-        showError(error);
-        return;
-      }
-      setBusy(false);
-      if (result.cancelled) return;
-      invalidateReports();
-      await loadInsight();
-      showTrashReceipt("AI 模型与 Agent 清理结果", result, "已移到系统回收站");
-    }
-  });
-};
+    line: item => "[" + item.provider + "] " + item.name + "　" + format(item.exclusiveBytes) + "\n" + item.path,
+    busyText: "重新核对模型与 Agent 缓存…",
+    rpc: "TrashAIModels",
+    receiptTitle: "AI 模型与 Agent 清理结果"
+  }
+});
 
 // --- IDE, Test Browsers & Android Caches ---
-let ideReport;
-const ideChecks = new Map();
-
-function resetIDE() {
-  ideReport = undefined;
-  ideChecks.clear();
-  $("reviewIDE").disabled = true;
-}
-
-function updateIDECount() {
-  const count = ideChecks.size;
-  const bytes = Array.from(ideChecks.values()).reduce((total, item) => total + item.bytes, 0);
-  $("copyCount").textContent = count > 500 ? "每次最多移入 500 个目录，请减少勾选" :
-    count ? "已选 " + count + " 项缓存 · " + format(bytes) : "";
-  $("reviewIDE").disabled = busy || !count || count > 500;
-  syncSelectAllUI();
-}
-
-function showIDECaches(report) {
-  ideReport = report;
-  ideChecks.clear();
-  updateIDECount();
-  const list = $("insightRows");
-  list.replaceChildren();
-  const ready = report.items.filter(item => item.id);
-  const visible = $("ideOnly").checked ? ready : report.items;
-  $("insightSummary").textContent = "共 " + report.items.length + " 项 · " + format(report.bytes);
-  $("insightDetail").textContent = "可核对 " + ready.length + " 项 · " + format(report.eligibleBytes);
-  if (!visible.length) {
-    return placeholder("insightRows", report.items.length ? "当前筛选下无符合条件的缓存。" : "未在默认位置发现 JetBrains、Playwright、编辑器缓存或 Gradle Wrapper。");
-  }
-  for (const item of visible) {
-    const row = element("div", "row projectRow");
-    if (item.id) {
-      const check = element("input");
-      check.type = "checkbox";
-      check.setAttribute("aria-label", "选择 " + item.path);
-      check.onchange = () => {
-        if (check.checked) ideChecks.set(item.id, item);
-        else ideChecks.delete(item.id);
-        updateIDECount();
-      };
-      row.append(check);
-    } else {
-      row.append(element("i", "i-lock"));
-    }
+createInsightTable({
+  mode: "idecaches",
+  reviewBtn: "reviewIDE",
+  filterControl: "ideOnly",
+  limit: 500,
+  ariaTarget: item => item.path,
+  itemSortName: item => item.category + " " + item.name,
+  countText: (count, bytes, limit) => count > limit ? "每次最多移入 500 个目录，请减少勾选" : count ? "已选 " + count + " 项缓存 · " + format(bytes) : "",
+  filterItems: (report, ready) => $("ideOnly").checked ? ready : report.items,
+  summary: (report, ready) => {
+    $("insightSummary").textContent = "共 " + report.items.length + " 项 · " + format(report.bytes);
+    $("insightDetail").textContent = "可核对 " + ready.length + " 项 · " + format(report.eligibleBytes);
+  },
+  emptyText: report => report.items.length ? "当前筛选下无符合条件的缓存。" : "未在默认位置发现 JetBrains、Playwright、编辑器缓存或 Gradle Wrapper。",
+  renderRow: (item, row) => {
     const text = element("div", "identity");
     const nameLine = element("span", "name");
     nameLine.append(element("span", "tagPill", item.category), item.name);
@@ -1224,49 +1145,21 @@ function showIDECaches(report) {
     const meta = element("div", "projectMeta");
     meta.append(element("span", item.id ? "ready" : "", item.reason), element("time", "", dateTime(item.modifiedAt)));
     row.append(text, meta, element("span", "value", format(item.bytes)), revealButton(item.path));
-    list.append(row);
-  }
-}
-$("ideOnly").onchange = () => { if (ideReport) { showIDECaches(ideReport); applyInsightFilterAndSort(); } };
-
-$("reviewIDE").onclick = () => {
-  if (busy || !ideChecks.size || ideChecks.size > 500) return;
-  openReviewModal({
-    title: "核对 " + ideChecks.size + " 个 IDE 与工具缓存目录",
+  },
+  review: {
+    title: n => "核对 " + n + " 个 IDE 与工具缓存目录",
     intro: "将整目录移到系统回收站。请先退出相关 IDE、编辑器或测试进程，后续使用时会自动重建或重新下载。",
     foot: "可在系统回收站中恢复。清空回收站后释放空间。",
     button: "移到系统回收站…",
-    lines: Array.from(ideChecks.values(), item => "[" + item.category + "] " + item.name + "　" + format(item.bytes) + "\n" + item.path),
-    onConfirm: async () => {
-      setBusy(true, "重新核对缓存目录…");
-      let result;
-      try {
-        result = await call("TrashIDECaches", Array.from(ideChecks.keys()));
-      } catch (error) {
-        setBusy(false);
-        await loadInsight();
-        showError(error);
-        return;
-      }
-      setBusy(false);
-      if (result.cancelled) return;
-      invalidateReports();
-      await loadInsight();
-      showTrashReceipt("IDE 与测试工具缓存清理结果", result, "已移到系统回收站");
-    }
-  });
-};
+    line: item => "[" + item.category + "] " + item.name + "　" + format(item.bytes) + "\n" + item.path,
+    busyText: "重新核对缓存目录…",
+    rpc: "TrashIDECaches",
+    receiptTitle: "IDE 与测试工具缓存清理结果"
+  }
+});
 
 // --- Xcode Development Storage (macOS) ---
 let xcodeDays = 30;
-let xcodeReport;
-const xcodeChecks = new Map();
-
-function resetXcode() {
-  xcodeReport = undefined;
-  xcodeChecks.clear();
-  $("reviewXcode").disabled = true;
-}
 
 for (const button of $("xcodeAges").children) {
   button.onclick = () => {
@@ -1277,43 +1170,21 @@ for (const button of $("xcodeAges").children) {
   };
 }
 
-function updateXcodeCount() {
-  const count = xcodeChecks.size;
-  const bytes = Array.from(xcodeChecks.values()).reduce((total, item) => total + item.bytes, 0);
-  $("copyCount").textContent = count > 100 ? "每次最多移入 100 个目录，请减少勾选" :
-    count ? "已选 " + count + " 个目录 · " + format(bytes) : "";
-  $("reviewXcode").disabled = busy || !count || count > 100;
-  syncSelectAllUI();
-}
-
-function showXcode(report) {
-  xcodeReport = report;
-  xcodeChecks.clear();
-  updateXcodeCount();
-  const list = $("insightRows");
-  list.replaceChildren();
-  const ready = report.items.filter(item => item.id);
-  const visible = $("xcodeOnly").checked ? ready : report.items;
-  $("insightSummary").textContent = "共 " + report.items.length + " 项 · " + format(report.bytes);
-  $("insightDetail").textContent = "可核对 " + ready.length + " 项 · " + format(report.eligibleBytes);
-  if (!visible.length) {
-    return placeholder("insightRows", report.items.length ? "当前筛选下无符合条件的 Xcode 目录，可切换为「全部」查看。" : "未在默认位置发现 Xcode 衍生数据、归档、设备符号或模拟器缓存。");
-  }
-  for (const item of visible) {
-    const row = element("div", "row projectRow");
-    if (item.id) {
-      const check = element("input");
-      check.type = "checkbox";
-      check.setAttribute("aria-label", "选择 " + item.path);
-      check.onchange = () => {
-        if (check.checked) xcodeChecks.set(item.id, item);
-        else xcodeChecks.delete(item.id);
-        updateXcodeCount();
-      };
-      row.append(check);
-    } else {
-      row.append(element("i", "i-lock"));
-    }
+createInsightTable({
+  mode: "xcode",
+  reviewBtn: "reviewXcode",
+  filterControl: "xcodeOnly",
+  limit: 100,
+  ariaTarget: item => item.path,
+  itemSortName: item => item.category + " " + item.name,
+  countText: (count, bytes, limit) => count > limit ? "每次最多移入 100 个目录，请减少勾选" : count ? "已选 " + count + " 个目录 · " + format(bytes) : "",
+  filterItems: (report, ready) => $("xcodeOnly").checked ? ready : report.items,
+  summary: (report, ready) => {
+    $("insightSummary").textContent = "共 " + report.items.length + " 项 · " + format(report.bytes);
+    $("insightDetail").textContent = "可核对 " + ready.length + " 项 · " + format(report.eligibleBytes);
+  },
+  emptyText: report => report.items.length ? "当前筛选下无符合条件的 Xcode 目录，可切换为「全部」查看。" : "未在默认位置发现 Xcode 衍生数据、归档、设备符号或模拟器缓存。",
+  renderRow: (item, row) => {
     const text = element("div", "identity");
     const nameLine = element("span", "name");
     nameLine.append(element("span", "tagPill", item.category), item.name);
@@ -1322,129 +1193,62 @@ function showXcode(report) {
     const meta = element("div", "projectMeta");
     meta.append(element("span", item.id ? "ready" : "", item.reason), element("time", "", dateTime(item.modifiedAt)));
     row.append(text, meta, element("span", "value", format(item.bytes)), revealButton(item.path));
-    list.append(row);
-  }
-}
-$("xcodeOnly").onchange = () => { if (xcodeReport) { showXcode(xcodeReport); applyInsightFilterAndSort(); } };
-
-$("reviewXcode").onclick = () => {
-  if (busy || !xcodeChecks.size || xcodeChecks.size > 100) return;
-  openReviewModal({
-    title: "核对 " + xcodeChecks.size + " 个 Xcode 开发目录",
+  },
+  review: {
+    title: n => "核对 " + n + " 个 Xcode 开发目录",
     intro: "将整目录移到废纸篓。请先退出 Xcode 和模拟器，下次构建或调试设备时会自动重建缓存。",
     foot: "可在废纸篓中恢复。清倒废纸篓后释放空间。",
     button: "移到废纸篓…",
-    lines: Array.from(xcodeChecks.values(), item => "[" + item.category + "] " + item.name + "　" + format(item.bytes) + "\n" + item.path),
-    onConfirm: async () => {
-      setBusy(true, "重新核对 Xcode 目录…");
-      let result;
-      try {
-        result = await call("TrashXcode", Array.from(xcodeChecks.keys()));
-      } catch (error) {
-        setBusy(false);
-        await loadInsight();
-        showError(error);
-        return;
-      }
-      setBusy(false);
-      if (result.cancelled) return;
-      invalidateReports();
-      await loadInsight();
-      showTrashReceipt("Xcode 清理结果", result, "已移到废纸篓");
-    }
-  });
-};
+    line: item => "[" + item.category + "] " + item.name + "　" + format(item.bytes) + "\n" + item.path,
+    busyText: "重新核对 Xcode 目录…",
+    rpc: "TrashXcode",
+    receiptTitle: "Xcode 清理结果",
+    movedLabel: "已移到废纸篓"
+  }
+});
 
 // --- Docker / Container Engines ---
-let containerReport;
-const containerChecks = new Map();
-
-function resetContainers() {
-  containerReport = undefined;
-  containerChecks.clear();
-  $("reviewContainers").disabled = true;
-}
-
-function updateContainerCount() {
-  const count = containerChecks.size;
-  const bytes = Array.from(containerChecks.values()).reduce((total, item) => total + item.bytes, 0);
-  $("copyCount").textContent = count > 200 ? "每次最多清理 200 项，请减少勾选" :
-    count ? "已选 " + count + " 项 · 预计回收 " + format(bytes) : "";
-  $("reviewContainers").disabled = busy || !count || count > 200;
-  syncSelectAllUI();
-}
-
-function showContainers(report) {
-  containerReport = report;
-  containerChecks.clear();
-  updateContainerCount();
-  const list = $("insightRows");
-  list.replaceChildren();
-  const ready = report.items.filter(item => item.id);
-  const visible = $("dockerOnly").checked ? ready : report.items;
-  const engNames = (report.engines || []).map(e => e.name).join("、");
-  $("insightSummary").textContent = report.engines?.length
-    ? "已连接 " + engNames + " · 共 " + report.items.length + " 项"
-    : "未检测到运行中的本机容器引擎";
-  $("insightDetail").textContent = "可清理 " + ready.length + " 项 · " + format(report.eligibleBytes);
-  if (!report.engines?.length) {
-    return placeholder("insightRows", "未发现运行中的 OrbStack、Docker Desktop、Colima、Rancher Desktop 或 Podman 本地套接字。启动容器引擎后点击「重新扫描」。");
-  }
-  if (!visible.length) {
-    return placeholder("insightRows", report.items.length ? "没有符合当前筛选的可清理项。" : "当前容器引擎暂无镜像、容器或闲置构建缓存。");
-  }
-  const kindLabel = {"build-cache": "构建缓存", container: "容器", image: "镜像"};
-  for (const item of visible) {
-    const row = element("div", "row projectRow");
-    if (item.id) {
-      const check = element("input");
-      check.type = "checkbox";
-      check.setAttribute("aria-label", "选择 " + item.name);
-      check.onchange = () => {
-        if (check.checked) containerChecks.set(item.id, item);
-        else containerChecks.delete(item.id);
-        updateContainerCount();
-      };
-      row.append(check);
-    } else {
-      row.append(element("i", "i-lock"));
-    }
+const containerKindLabel = {"build-cache": "构建缓存", container: "容器", image: "镜像"};
+createInsightTable({
+  mode: "docker",
+  reviewBtn: "reviewContainers",
+  filterControl: "dockerOnly",
+  limit: 200,
+  itemSortName: item => item.engine + " " + item.name,
+  countText: (count, bytes, limit) => count > limit ? "每次最多清理 200 项，请减少勾选" : count ? "已选 " + count + " 项 · 预计回收 " + format(bytes) : "",
+  filterItems: (report, ready) => {
+    if (!report.engines?.length) return [];
+    return $("dockerOnly").checked ? ready : report.items;
+  },
+  summary: (report, ready) => {
+    const engNames = (report.engines || []).map(e => e.name).join("、");
+    $("insightSummary").textContent = report.engines?.length
+      ? "已连接 " + engNames + " · 共 " + report.items.length + " 项"
+      : "未检测到运行中的本机容器引擎";
+    $("insightDetail").textContent = "可清理 " + ready.length + " 项 · " + format(report.eligibleBytes);
+  },
+  emptyText: report => !report.engines?.length
+    ? "未发现运行中的 OrbStack、Docker Desktop、Colima、Rancher Desktop 或 Podman 本地套接字。启动容器引擎后点击「重新扫描」。"
+    : (report.items.length ? "没有符合当前筛选的可清理项。" : "当前容器引擎暂无镜像、容器或闲置构建缓存。"),
+  renderRow: (item, row) => {
     const text = element("div", "identity");
     const nameLine = element("span", "name");
-    nameLine.append(element("span", "tagPill", item.engine + " · " + (kindLabel[item.kind] || item.kind)), item.name);
+    nameLine.append(element("span", "tagPill", item.engine + " · " + (containerKindLabel[item.kind] || item.kind)), item.name);
     text.append(nameLine, element("span", "path", item.detail));
     text.title = item.name + "\n" + item.detail;
     const meta = element("div", "projectMeta");
     meta.append(element("span", item.id ? "ready" : "", item.reason), element("time", "", dateTime(item.modifiedAt)));
     row.append(text, meta, element("span", "value", format(item.bytes)));
-    list.append(row);
-  }
-}
-$("dockerOnly").onchange = () => { if (containerReport) { showContainers(containerReport); applyInsightFilterAndSort(); } };
-
-$("reviewContainers").onclick = () => {
-  if (busy || !containerChecks.size || containerChecks.size > 200) return;
-  openReviewModal({
-    title: "核对 " + containerChecks.size + " 项容器资源",
+  },
+  review: {
+    title: n => "核对 " + n + " 项容器资源",
     intro: "将由本机容器引擎直接移除，不经过回收站。运行中的容器与挂载数据卷保持不变。",
     foot: "操作前会再次核对容器与镜像引用状态。虚拟磁盘空间回收可能有延迟。",
     button: "确认由引擎清理…",
-    lines: Array.from(containerChecks.values(), item => "[" + item.engine + "] " + item.name + "　" + format(item.bytes)),
-    onConfirm: async () => {
-      setBusy(true, "由容器引擎清理中…");
-      let result;
-      try {
-        result = await call("CleanContainers", Array.from(containerChecks.keys()));
-      } catch (error) {
-        setBusy(false);
-        await loadInsight();
-        showError(error);
-        return;
-      }
-      setBusy(false);
-      if (result.cancelled) return;
-      invalidateReports();
-      await loadInsight();
+    line: item => "[" + item.engine + "] " + item.name + "　" + format(item.bytes),
+    busyText: "由容器引擎清理中…",
+    rpc: "CleanContainers",
+    onSuccess: result => {
       $("resultTitle").textContent = "容器清理结果";
       $("delta").textContent = "预计回收 " + format(result.reclaimed);
       const details = $("results");
@@ -1454,8 +1258,8 @@ $("reviewContainers").onclick = () => {
       }
       $("receipt").showModal();
     }
-  });
-};
+  }
+});
 
 // --- Git Worktrees (Single Repo & Multi-Repo Workspace) ---
 $("chooseRepo").onclick = async () => {
@@ -1561,52 +1365,21 @@ async function pruneWorktree(item) {
 }
 
 // --- Toolchains (nvm / fnm / pyenv / uv / rustup / Go / Homebrew) ---
-let toolchainReport = null;
-const toolchainChecks = new Map();
-
-function resetToolchains() {
-  toolchainChecks.clear();
-  $("reviewToolchains").disabled = true;
-}
-
-function updateToolchainCount() {
-  const count = toolchainChecks.size;
-  const bytes = Array.from(toolchainChecks.values()).reduce((sum, item) => sum + item.bytes, 0);
-  $("copyCount").textContent = count > 100 ? "每次最多移入 100 个版本，请减少勾选" :
-    count ? "已选 " + count + " 个历史版本 · " + format(bytes) : "";
-  $("reviewToolchains").disabled = busy || !count || count > 100;
-  syncSelectAllUI();
-}
-
-function showToolchains(report) {
-  toolchainReport = report;
-  toolchainChecks.clear();
-  updateToolchainCount();
-  const only = $("toolchainOnly").checked;
-  const rows = only ? report.items.filter(item => item.id) : report.items;
-  const ready = report.items.filter(item => item.id).length;
-  $("insightSummary").textContent = report.items.length + " 个版本 · 共 " + format(report.bytes);
-  $("insightDetail").textContent = "可核对历史版本 " + ready + " 个 · " + format(report.eligibleBytes);
-  const list = $("insightRows");
-  list.replaceChildren();
-  if (!rows.length) {
-    return placeholder("insightRows", report.items.length ? "勾选状态下暂无可移入回收站的历史版本。" : "未在默认位置发现多版本工具链（nvm / fnm / pyenv / uv / rustup / Go / Homebrew）。");
-  }
-  for (const item of rows) {
-    const row = element("div", "row projectRow");
-    if (item.id) {
-      const check = element("input");
-      check.type = "checkbox";
-      check.setAttribute("aria-label", "选择 " + item.manager + " " + item.version);
-      check.onchange = () => {
-        if (check.checked) toolchainChecks.set(item.id, item);
-        else toolchainChecks.delete(item.id);
-        updateToolchainCount();
-      };
-      row.append(check);
-    } else {
-      row.append(element("i", "i-lock"));
-    }
+createInsightTable({
+  mode: "toolchains",
+  reviewBtn: "reviewToolchains",
+  filterControl: "toolchainOnly",
+  limit: 100,
+  ariaTarget: item => item.manager + " " + item.version,
+  itemSortName: item => item.manager + " " + item.runtime + " " + item.version,
+  countText: (count, bytes, limit) => count > limit ? "每次最多移入 100 个版本，请减少勾选" : count ? "已选 " + count + " 个历史版本 · " + format(bytes) : "",
+  filterItems: (report, ready) => $("toolchainOnly").checked ? ready : report.items,
+  summary: (report, ready) => {
+    $("insightSummary").textContent = report.items.length + " 个版本 · 共 " + format(report.bytes);
+    $("insightDetail").textContent = "可核对历史版本 " + ready.length + " 个 · " + format(report.eligibleBytes);
+  },
+  emptyText: report => report.items.length ? "勾选状态下暂无可移入回收站的历史版本。" : "未在默认位置发现多版本工具链（nvm / fnm / pyenv / uv / rustup / Go / Homebrew）。",
+  renderRow: (item, row) => {
     const text = element("div", "identity");
     const nameLine = element("span", "name");
     nameLine.append(element("span", "tagPill", item.manager + " · " + item.runtime), item.version);
@@ -1615,48 +1388,20 @@ function showToolchains(report) {
     const meta = element("div", "projectMeta");
     meta.append(element("span", item.id ? "ready" : "", localizeReason(item.reason)), element("time", "", dateTime(item.modifiedAt)));
     row.append(text, meta, element("span", "value", format(item.bytes)));
-    if (item.command && !item.id) {
-      const copyBtn = element("button", "subtle cmdCopy", "复制命令");
-      copyBtn.onclick = () => {
-        navigator.clipboard?.writeText(item.command);
-        copyBtn.textContent = "已复制";
-        setTimeout(() => { copyBtn.textContent = "复制命令"; }, 1600);
-      };
-      row.append(copyBtn);
-    }
+    if (item.command && !item.id) row.append(buildCopyCmdButton(item.command, "复制命令"));
     row.append(revealButton(item.path));
-    list.append(row);
-  }
-}
-$("toolchainOnly").onchange = () => { if (toolchainReport) { showToolchains(toolchainReport); applyInsightFilterAndSort(); } };
-
-$("reviewToolchains").onclick = () => {
-  if (busy || !toolchainChecks.size || toolchainChecks.size > 100) return;
-  openReviewModal({
-    title: "核对 " + toolchainChecks.size + " 个历史工具链版本",
+  },
+  review: {
+    title: n => "核对 " + n + " 个历史工具链版本",
     intro: "当前激活或默认版本已自动保护。确认后会再次核对路径、保护白名单与文件占用。",
     foot: "移到系统回收站，清倒前可恢复。",
     button: "移到系统回收站…",
-    lines: Array.from(toolchainChecks.values(), item => "[" + item.manager + "] " + item.runtime + " " + item.version + "　" + format(item.bytes) + " · " + item.path),
-    onConfirm: async () => {
-      setBusy(true, "核对并移入系统回收站…");
-      let result;
-      try {
-        result = await call("TrashToolchains", Array.from(toolchainChecks.keys()));
-      } catch (error) {
-        setBusy(false);
-        await loadInsight();
-        showError(error);
-        return;
-      }
-      setBusy(false);
-      if (result.cancelled) return;
-      invalidateReports();
-      await loadInsight();
-      showTrashReceipt("工具链清理结果", result, "已移到系统回收站");
-    }
-  });
-};
+    line: item => "[" + item.manager + "] " + item.runtime + " " + item.version + "　" + format(item.bytes) + " · " + item.path,
+    busyText: "核对并移入系统回收站…",
+    rpc: "TrashToolchains",
+    receiptTitle: "工具链清理结果"
+  }
+});
 
 // --- Browser, Messenger, Logs & iCloud Local Caches ---
 let appCacheReport = null;
@@ -1701,7 +1446,7 @@ function showAppCaches(report) {
   }
   const groupLabels = {browser: "浏览器", messenger: "通讯", logs: "日志", icloud: "iCloud"};
   for (const item of rows) {
-    const row = element("div", "row projectRow");
+    const row = tagRowSort(element("div", "row projectRow"), item.bytes, item.modifiedAt, item.app + " " + item.name);
     if (item.id) {
       const check = element("input");
       check.type = "checkbox";
@@ -1742,23 +1487,8 @@ $("reviewAppCaches").onclick = () => {
     foot: "移到系统回收站，清倒前可恢复。",
     button: "移到系统回收站…",
     lines: Array.from(appCacheTrashChecks.values(), item => "[" + item.app + "] " + item.name + "　" + format(item.bytes) + " · " + item.path),
-    onConfirm: async () => {
-      setBusy(true, "核对并移入系统回收站…");
-      let result;
-      try {
-        result = await call("TrashAppCaches", Array.from(appCacheTrashChecks.keys()));
-      } catch (error) {
-        setBusy(false);
-        await loadInsight();
-        showError(error);
-        return;
-      }
-      setBusy(false);
-      if (result.cancelled) return;
-      invalidateReports();
-      await loadInsight();
-      showTrashReceipt("浏览器与通讯缓存清理结果", result, "已移到系统回收站");
-    }
+    onConfirm: () => runInsightAction("核对并移入系统回收站…", "TrashAppCaches", Array.from(appCacheTrashChecks.keys()),
+      result => showTrashReceipt("浏览器与通讯缓存清理结果", result, "已移到系统回收站"))
   });
 };
 
@@ -1770,69 +1500,23 @@ $("evictICloud").onclick = () => {
     foot: "不删除任何云端数据，也不会进入回收站。",
     button: "仅释放本地副本…",
     lines: Array.from(appCacheEvictChecks.values(), item => item.name + "　" + format(item.bytes) + " · " + item.path),
-    onConfirm: async () => {
-      setBusy(true, "正在释放 iCloud 本地副本…");
-      let result;
-      try {
-        result = await call("EvictICloudFiles", Array.from(appCacheEvictChecks.keys()));
-      } catch (error) {
-        setBusy(false);
-        await loadInsight();
-        showError(error);
-        return;
-      }
-      setBusy(false);
-      if (result.cancelled) return;
-      invalidateReports();
-      await loadInsight();
-      showTrashReceipt("iCloud 本地副本释放结果", result, "已释放本地副本");
-    }
+    onConfirm: () => runInsightAction("正在释放 iCloud 本地副本…", "EvictICloudFiles", Array.from(appCacheEvictChecks.keys()),
+      result => showTrashReceipt("iCloud 本地副本释放结果", result, "已释放本地副本"))
   });
 };
 
 // --- Leftover Installers (.dmg / .pkg / .iso / .xip) ---
-const installerChecks = new Map();
-
-function resetInstallers() {
-  installerChecks.clear();
-  $("reviewInstallers").disabled = true;
-}
-
-function updateInstallerCount() {
-  const count = installerChecks.size;
-  const bytes = Array.from(installerChecks.values()).reduce((sum, item) => sum + item.bytes, 0);
-  $("copyCount").textContent = count > 200 ? "每次最多移入 200 个安装包，请减少勾选" :
-    count ? "已选 " + count + " 个安装包 · " + format(bytes) : "";
-  $("reviewInstallers").disabled = busy || !count || count > 200;
-  syncSelectAllUI();
-}
-
-function showInstallers(report) {
-  installerChecks.clear();
-  updateInstallerCount();
-  const ready = report.items.filter(item => item.id).length;
-  $("insightSummary").textContent = report.items.length + " 个遗留安装包 · 共 " + format(report.bytes);
-  $("insightDetail").textContent = "可移入回收站 " + ready + " 个 · " + format(report.eligibleBytes);
-  const list = $("insightRows");
-  list.replaceChildren();
-  if (!report.items.length) {
-    return placeholder("insightRows", "下载、桌面与文稿目录中未发现遗留的 .dmg / .pkg / .iso / .xip 安装包。");
-  }
-  for (const item of report.items) {
-    const row = element("div", "row projectRow");
-    if (item.id) {
-      const check = element("input");
-      check.type = "checkbox";
-      check.setAttribute("aria-label", "选择 " + item.name);
-      check.onchange = () => {
-        if (check.checked) installerChecks.set(item.id, item);
-        else installerChecks.delete(item.id);
-        updateInstallerCount();
-      };
-      row.append(check);
-    } else {
-      row.append(element("i", "i-lock"));
-    }
+createInsightTable({
+  mode: "installers",
+  reviewBtn: "reviewInstallers",
+  limit: 200,
+  countText: (count, bytes, limit) => count > limit ? "每次最多移入 200 个安装包，请减少勾选" : count ? "已选 " + count + " 个安装包 · " + format(bytes) : "",
+  summary: (report, ready) => {
+    $("insightSummary").textContent = report.items.length + " 个遗留安装包 · 共 " + format(report.bytes);
+    $("insightDetail").textContent = "可移入回收站 " + ready.length + " 个 · " + format(report.eligibleBytes);
+  },
+  emptyText: () => "下载、桌面与文稿目录中未发现遗留的 .dmg / .pkg / .iso / .xip 安装包。",
+  renderRow: (item, row) => {
     const text = element("div", "identity");
     const nameLine = element("span", "name");
     nameLine.append(element("span", "tagPill", item.source + " · ." + item.ext), item.name);
@@ -1846,81 +1530,31 @@ function showInstallers(report) {
       row.append(quickLookButton(item.path));
     }
     row.append(revealButton(item.path));
-    list.append(row);
-  }
-}
-
-$("reviewInstallers").onclick = () => {
-  if (busy || !installerChecks.size || installerChecks.size > 200) return;
-  openReviewModal({
-    title: "核对 " + installerChecks.size + " 个遗留安装包",
+  },
+  review: {
+    title: n => "核对 " + n + " 个遗留安装包",
     intro: "确认相关软件已完成安装后即可安全移到系统回收站。当前已挂载的 .dmg 镜像已自动保护。",
     foot: "移到系统回收站，清倒前可恢复。",
     button: "移到系统回收站…",
-    lines: Array.from(installerChecks.values(), item => item.name + "　" + format(item.bytes) + " · " + item.path),
-    onConfirm: async () => {
-      setBusy(true, "核对并移入系统回收站…");
-      let result;
-      try {
-        result = await call("TrashInstallers", Array.from(installerChecks.keys()));
-      } catch (error) {
-        setBusy(false);
-        await loadInsight();
-        showError(error);
-        return;
-      }
-      setBusy(false);
-      if (result.cancelled) return;
-      invalidateReports();
-      await loadInsight();
-      showTrashReceipt("遗留安装包清理结果", result, "已移到系统回收站");
-    }
-  });
-};
+    line: item => item.name + "　" + format(item.bytes) + " · " + item.path,
+    busyText: "核对并移入系统回收站…",
+    rpc: "TrashInstallers",
+    receiptTitle: "遗留安装包清理结果"
+  }
+});
 
 // --- Unpacked Redundant Archives & VM Disk Images ---
-const archiveChecks = new Map();
-
-function resetArchives() {
-  archiveChecks.clear();
-  $("reviewArchives").disabled = true;
-}
-
-function updateArchiveCount() {
-  const count = archiveChecks.size;
-  const bytes = Array.from(archiveChecks.values()).reduce((sum, item) => sum + item.bytes, 0);
-  $("copyCount").textContent = count > 200 ? "每次最多移入 200 个压缩包，请减少勾选" :
-    count ? "已选 " + count + " 个已解压压缩包 · " + format(bytes) : "";
-  $("reviewArchives").disabled = busy || !count || count > 200;
-  syncSelectAllUI();
-}
-
-function showArchives(report) {
-  archiveChecks.clear();
-  updateArchiveCount();
-  const ready = report.items.filter(item => item.id).length;
-  $("insightSummary").textContent = report.items.length + " 项 · 共 " + format(report.bytes);
-  $("insightDetail").textContent = "已解压压缩包 " + ready + " 个 · " + format(report.eligibleBytes);
-  const list = $("insightRows");
-  list.replaceChildren();
-  if (!report.items.length) {
-    return placeholder("insightRows", "未发现同级已有解压目录的压缩包（≥ 5 MiB），也未发现大型虚拟磁盘镜像。");
-  }
-  for (const item of report.items) {
-    const row = tagRowSort(element("div", "row projectRow"), item.bytes, item.modifiedAt, item.name);
-    if (item.id) {
-      const check = element("input");
-      check.type = "checkbox";
-      check.setAttribute("aria-label", "选择 " + item.name);
-      check.onchange = () => {
-        if (check.checked) archiveChecks.set(item.id, item);
-        else archiveChecks.delete(item.id);
-        updateArchiveCount();
-      };
-      row.append(check);
-    } else {
-      row.append(element("i", "i-lock"));
-    }
+createInsightTable({
+  mode: "archives",
+  reviewBtn: "reviewArchives",
+  limit: 200,
+  countText: (count, bytes, limit) => count > limit ? "每次最多移入 200 个压缩包，请减少勾选" : count ? "已选 " + count + " 个已解压压缩包 · " + format(bytes) : "",
+  summary: (report, ready) => {
+    $("insightSummary").textContent = report.items.length + " 项 · 共 " + format(report.bytes);
+    $("insightDetail").textContent = "已解压压缩包 " + ready.length + " 个 · " + format(report.eligibleBytes);
+  },
+  emptyText: () => "未发现同级已有解压目录的压缩包（≥ 5 MiB），也未发现大型虚拟磁盘镜像。",
+  renderRow: (item, row) => {
     const text = element("div", "identity");
     const nameLine = element("span", "name");
     nameLine.append(element("span", "tagPill", item.kind === "vm" ? "虚拟磁盘" : "已解压压缩包"), item.name);
@@ -1929,51 +1563,24 @@ function showArchives(report) {
     const meta = element("div", "projectMeta");
     meta.append(element("span", item.id ? "ready" : "", localizeReason(item.reason)), element("time", "", dateTime(item.modifiedAt)));
     row.append(text, meta, element("span", "value", format(item.bytes)));
-    if (item.command) {
-      const copyBtn = element("button", "subtle cmdCopy", "复制指引");
-      copyBtn.onclick = () => {
-        navigator.clipboard?.writeText(item.command);
-        copyBtn.textContent = "已复制";
-        setTimeout(() => { copyBtn.textContent = "复制指引"; }, 1600);
-      };
-      row.append(copyBtn);
-    }
+    if (item.command) row.append(buildCopyCmdButton(item.command, "复制指引"));
     if (mac && item.kind === "archive") {
       attachQuickLook(row, item.path);
       row.append(quickLookButton(item.path));
     }
     row.append(revealButton(item.path));
-    list.append(row);
-  }
-}
-
-$("reviewArchives").onclick = () => {
-  if (busy || !archiveChecks.size || archiveChecks.size > 200) return;
-  openReviewModal({
-    title: "核对 " + archiveChecks.size + " 个已解压压缩包",
+  },
+  review: {
+    title: n => "核对 " + n + " 个已解压压缩包",
     intro: "这些压缩包同级已存在同名解压目录。仅移走压缩包本身，不触碰解压后的目录。",
     foot: "移到系统回收站，清倒前可恢复。",
     button: "移到系统回收站…",
-    lines: Array.from(archiveChecks.values(), item => item.name + "　" + format(item.bytes) + " · " + item.path),
-    onConfirm: async () => {
-      setBusy(true, "核对并移入系统回收站…");
-      let result;
-      try {
-        result = await call("TrashArchives", Array.from(archiveChecks.keys()));
-      } catch (error) {
-        setBusy(false);
-        await loadInsight();
-        showError(error);
-        return;
-      }
-      setBusy(false);
-      if (result.cancelled) return;
-      invalidateReports();
-      await loadInsight();
-      showTrashReceipt("已解压压缩包清理结果", result, "已移到系统回收站");
-    }
-  });
-};
+    line: item => item.name + "　" + format(item.bytes) + " · " + item.path,
+    busyText: "核对并移入系统回收站…",
+    rpc: "TrashArchives",
+    receiptTitle: "已解压压缩包清理结果"
+  }
+});
 
 // --- Multi-Snapshot Timeline Comparison ---
 let timelineSnaps = [];
