@@ -1,81 +1,198 @@
 <p align="center">
-  <img src="docs/images/diskkite.png" width="96" height="96" alt="DiskKite App Icon">
+  <img src="docs/images/diskkite.png" width="96" height="96" alt="DiskKite">
 </p>
 
 <h1 align="center">DiskKite</h1>
 
 <p align="center"><strong>See where your disk space went, and decide what is worth keeping.</strong></p>
-<p align="center">macOS · Windows · Linux　|　100% Local · No Login · No API Keys</p>
+
 <p align="center">
-  <a href="README.md">简体中文</a>　·　
-  <a href="#download--install">Download</a>　·　
-  <a href="#highlights">Highlights</a>　·　
-  <a href="#where-do-cleaned-files-go">Safety Model</a>　·　
-  <a href="docs/cli.md">CLI</a>　·　
+  macOS · Windows · Linux &nbsp;|&nbsp; 100% Local · No Login · No API Keys
+</p>
+
+<p align="center">
+  <a href="README.md">简体中文</a> ·
+  <a href="#download--install">Download</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#safety-model">Safety Model</a> ·
+  <a href="#cli">CLI</a> ·
+  <a href="docs/cli.md">CLI Docs</a> ·
   <a href="https://github.com/zkevindev/DiskKite/releases">Releases</a>
 </p>
 
-DiskKite is a cross-platform desktop disk space analyzer and safe cleanup utility built for both everyday users and developers. Launch straight into **Space Checkup** to see reclaimable space across local AI models, Docker/OrbStack containers, IDE & browser caches, Xcode storage, stale project dependencies, Git worktrees, suspected app leftovers, and macOS APFS purgeable space. **Scanning never deletes files automatically.**
+DiskKite is a cross-platform desktop disk space analyzer and safe cleanup utility built for everyday users and developers. Open **Space Checkup** to see reclaimable space across local AI models & agents, containers, developer caches, stale project artifacts, duplicate files, listening local ports, and macOS APFS hidden space.
 
-![DiskKite Space Checkup overview showing grouped sidebar navigation, multi-volume switcher, and parallel storage checkup cards](docs/images/checkup.png)
+**Scanning never deletes files automatically.** Every cleanup shows full paths and clear reasoning before confirmation, with tiered safety boundaries.
+
+![DiskKite Space Checkup overview](docs/images/checkup.png)
+
+---
 
 ## Download & Install
 
-Download the latest build from [GitHub Releases](https://github.com/zkevindev/DiskKite/releases/latest) (**v1.25.1**), or install on macOS via Homebrew:
+Download the latest release from [GitHub Releases](https://github.com/zkevindev/DiskKite/releases/latest) (**v1.25.1**, standalone—no Go, Xcode, or Node.js required), or install on macOS via Homebrew:
 
 ```sh
+# macOS (Homebrew Cask)
 brew tap zkevindev/diskkite https://github.com/zkevindev/DiskKite
 brew install --cask zkevindev/diskkite/diskkite
 ```
 
-| OS | Intel / AMD 64-bit | ARM 64-bit | How to launch |
+| Platform | Intel / AMD 64-bit | ARM 64-bit | How to launch |
 | --- | --- | --- | --- |
-| macOS 15+ | [Intel Mac][mac-x64] | [Apple Silicon][mac-arm] | Drag `DiskKite.app` into Applications and open |
-| Windows | [x64][win-x64] | [ARM64][win-arm] | Run `DiskKite.exe` (WebView2 required); CLI uses `DiskKite-cli.exe` |
-| Linux | [x86_64][linux-x64] | [aarch64][linux-arm] | Run `./DiskKite` (GTK 3 + WebKitGTK 4.1 or 4.0) |
+| **macOS 15+** | [Intel Mac][mac-x64] | [Apple Silicon][mac-arm] | Drag `DiskKite.app` into Applications and open |
+| **Windows** | [x64][win-x64] | [ARM64][win-arm] | Run `DiskKite.exe` (WebView2 required); CLI uses `DiskKite-cli.exe` |
+| **Linux** | [x86_64][linux-x64] | [aarch64][linux-arm] | Run `./DiskKite` (GTK 3 + WebKitGTK 4.1 or 4.0) |
 
-Verify downloads against [SHA256SUMS.txt][checksums].
+> macOS builds are ad-hoc signed (not notarized) and Windows binaries are unsigned. Verify downloads with [SHA256SUMS.txt][checksums]; in-app updates also verify SHA-256 checksums automatically.
 
-## Find the process using a port
+---
 
-Open **Ports** and enter `:8080` to find a TCP listener or UDP binding. Search by name, address or `pid:1234`. Check the process start time and live elapsed time to recognize a service you left running.
+## Features
 
-**End Process…** shows the executable and all visible ports owned by that process. Save your work first. Confirmation sends SIGTERM on macOS and Linux or forcibly terminates the process on Windows. Protected and unverified processes are read-only. Use `--ports --pretty` for a read-only terminal report.
+### 1. Space Checkup, Menu Bar & Daily Guard
 
-![Local port list showing process uptime and start time](docs/images/ports-en.png)
+- **One-Click Space Checkup & Presets**: Parallel read-only scan across 12 storage categories, built-in & custom cleanup presets, lifetime reclaimed **Cleanup Ledger**, and sanitized Markdown / JSON report export.
+- **Multi-Volume & Per-App Analysis**: Switch between built-in and external drives from the sidebar; inspect via List, Treemap, and File Type ring views; break down macOS apps by bundle, data, shared containers, and logs with safe uninstall.
+- **System Status & Safe Maintenance**: Real-time read-only CPU load, memory pressure, battery health/cycles, and user `LaunchAgents`; safe Quick Look cache refresh plus copyable admin maintenance commands.
+- **Menu Bar Companion & Scheduled Guard (macOS)**: Live free-space indicator in the menu bar with external volume stats and quick-jump shortcuts (optional close-to-tray); optional `LaunchAgent` daily/weekly snapshots with low-disk and growth-spike alerts.
 
-## Highlights
+### 2. Developer & Local AI Tools
 
-- **Menu Bar Companion & Verified Updates**: Live free-space indicator in the macOS menu bar with quick-jump shortcuts to core views; in-app release notes modal with automatic SHA-256 checksum verification against `SHA256SUMS.txt`.
-- **Cleanup Presets & Grouped Deep Analysis**: Built-in and custom cleanup presets on Space Checkup; open **Deep Analysis → All tools** to switch between four groups. Only the current group’s tabs stay visible. Selecting the active tab preserves filters and selections.
-- **Unpacked Archives, VM Disks & Multi-Snapshot Timeline**: Detects redundant `.zip`/`.tar.gz`/`.7z` archives with sibling extracted folders, inspects VM disk images read-only (`.vmdk`/`.qcow2`/`.vhdx`/`.pvm`/`.utm`), and compares any two historical directory snapshots to pinpoint growth spikes.
-- **One-Click Space Checkup, Cleanup Ledger & Report Export**: Parallel read-only summary across 12 storage categories with lifetime reclaimed ledger (`~/.diskkite/ledger.jsonl`) and sanitized Markdown / JSON report export.
-- **System Status, Safe Maintenance & LaunchAgent Guard**: Real-time read-only CPU, memory pressure, disk, battery health, and user `LaunchAgents` inspection; safe Quick Look cache refresh plus copyable admin commands; optional macOS LaunchAgent scheduled snapshots with low-disk and growth-spike alerts.
-- **Multi-Volume Switcher**: Monitor built-in and external drives from the sidebar and jump directly into read-only Treemap and File Type ring analysis.
-- **Local AI Models & Local AI Agents**: Inspect Ollama (reference-counted shared vs. exclusive blobs plus orphan blobs), Hugging Face Hub, LM Studio, ModelScope, PyTorch Hub, and Whisper; audit and safely clean caches, logs, updater backups, and old versions for Codex, Claude Code/Desktop, Cursor Agent, OpenCode, Worktree Desk / T3 Code / Orca, Gemini, Antigravity, Kiro, Trae, Cherry Studio, Chatbox, and Aider—while strictly locking chat histories, worktrees, databases, and latest agent runtimes as read-only.
-- **Containers & Images**: Connects directly to local Unix sockets for OrbStack, Docker Desktop, Colima, Rancher Desktop, and Podman. Protects running containers, referenced images, and volumes.
-- **Toolchains, Browsers, Messengers, iCloud & Installers**: Clean inactive `nvm`/`fnm`/`pyenv`/`uv`/`Conda`/`rustup`/`rbenv`/`Go`/`mise`/`asdf` versions (active versions locked), browser & messenger caches (chat databases protected), user logs/crash reports, leftover `.dmg`/`.pkg`/`.iso`/`.xip` installers, and evict macOS iCloud Drive local copies (`brctl evict`) without deleting cloud files.
-- **APFS Lossless Deduplication & Quick Look**: Deduplicate verified identical copies on macOS APFS via Copy-on-Write (`clonefile`) — keeping every path intact while freeing duplicate blocks — and press `Space` for native Quick Look preview.
-- **IDE, Test Browsers & Modern Projects**: Clean old JetBrains version caches, Playwright/Puppeteer/Electron browser binaries, VS Code/Cursor/Windsurf caches & orphaned `workspaceStorage`, Gradle Wrapper dists, and stale project artifacts (`node_modules`, `.next`, `.nuxt`, `.turbo`, `.vite`, `dist`, `.venv`/`venv`, `.pytest_cache`, `.ruff_cache`, `Pods`, `.build`, `.dart_tool`, `target`, `build`, `obj`).
-- **Git Worktrees (Repo & Workspace)**: Scan a single repo or an entire multi-repo workspace, see ignored large folders blocking removal, prune missing worktree registrations, and safely remove clean remote-tracked worktrees.
-- **macOS Xcode & APFS Hidden Space Diagnostics**: Review `DerivedData`, `Archives`, `DeviceSupport`, and `CoreSimulator` caches; diagnose APFS Purgeable space, Time Machine local snapshots, and iOS backups.
-- **Settings, Shortcuts, Protected Paths & Pretty CLI**: Full bilingual Chinese / English UI, Light / Dark / System theme, Binary (`GiB`) / Decimal (`GB`) units, offline mode toggle, permanent **Protected Paths** whitelist, Command Palette (`⌘K` / `Ctrl+K`), `--pretty` terminal tables, and `--warn-below-gib <N>` threshold checks.
+Switch across four organized tool groups under **Deep Analysis → All tools**, with built-in search, sorting, and table-header select-all:
 
-![DiskKite Settings page with language, theme, units, default thresholds, protected paths, and offline toggle](docs/images/settings.png)
+- **AI Models & Local Agents**: Scans Ollama (reference-counted shared, exclusive, and orphan blobs), Hugging Face Hub, LM Studio, ModelScope, PyTorch Hub, and Whisper; audits caches, logs, updater backups, and old runtimes for Codex, Claude Code/Desktop, Cursor Agent, OpenCode, Worktree Desk / T3 Code / Orca, Gemini, Antigravity, Kiro, and Trae—while **strictly locking chat histories, worktrees, databases, and latest runtimes read-only**.
+- **Containers & Images**: Connects directly to local Unix sockets for OrbStack, Docker Desktop, Colima, Rancher Desktop, and Podman to reclaim build cache, stopped containers, and dangling images while protecting running containers, referenced images, and volumes.
+- **Developer Caches & Toolchains**:
+  - **Safe Cleanup**: Filter Go, npm, pnpm, Bun, pip, uv, Cargo, and Gradle caches (plus macOS Xcode module cache, CocoaPods, and Homebrew downloads) by 7 / 30 / 90 days into the recoverable Recovery Zone.
+  - **Toolchains**: Clean inactive versions of `nvm`/`fnm`/`Volta`, `pyenv`/`uv`/`Conda`, `rustup`, `rbenv`, Go SDK, `mise`/`asdf`, and Homebrew while protecting active versions.
+- **Projects, Git Worktrees & IDE / Xcode**:
+  - **Project Cleanup**: Find stale `node_modules`, `.next`, `.nuxt`, `.turbo`, `.vite`, `dist`, `.venv`, `Pods`, `.build`, `.dart_tool`, `target`, `build`, and `obj` directories (30 / 90 / 180 days; active source trees protected).
+  - **Git Worktrees**: Scan a single repo or an entire multi-repo workspace, see ignored folders blocking removal, prune stale registrations, and remove clean pushed worktrees (no `--force`, branches preserved).
+  - **IDE & Xcode**: Clean old JetBrains caches, Playwright / Puppeteer / Electron browsers, VS Code / Cursor / Windsurf orphaned workspaces, Gradle Wrapper dists, Android AVD (read-only), and macOS Xcode `DerivedData` / `Archives` / `DeviceSupport` / Simulator caches.
 
-## Where Do Cleaned Files Go?
+### 3. Port Management & Everyday Cleanup
 
-| Entry Point | Destination | Recovery |
+- **Local Port Manager**: Search TCP listeners and UDP bindings by port (e.g. `:8080`), name, PID, or address; check process start time and live uptime; review executable path and all owned ports before confirming process exit (protected and unverified processes remain read-only).
+- **Duplicates & APFS Lossless Dedup**: Exact size + SHA-256 duplicate finder with `Space` Quick Look preview; macOS APFS volumes support Copy-on-Write **lossless deduplication** (`clonefile`)—keeping every path intact while freeing duplicate blocks.
+- **Large Files, Installers, Archives & Leftovers**: Filter aged large files, leftover `.dmg`/`.pkg`/`.iso`/`.xip` installers (mounted images protected), redundant `.zip`/`.tar.gz`/`.7z` archives with sibling extracted folders, read-only VM disk inspection (`.vmdk`/`.qcow2`/`.vhdx`/`.pvm`/`.utm`), and suspected 30-day-idle app leftovers.
+- **Browsers, Messengers & iCloud**: Clean browser/messenger caches and crash logs (chat databases protected); evict macOS iCloud Drive local copies (`brctl evict`) without deleting cloud files.
+- **Space Trends & APFS Hidden Space**: Compare any two historical directory snapshots via **Multi-Snapshot Timeline**, track folder/app/project baselines, and diagnose macOS APFS Purgeable space, Time Machine local snapshots, and iOS backups read-only.
+
+### 4. Ergonomics & Controls
+
+- Bilingual English / Simplified Chinese UI, Light / Dark / System theme, Binary (`GiB`) & Decimal (`GB`) units
+- Command Palette (`⌘K` / `Ctrl+K`), Settings (`⌘,` / `Ctrl+,`), Quick Look (`Space`), permanent **Protected Paths** whitelist, offline mode toggle, and SHA-256 verified in-app updates
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/ports-en.png" alt="Local Port Manager">
+      <p align="center"><sub>Local Port Manager (TCP/UDP search, uptime & confirmed exit)</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/ai-models.png" alt="AI Models & Local Agents">
+      <p align="center"><sub>AI Models & Local Agents (caches reviewable, sessions locked)</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/space-map.png" alt="Space Map">
+      <p align="center"><sub>Space Analysis (Treemap, File Types & external volumes)</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/health.png" alt="System Status & Maintenance">
+      <p align="center"><sub>System Status & Safe Maintenance (CPU / Memory / Battery / LaunchAgents)</sub></p>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary>More screenshots (Deep Analysis menu, Containers, APFS Hidden Space, Git Worktrees, Settings)</summary>
+<br>
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/insight-menu.png" alt="Deep Analysis grouped menu">
+      <p align="center"><sub>Grouped Deep Analysis menu</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/containers.png" alt="Containers & Images">
+      <p align="center"><sub>Container build caches & dangling images</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/hidden-space.png" alt="macOS APFS Hidden Space">
+      <p align="center"><sub>macOS APFS Hidden Space diagnostics</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/worktrees.png" alt="Git Worktrees">
+      <p align="center"><sub>Git Worktrees & protection details</sub></p>
+    </td>
+  </tr>
+</table>
+<p align="center">
+  <img src="docs/images/settings.png" width="76%" alt="Settings">
+  <br><sub>Settings (language, theme, menu bar, protected paths & offline toggle)</sub>
+</p>
+</details>
+
+---
+
+## Safety Model
+
+| Destination | Entry Points | Recovery & Protection |
 | --- | --- | --- |
-| Large Files, Safe Cleanup, Duplicates | DiskKite Recovery Zone | Batch or per-file restore inside the app |
-| AI Models, IDE & Browsers, Projects, Xcode, Leftovers | System Trash / Recycle Bin | Restore from OS Trash before emptying |
-| macOS App Uninstall & Space Analysis | System Trash | Restore from Finder before emptying |
-| Git Worktrees | Direct `git worktree remove` | Branches & remotes are preserved |
-| Containers & Images | Direct local engine prune/delete | Running containers & volumes are protected |
+| **DiskKite Recovery Zone** | Large Files, Safe Cleanup, Duplicates | Batch or per-file restore inside the app across restarts |
+| **System Trash / Recycle Bin** | AI & Agents, IDE & Browsers, Toolchains, App Caches, Installers, Archives, Projects, Xcode, Leftovers, macOS App Uninstall & Space Analysis | Restore from OS Trash before emptying; protected paths, chat histories & active versions stay locked |
+| **Local-Block Release** | APFS Lossless Dedup (macOS), iCloud Local Eviction (macOS) | Keeps all paths or cloud files intact; frees duplicate/local blocks only |
+| **Direct Execution** (no Trash) | Git Worktrees, Containers & Images, macOS Tool Caches direct delete | Cannot be restored from Trash; Git preserves branches without `--force`; running containers & volumes are protected |
+
+- Files moved to the Recovery Zone or OS Trash still occupy space until you empty the OS Trash.
+- Add critical folders to **Settings → Protected Paths** to lock them across cleanup views.
+
+---
+
+## CLI
+
+All CLI flags are **strictly read-only**, outputting JSON by default or aligned terminal tables with `--pretty`:
+
+```sh
+# Parallel Space Checkup summary
+DiskKite --checkup --pretty
+
+# Inspect local AI models & agents / listening ports
+DiskKite --ai-models --pretty
+DiskKite --ports --pretty
+
+# Exit with code 2 if free space on the main volume is below 20 GiB
+DiskKite --warn-below-gib 20 --pretty
+```
+
+> On macOS, invoke `/Applications/DiskKite.app/Contents/MacOS/DiskKite`; on Windows, use `DiskKite-cli.exe`. See [docs/cli.md](docs/cli.md) for the full command reference.
+
+---
 
 ## Privacy & Local Data
 
-All scanning, hashing, and cleanup verification run locally. The only optional network request is checking GitHub Releases for a newer version, which can be disabled in **Settings → Privacy & Network** for 100% offline use. Preferences and baselines live in `~/.diskkite/` and `~/.diskkite-recovery/`.
+- **100% Local**: Scanning, hashing, port inspection, and local container socket queries run entirely on your machine. No telemetry, no file paths or contents leave your device.
+- **Minimal Optional Network**: Only used to check GitHub Releases for newer versions (and SHA-256 verified downloads when you click update). Disable in **Settings → Privacy & Network** for 100% offline use.
+- **Transparent Local Storage**: Settings, cleanup ledger (`ledger.jsonl`), snapshots, and recovery manifests live in `~/.diskkite/` and `~/.diskkite-recovery/` and can be revealed or cleared anytime.
+
+---
+
+## Docs & Feedback
+
+- [User Guide (Chinese)](docs/guide.md) — Scope, rules, recovery workflows, and FAQ
+- [CLI Reference (Chinese)](docs/cli.md) — Read-only flags and JSON report schema
+- [Build from Source (Chinese)](docs/development.md) — Go / MyGo setup, tests, and release packaging
+- [Issues & Feedback](https://github.com/zkevindev/DiskKite/issues) — Report bugs or suggest features
 
 [mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-macos-arm64.zip
 [mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-macos-amd64.zip
