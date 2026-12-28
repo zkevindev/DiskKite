@@ -25,6 +25,12 @@ var portPIDPath = sync.OnceValue(func() func(int32, *byte, uint32) int32 {
 
 func darwinOwner(pid int) portOwner {
 	o := portOwner{pid: pid}
+	// Some protected processes expose a start time but no executable path.
+	info, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
+	if err != nil || int(info.Proc.P_pid) != pid {
+		return o
+	}
+	o.start = info.Proc.P_starttime.Nano()
 	f := portPIDPath()
 	if f == nil {
 		return o
@@ -34,11 +40,6 @@ func darwinOwner(pid int) portOwner {
 		return o
 	}
 	o.path = unix.ByteSliceToString(buf[:])
-	info, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
-	if err != nil || int(info.Proc.P_pid) != pid {
-		return o
-	}
-	o.start = info.Proc.P_starttime.Nano()
 	uid := uint32(os.Getuid())
 	o.own = uid != 0 && info.Eproc.Ucred.Uid == uid && info.Eproc.Pcred.P_ruid == uid
 	for _, prefix := range []string{"/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/", "/Library/Apple/"} {
