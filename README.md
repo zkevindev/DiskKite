@@ -54,7 +54,7 @@ brew install --cask zkevindev/diskkite/diskkite
 ### 1. 空间体检、菜单栏与日常守护
 
 - **一键空间体检与快捷方案**：并行汇总 12 类主要空间占用，内置「开发者周常回血」「大户专项排查」「日常轻量整理」方案并支持自定义方案；支持**一键聚合核对**批量移入系统回收站、累计释放**清理账单**以及脱敏 Markdown / JSON 报告导出。
-- **多卷空间分析与按应用拆解**：侧栏随时切换内置磁盘与外接卷，支持「列表」「空间图」「文件类型环图」逐层定位；macOS 支持按应用拆解本体、数据、容器与日志，并提供保留设置/聊天数据的安全卸载。
+- **多卷空间分析与按应用拆解**：侧栏随时切换内置磁盘与外接卷，支持「列表」「空间图」「文件类型环图」、可点击**路径面包屑**、会话级扫描缓存与一键「保护此目录」；macOS 支持按应用拆解本体、数据、容器与日志，并提供保留设置/聊天数据的安全卸载。
 - **系统状态与安全维护**：实时只读查看 CPU 负载、内存压力、电池健康/循环次数与用户级 `LaunchAgents`；提供 Quick Look 缓存刷新与可复制的系统维护命令。
 - **菜单栏常驻与定时预警（macOS）**：顶部菜单栏实时显示可用空间与外接卷并快速跳转核心视图（支持关闭主窗口驻留菜单栏）；可选开启 `LaunchAgent` 每日/每周静默快照，在低空间或异常暴涨时发送系统提醒。
 
@@ -62,8 +62,8 @@ brew install --cask zkevindev/diskkite/diskkite
 
 在「深度分析 → 全部分析」中按四大分组按需切换，支持结果搜索、排序与表头一键全选：
 
-- **AI 与 Agent**：扫描 Ollama（按引用计数区分共用、独占与孤立权重块）、Hugging Face Hub、LM Studio、ModelScope、PyTorch Hub、Whisper；审计并清理 Codex、Claude Code/Desktop、Cursor Agent、OpenCode、Worktree Desk / T3 Code / Orca、Gemini、Antigravity、Kiro、Trae 等本地 Agent 缓存、日志与旧版运行时——**对话历史、本地工作树与最新版本严格只读锁定**。
-- **容器与镜像**：直连本机 Unix 套接字检测 OrbStack、Docker Desktop、Colima、Rancher Desktop 与 Podman，回收闲置构建缓存、已停止容器与悬空镜像，自动保护运行中容器、被引用镜像与数据卷。
+- **AI 与 Agent**：扫描 Ollama（按引用计数区分共用、独占与孤立权重块）、Hugging Face Hub、LM Studio、ModelScope、PyTorch Hub、Whisper、MLX、vLLM、ComfyUI 与 Docker Model Runner；审计并清理 Codex、Claude Code/Desktop、Cursor Agent、OpenCode、Worktree Desk / T3 Code / Orca、Windsurf、Goose、Continue、Gemini、Antigravity、Kiro、Trae 与 MCP / `npx` 临时缓存——**对话历史、本地工作树与最新版本严格只读锁定**。
+- **容器与镜像**：直连本机 Unix 套接字（macOS / Linux）或命名管道（Windows）检测 OrbStack、Docker Desktop、Colima、Rancher Desktop 与 Podman，回收闲置构建缓存、已停止容器与悬空镜像，自动保护运行中容器、被引用镜像与数据卷。
 - **开发缓存与历史工具链**：
   - **安全清理**：按 7 / 30 / 90 天清理 Go、npm、pnpm、Bun、pip、uv、Cargo、Gradle（macOS 另含 Xcode 模块缓存、CocoaPods、Homebrew 下载包），移入可恢复的回收区。
   - **工具链**：清理 `nvm`/`fnm`/`Volta`、`pyenv`/`uv`/`Conda`、`rustup`、`rbenv`、Go SDK、`mise`/`asdf` 与 Homebrew 历史版本，自动保护当前激活版本。
@@ -75,10 +75,10 @@ brew install --cask zkevindev/diskkite/diskkite
 ### 3. 端口管理与文件整理
 
 - **端口管理**：按端口（如 `:8080`）、进程名、命令、工作目录、PID 或绑定地址查找本机 TCP 监听与 UDP 绑定，展示脱敏启动命令、可点击定位的项目目录、启动时间与实时运行时长，支持本机 Web 端口一键浏览器打开及二次核对后安全结束进程（系统服务与其他用户进程只读）。
-- **重复文件 & APFS 无损去重**：按大小与 SHA-256 精确查重，支持空格键 Quick Look 预览；macOS APFS 卷支持 Copy-on-Write **无损去重**（保留全部文件路径，仅共享底层数据块）。
+- **重复文件 & CoW 无损去重**：按大小与 SHA-256 精确查重，支持空格键 Quick Look 预览；macOS APFS 与 Linux Btrfs / XFS 卷支持 Copy-on-Write **无损去重**（保留全部文件路径，仅共享底层数据块）。
 - **大文件、安装包、压缩包与疑似残留**：多条件筛选陈年大文件、遗留 `.dmg`/`.pkg`/`.iso`/`.xip`（保护已挂载镜像）、同级已解压的 `.zip`/`.tar.gz`/`.7z` 冗余压缩包、虚拟机磁盘只读诊断（`.vmdk`/`.qcow2`/`.vhdx`/`.pvm`/`.utm`）及 30 天未修改的疑似卸载残留。
 - **浏览器、通讯与 iCloud**：清理浏览器/通讯软件缓存与崩溃日志（保护聊天数据库），macOS 支持对 iCloud Drive 本地大副本仅释放本地块（保留云端）。
-- **空间趋势与隐形空间**：支持**多快照时间轴对比**与目录/应用/项目增长基准；macOS 提供只读**隐形空间诊断**，一屏看清 APFS 可清除空间、Time Machine 本地快照、iOS 本地备份与废纸篓占用。
+- **空间趋势与跨平台隐形空间**：支持**多快照时间轴对比**与目录/应用/项目增长基准；提供只读**隐形空间诊断**——macOS 覆盖 APFS 可清除空间、Time Machine 本地快照与 iOS 备份，Windows 覆盖 WSL2 / Docker `.vhdx` 虚拟盘膨胀与 `hiberfil.sys`，Linux 覆盖回收站、`/var/log/journal` 与 CoW 快照提示。
 
 ### 4. 效率与自定义
 

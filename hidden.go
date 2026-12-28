@@ -25,6 +25,15 @@ type BackupEntry struct {
 	ModifiedAt int64  `json:"modifiedAt"`
 }
 
+type HiddenItem struct {
+	Group   string `json:"group"`
+	Name    string `json:"name"`
+	Detail  string `json:"detail"`
+	Path    string `json:"path,omitempty"`
+	Bytes   int64  `json:"bytes"`
+	Command string `json:"command,omitempty"`
+}
+
 type HiddenSpaceReport struct {
 	ReadOnly                bool            `json:"readOnly"`
 	Supported               bool            `json:"supported"`
@@ -37,6 +46,8 @@ type HiddenSpaceReport struct {
 	Snapshots               []SnapshotEntry `json:"snapshots"`
 	Backups                 []BackupEntry   `json:"backups"`
 	BackupsBytes            int64           `json:"backupsBytes"`
+	Diagnostics             []HiddenItem    `json:"diagnostics,omitempty"`
+	DiagnosticsBytes        int64           `json:"diagnosticsBytes,omitempty"`
 	Warnings                int             `json:"warnings"`
 }
 
@@ -49,6 +60,11 @@ func (d *Disk) HiddenSpace(ctx context.Context) (HiddenSpaceReport, error) {
 	d.hidden.visible = map[string]bool{}
 	for _, b := range report.Backups {
 		d.hidden.visible[b.Path] = true
+	}
+	for _, item := range report.Diagnostics {
+		if item.Path != "" {
+			d.hidden.visible[item.Path] = true
+		}
 	}
 	d.hidden.mu.Unlock()
 	return report, nil

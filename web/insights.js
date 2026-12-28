@@ -424,10 +424,15 @@ function showDuplicates(result) {
     return placeholder("insightRows", "当前大小范围内未发现重复文件。");
   }
   $("reviewCopies").hidden = result.readOnly;
-  $("cloneCopies").hidden = result.readOnly || !mac;
+  const canClone = mac || (typeof osPlatform !== "undefined" && osPlatform === "linux");
+  $("cloneCopies").hidden = result.readOnly || !canClone;
   $("insightNote").textContent = result.readOnly ?
     "仅个人目录下的下载、桌面、文档和媒体目录中符合条件的普通文件可移动。受保护路径和未完整列出的组只读。" :
-    "优先保留无副本后缀、修改较新、路径较短的文件。可点击顶部「全选全部组副本」一键勾选所有推荐副本，支持 APFS 无损去重或移到回收区。";
+    (mac
+      ? "优先保留无副本后缀、修改较新、路径较短的文件。可点击顶部「全选全部组副本」一键勾选所有推荐副本，支持 APFS 无损去重或移到回收区。"
+      : canClone
+      ? "优先保留无副本后缀、修改较新、路径较短的文件。可点击顶部「全选全部组副本」一键勾选所有推荐副本，Btrfs / XFS 卷支持 CoW 无损去重或移到回收区。"
+      : "优先保留无副本后缀、修改较新、路径较短的文件。可点击顶部「全选全部组副本」一键勾选所有推荐副本并移到回收区。");
   const list = $("insightRows");
   for (const group of result.groups) {
     const box = element("details");
@@ -549,9 +554,6 @@ function showHistory(points) {
 function showHiddenSpace(report) {
   const list = $("insightRows");
   list.replaceChildren();
-  const hiddenTotal = report.purgeableBytes + report.backupsBytes + report.recoveryBytes + (report.trashBytes > 0 ? report.trashBytes : 0);
-  $("insightSummary").textContent = "APFS 可清除 " + format(report.purgeableBytes) + " · 本地快照 " + report.snapshots.length + " 个";
-  $("insightDetail").textContent = "已识别隐形及待清空合计 " + format(hiddenTotal);
   const addSummary = (title, desc, value, action) => {
     const row = element("div", "row");
     const text = element("div", "identity");
@@ -560,6 +562,63 @@ function showHiddenSpace(report) {
     if (action) row.append(action);
     list.append(row);
   };
+
+  if (!mac) {
+    const diagTotal = (report.diagnosticsBytes || 0) + (report.recoveryBytes || 0) + (report.trashBytes > 0 ? report.trashBytes : 0);
+    const items = report.diagnostics || [];
+    $("insightSummary").textContent = tr("隐形空间与虚拟磁盘诊断 · " + items.length + " 项", "Hidden Space & Virtual Disk Diagnostics · " + items.length + " items");
+    $("insightDetail").textContent = tr("已识别待排查合计 " + format(diagTotal), "Total identified " + format(diagTotal));
+
+    list.append(element("div", "hiddenGroup", tr("卷容量与待清空空间", "Volume & Pending Space")));
+    if (report.totalBytes > 0) {
+      addSummary(
+        tr("当前卷可用空间", "Available Volume Space"),
+        tr("总容量 " + format(report.totalBytes), "Total " + format(report.totalBytes)),
+        format(report.availableBytes)
+      );
+    }
+    if (report.trashBytes >= 0) {
+      addSummary(
+        tr("系统回收站", "System Trash"),
+        tr("移入回收站的文件仍占空间，清空后才会释放。", "Files in OS Trash still occupy disk space until emptied."),
+        format(report.trashBytes)
+      );
+    }
+    addSummary(
+      tr("DiskKite 回收区", "DiskKite Recovery Zone"),
+      tr("可在左侧「回收区」恢复或移至系统回收站。", "Restore or move to System Trash from the Recovery Zone."),
+      format(report.recoveryBytes)
+    );
+
+    const grouped = new Map();
+    for (const item of items) {
+      const g = item.group || tr("系统诊断", "Diagnostics");
+      if (!grouped.has(g)) grouped.set(g, []);
+      grouped.get(g).push(item);
+    }
+    if (!grouped.size) {
+      addSummary(tr("未发现显著隐形占用", "No notable hidden space found"), tr("当前平台默认位置未检测到 WSL2 虚拟盘、日志归档或快照堆积。", "No WSL2 VHDX, journal logs, or snapshot buildup detected in default locations."), "0 B");
+      return;
+    }
+    for (const [groupName, groupItems] of grouped.entries()) {
+      list.append(element("div", "hiddenGroup", groupName + " (" + groupItems.length + ")"));
+      for (const item of groupItems) {
+        const row = element("div", "row");
+        const text = element("div", "identity");
+        text.append(element("span", "name", item.name), element("span", "path", item.detail + (item.path ? " · " + shorten(item.path) : "")));
+        text.title = item.path ? item.path + "\n" + item.detail : item.detail;
+        row.append(text, element("span", "value", item.bytes > 0 ? format(item.bytes) : tr("提示", "Tip")));
+        if (item.command) row.append(buildCopyCmdButton(item.command, tr("复制命令", "Copy command")));
+        if (item.path) row.append(revealButton(item.path));
+        list.append(row);
+      }
+    }
+    return;
+  }
+
+  const hiddenTotal = report.purgeableBytes + report.backupsBytes + report.recoveryBytes + (report.trashBytes > 0 ? report.trashBytes : 0);
+  $("insightSummary").textContent = "APFS 可清除 " + format(report.purgeableBytes) + " · 本地快照 " + report.snapshots.length + " 个";
+  $("insightDetail").textContent = "已识别隐形及待清空合计 " + format(hiddenTotal);
   list.append(element("div", "hiddenGroup", "APFS 卷与待释放空间"));
   addSummary(
     "APFS 可清除空间（Purgeable）",

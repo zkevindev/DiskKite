@@ -54,7 +54,7 @@ brew install --cask zkevindev/diskkite/diskkite
 ### 1. Space Checkup, Menu Bar & Daily Guard
 
 - **One-Click Space Checkup & Batch Presets**: Parallel read-only scan across 12 storage categories, built-in & custom cleanup presets with **one-click batch review & Trash cleanup**, lifetime reclaimed **Cleanup Ledger**, and sanitized Markdown / JSON report export.
-- **Multi-Volume & Per-App Analysis**: Switch between built-in and external drives from the sidebar; inspect via List, Treemap, and File Type ring views; break down macOS apps by bundle, data, shared containers, and logs with safe uninstall.
+- **Multi-Volume & Per-App Analysis**: Switch between built-in and external drives from the sidebar; inspect via List, Treemap, and File Type ring views with clickable **path breadcrumbs**, session scan cache, and one-click **Protect Folder**; break down macOS apps by bundle, data, shared containers, and logs with safe uninstall.
 - **System Status & Safe Maintenance**: Real-time read-only CPU load, memory pressure, battery health/cycles, and user `LaunchAgents`; safe Quick Look cache refresh plus copyable admin maintenance commands.
 - **Menu Bar Companion & Scheduled Guard (macOS)**: Live free-space indicator in the menu bar with external volume stats and quick-jump shortcuts (optional close-to-tray); optional `LaunchAgent` daily/weekly snapshots with low-disk and growth-spike alerts.
 
@@ -62,8 +62,8 @@ brew install --cask zkevindev/diskkite/diskkite
 
 Switch across four organized tool groups under **Deep Analysis → All tools**, with built-in search, sorting, and table-header select-all:
 
-- **AI Models & Local Agents**: Scans Ollama (reference-counted shared, exclusive, and orphan blobs), Hugging Face Hub, LM Studio, ModelScope, PyTorch Hub, and Whisper; audits caches, logs, updater backups, and old runtimes for Codex, Claude Code/Desktop, Cursor Agent, OpenCode, Worktree Desk / T3 Code / Orca, Gemini, Antigravity, Kiro, and Trae—while **strictly locking chat histories, worktrees, databases, and latest runtimes read-only**.
-- **Containers & Images**: Connects directly to local Unix sockets for OrbStack, Docker Desktop, Colima, Rancher Desktop, and Podman to reclaim build cache, stopped containers, and dangling images while protecting running containers, referenced images, and volumes.
+- **AI Models & Local Agents**: Scans Ollama (reference-counted shared, exclusive, and orphan blobs), Hugging Face Hub, LM Studio, ModelScope, PyTorch Hub, Whisper, MLX, vLLM, ComfyUI, and Docker Model Runner; audits caches, logs, updater backups, and old runtimes for Codex, Claude Code/Desktop, Cursor Agent, OpenCode, Worktree Desk / T3 Code / Orca, Windsurf, Goose, Continue, Gemini, Antigravity, Kiro, Trae, and MCP / `npx` temp packages—while **strictly locking chat histories, worktrees, databases, and latest runtimes read-only**.
+- **Containers & Images**: Connects directly to local Unix sockets (macOS / Linux) or Windows named pipes for OrbStack, Docker Desktop, Colima, Rancher Desktop, and Podman to reclaim build cache, stopped containers, and dangling images while protecting running containers, referenced images, and volumes.
 - **Developer Caches & Toolchains**:
   - **Safe Cleanup**: Filter Go, npm, pnpm, Bun, pip, uv, Cargo, and Gradle caches (plus macOS Xcode module cache, CocoaPods, and Homebrew downloads) by 7 / 30 / 90 days into the recoverable Recovery Zone.
   - **Toolchains**: Clean inactive versions of `nvm`/`fnm`/`Volta`, `pyenv`/`uv`/`Conda`, `rustup`, `rbenv`, Go SDK, `mise`/`asdf`, and Homebrew while protecting active versions.
@@ -75,10 +75,10 @@ Switch across four organized tool groups under **Deep Analysis → All tools**, 
 ### 3. Port Management & Everyday Cleanup
 
 - **Local Port Manager**: Search TCP listeners and UDP bindings by port (e.g. `:8080`), name, command, working directory, PID, or address; inspect redacted command lines, reveal project folders in Finder/Explorer, open local HTTP ports directly in the browser, and review full context before confirming process exit (protected and unverified processes remain read-only).
-- **Duplicates & APFS Lossless Dedup**: Exact size + SHA-256 duplicate finder with `Space` Quick Look preview; macOS APFS volumes support Copy-on-Write **lossless deduplication** (`clonefile`)—keeping every path intact while freeing duplicate blocks.
+- **Duplicates & CoW Lossless Dedup**: Exact size + SHA-256 duplicate finder with `Space` Quick Look preview; macOS APFS and Linux Btrfs / XFS volumes support Copy-on-Write **lossless deduplication** (`clonefile` / `FICLONE`)—keeping every path intact while freeing duplicate blocks.
 - **Large Files, Installers, Archives & Leftovers**: Filter aged large files, leftover `.dmg`/`.pkg`/`.iso`/`.xip` installers (mounted images protected), redundant `.zip`/`.tar.gz`/`.7z` archives with sibling extracted folders, read-only VM disk inspection (`.vmdk`/`.qcow2`/`.vhdx`/`.pvm`/`.utm`), and suspected 30-day-idle app leftovers.
 - **Browsers, Messengers & iCloud**: Clean browser/messenger caches and crash logs (chat databases protected); evict macOS iCloud Drive local copies (`brctl evict`) without deleting cloud files.
-- **Space Trends & APFS Hidden Space**: Compare any two historical directory snapshots via **Multi-Snapshot Timeline**, track folder/app/project baselines, and diagnose macOS APFS Purgeable space, Time Machine local snapshots, and iOS backups read-only.
+- **Space Trends & Cross-Platform Hidden Space**: Compare any two historical directory snapshots via **Multi-Snapshot Timeline**, track folder/app/project baselines, and diagnose hidden space read-only across all three platforms—macOS APFS Purgeable / Time Machine snapshots / iOS backups, Windows WSL2 / Docker `.vhdx` bloat & `hiberfil.sys`, and Linux Trash / `/var/log/journal` / CoW snapshots.
 
 ### 4. Ergonomics & Controls
 

@@ -1,4 +1,4 @@
-//go:build !darwin
+//go:build !darwin && !linux
 
 package main
 
@@ -16,5 +16,5 @@ type DedupResult struct {
 }
 
 func (d *Disk) CloneDuplicates(ctx context.Context, picks []CopySelection) (DedupResult, error) {
-	return DedupResult{}, errors.New("APFS 无损去重仅在 macOS APFS 卷上受支持")
+	return DedupResult{}, errors.New("CoW 无损去重仅在 macOS APFS 与 Linux Btrfs/XFS 卷上受支持")
 }

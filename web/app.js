@@ -21,6 +21,7 @@ let lastVolume = null;
 let folderPath = "";
 let byApp = false;
 let mac = false;
+let osPlatform = "";
 let separator = "/";
 let pickedRoot;
 let pickedVolume = null;
@@ -1931,6 +1932,7 @@ sortButtons("analysis");
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => call("Volume").then(showVolume).catch(showError));
 async function start() {
   const platform = await call("Platform");
+  osPlatform = platform;
   mac = platform === "darwin";
   if (platform === "windows") separator = "\\";
   fileManager = mac ? "访达" : platform === "windows" ? "文件资源管理器" : "文件管理器";
@@ -1938,7 +1940,10 @@ async function start() {
   $("showRoot").title = reveal;
   $("showRoot").setAttribute("aria-label", reveal);
   $("xcode").hidden = !mac;
-  $("trendHidden").hidden = !mac;
+  $("trendHidden").hidden = false;
+  if (osPlatform === "linux" && $("cloneCopies")) {
+    $("cloneCopies").textContent = tr("CoW 无损去重…", "CoW Deduplicate…");
+  }
   call("AppVersion").then(v => { $("versionBadge").textContent = "v" + v; }).catch(() => {});
   try {
     applySettings(await call("Settings"), false);
