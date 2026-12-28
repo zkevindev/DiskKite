@@ -45,6 +45,7 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 | `--app-caches` | 只读列出浏览器缓存、通讯软件缓存、用户日志/崩溃报告与 iCloud Drive 本地大副本 |
 | `--installers` | 只读列出下载、桌面与文稿目录中的遗留 `.dmg`/`.pkg`/`.iso`/`.xip` 等安装包 |
 | `--archives` | 只读列出已存在同名解压目录的冗余压缩包与大型虚拟机磁盘镜像 |
+| `--ports` | 只读查看本机 TCP 监听与 UDP 绑定、进程、启动时间和运行时长，支持 `--pretty` |
 | `--status` | 只读输出实时系统健康状态（CPU 负载、内存压力、磁盘、电池健康与用户 LaunchAgents） |
 | `--ledger` | 只读输出 `~/.diskkite/ledger.jsonl` 中的清理历史账单与累计释放空间 |
 | `--guard` | 记录一次轻量空间快照并检查低空间（`--low-gib`）与异常增长（`--spike-gib`）阈值 |
@@ -108,6 +109,12 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 - `./DiskKite --xcode`：在 macOS 上按 30 天未修改阈值评估 `DerivedData`、`Archives`、`DeviceSupport` 和 `CoreSimulator` 缓存。
 - `./DiskKite --containers`：检测本机容器引擎套接字（OrbStack、Docker Desktop、Colima、Rancher Desktop、Podman）并只读汇总构建缓存、容器和镜像状态。
 - `./DiskKite --hidden-space`：在 macOS 上只读输出 APFS 可清除空间（`purgeableBytes`）、Time Machine 本地快照列表、iOS 备份与废纸篓/回收区占用。
+
+## 如何查看本机端口
+
+`./DiskKite --ports --pretty` 显示端口、PID、进程名、本地启动时间、运行时长和操作权限。Windows 请使用 `DiskKite-cli.exe`。
+
+`./DiskKite --ports` 的 JSON 报告包含 `readOnly: true` 和 `items`。每个端点的 `startedAt` 是进程启动的 Unix 毫秒时间戳，`uptimeSeconds` 是扫描时的已运行秒数。`startedAt` 为 0 表示无法读取时间。`protected` 表示图形界面是否限制操作。命令行不返回操作凭据，也无法结束进程。
 
 ## 如何解读项目目录
 

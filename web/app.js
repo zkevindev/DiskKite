@@ -158,7 +158,7 @@ function setBusy(active, text = "") {
   $("progress").hidden = !active;
   $("stop").hidden = !active || !pendingScan;
   $("refresh").hidden = !$("stop").hidden;
-  for (const id of ["refresh", "checkup", "checkupSpace", "exportCheckupMd", "exportCheckupJson", "space", "caches", "roots", "apps", "back", "choose", "eligibleOnly", "query", "uninstall", "volumeSelect", "analyzeVolume", "settingsBtn"]) $(id).disabled = active;
+  for (const id of ["refresh", "ports", "checkup", "checkupSpace", "exportCheckupMd", "exportCheckupJson", "space", "caches", "roots", "apps", "back", "choose", "eligibleOnly", "query", "uninstall", "volumeSelect", "analyzeVolume", "settingsBtn"]) $(id).disabled = active;
   for (const button of document.querySelectorAll(".checkup-card")) button.disabled = active;
   for (const id of ["byFolder", "byApp"]) $(id).disabled = active && !pendingScan;
   for (const input of document.querySelectorAll("#items input, #directories input, #ranking input")) {
@@ -815,12 +815,15 @@ async function analyze(previous) {
 async function switchView(next) {
   if (busy || view === next) return;
   if (typeof stopHealthTimer === "function") stopHealthTimer();
+  if (view === "ports") stopPortClock();
   view = next;
   $("excludeButton").hidden = next !== "large";
   resetCopies();
   $("refresh").hidden = next === "settings";
   $("feedback").hidden = true;
   $("checkupView").hidden = next !== "checkup";
+  $("portsView").hidden = next !== "ports";
+  $("ports").setAttribute("aria-pressed", String(next === "ports"));
   $("healthView").hidden = next !== "health";
   $("settingsView").hidden = next !== "settings";
   $("cleanup").hidden = next !== "cleanup";
@@ -836,6 +839,10 @@ async function switchView(next) {
   $("caches").setAttribute("aria-pressed", String(next === "cleanup"));
   $("space").setAttribute("aria-pressed", String(next === "analysis"));
   $("heading").textContent = fileViews[next] || (next === "checkup" ? tr("空间体检", "Space Checkup") : next === "health" ? tr("系统状态", "System Status") : next === "settings" ? tr("设置", "Settings") : next === "cleanup" ? cacheTitle() : tr("空间分析", "Space Analysis"));
+  if (next === "ports") {
+    $("heading").textContent = tr("端口管理","Ports");
+    return loadPorts();
+  }
   if (next === "health") {
     return loadHealthView();
   }
@@ -1657,6 +1664,7 @@ function buildPaletteEntries() {
   const en = appSettings.language === "en";
   const list = [
     {title: en ? "Space Checkup" : "空间体检", hint: "Overview", run: () => switchView("checkup")},
+    {title: en ? "Ports" : "端口管理", hint:"TCP / UDP / PID", run: () => switchView("ports")},
     {title: en ? "System Status & Maintenance" : "系统状态与安全维护", hint: "CPU / RAM / Battery / LaunchAgents", run: () => switchView("health")},
     {title: en ? "Space Analysis" : "空间分析", hint: "Treemap & File Types", run: () => switchView("analysis")},
     {title: en ? "Large Files" : "大文件", hint: "Filter & Recovery", run: () => switchView("large")},
@@ -1848,6 +1856,7 @@ $("caches").onclick = () => switchView("cleanup");
 $("space").onclick = () => switchView("analysis");
 $("refresh").onclick = () => {
   if (view === "checkup") return runCheckup();
+  if (view === "ports") return loadPorts();
   if (view === "health") return loadHealthView();
   if (view === "insights") return loadInsight();
   if (fileViews[view]) return loadFiles();

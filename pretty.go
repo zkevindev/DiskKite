@@ -44,6 +44,18 @@ func printPretty(w io.Writer, report any) bool {
 	defer tw.Flush()
 
 	switch r := report.(type) {
+	case PortReport:
+		fmt.Fprintln(tw, "LOCAL ENDPOINT\tPID\tPROCESS\tSTARTED (LOCAL)\tUPTIME\tACCESS")
+		now := time.Now().UnixMilli()
+		for _, row := range r.Items {
+			started, elapsed := row.timing(now)
+			access := "Review in app"
+			if row.Protected {
+				access = "Read only"
+			}
+			fmt.Fprintf(tw, "%s\t%d\t%s\t%s\t%s\t%s\n", row.endpoint(), row.PID, row.Process, started, elapsed, access)
+		}
+		return true
 	case CheckupReport:
 		fmt.Fprintf(tw, "DiskKite Space Checkup (read-only)\n")
 		fmt.Fprintf(tw, "Volume Free:\t%s / %s\n", formatPrettyBytes(int64(r.Volume.Available)), formatPrettyBytes(int64(r.Volume.Total)))

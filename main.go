@@ -33,6 +33,9 @@ var spaceScript string
 //go:embed web/growth.js
 var growthScript string
 
+//go:embed web/ports.js
+var portsScript string
+
 //go:embed web/insights.js
 var insightsScript string
 
@@ -82,6 +85,7 @@ func main() {
 	large := flag.String("large", "", "递归列出指定目录中占用最大的文件")
 	duplicates := flag.String("duplicates", "", "按大小和 SHA-256 对指定目录查重")
 	residuals := flag.Bool("residuals", false, "只读列出疑似卸载残留")
+	ports := flag.Bool("ports", false, "只读列出本机 TCP 监听和 UDP 绑定端口")
 	worktrees := flag.String("worktrees", "", "只读列出本机 Git 仓库或工作区的工作树和保留原因")
 	aiModels := flag.Bool("ai-models", false, "只读列出本机 AI 模型（Ollama/HF/LM Studio/ModelScope）与本地 Agent（Codex/Claude/Cursor/OpenCode/Worktree Desk 等）占用")
 	ideCaches := flag.Bool("ide-caches", false, "只读列出本机 JetBrains、Playwright、编辑器与 Android/Gradle 缓存")
@@ -109,7 +113,7 @@ func main() {
 	flag.Func("exclude", "排除名称或相对路径（--large、--duplicates，可重复）", func(s string) error { excludes = append(excludes, s); return nil })
 	flag.Parse()
 	commands := 0
-	for _, enabled := range []bool{*cacheScan, *checkup, *worktrees != "", *aiModels, *ideCaches, *toolchains, *appCaches, *installers, *archives, *statusFlag, *ledgerFlag, *guardFlag, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
+	for _, enabled := range []bool{*cacheScan, *ports, *checkup, *worktrees != "", *aiModels, *ideCaches, *toolchains, *appCaches, *installers, *archives, *statusFlag, *ledgerFlag, *guardFlag, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
 		if enabled {
 			commands++
 		}
@@ -161,7 +165,9 @@ func main() {
 		}
 		var report any
 		var err error
-		if *worktrees != "" {
+		if *ports {
+			report, err = new(portState).report(ctx, false)
+		} else if *worktrees != "" {
 			path, absErr := filepath.Abs(*worktrees)
 			if absErr != nil {
 				log.Fatal(absErr)
@@ -336,7 +342,7 @@ func main() {
 			}
 		})
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
-		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript+"\n"+spaceScript+"\n"+growthScript+"\n"+i18nScript+"\n"+insightsScript).Replace(page)
+		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript+"\n"+spaceScript+"\n"+growthScript+"\n"+i18nScript+"\n"+portsScript+"\n"+insightsScript).Replace(page)
 		win.Page().LoadHTML(html, "")
 		initTray(disk, win)
 	})

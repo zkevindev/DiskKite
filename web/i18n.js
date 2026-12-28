@@ -3,6 +3,14 @@
 const enTextById = {
   checkup: "Space Checkup",
   health: "System Status",
+  ports: "Ports",
+  portAll: "All",
+  portColumn: "Protocol & port",
+  processColumn: "Process",
+  addressColumn: "Bound address",
+  portTimeColumn: "Uptime / Started",
+  actionColumn: "Action",
+  portNote: "Visible local TCP listeners and UDP bindings. Ending a process affects all of its ports and tasks.",
   space: "Space Analysis",
   large: "Large Files",
   insights: "Deep Analysis",
@@ -93,6 +101,9 @@ const enTextById = {
 };
 
 const enExactText = {
+  "监听端口或进程身份已变化，请刷新后重试": "The ports or process identity changed. Rescan and try again.",
+  "无法完整读取本机端口，请检查系统权限": "Could not read local ports. Check system permissions.",
+  "请通过应用窗口确认": "Confirm in the app window.",
   "分析与查找": "Analyze & Find",
   "清理与恢复": "Clean & Recover",
   "仅在本机处理": "Processed locally only",
@@ -364,6 +375,7 @@ const enReasonMap = {
 };
 
 const enPlaceholders = {
+  portSearch: "Port, process, PID or address",
   paletteInput: "Jump to view, volume, or action… (⌘K)",
   insightSearch: "Filter by name, path, or tag…",
   fileQuery: "Search files",
@@ -544,6 +556,7 @@ function applyLanguage(lang) {
     translateSubtree(document.body, en);
     const headingMap = {
       checkup: en ? "Space Checkup" : "空间体检",
+      ports: en ? "Ports" : "端口管理",
       health: en ? "System Status" : "系统状态",
       settings: en ? "Settings" : "设置",
       insights: en ? "Deep Analysis" : "深度分析",

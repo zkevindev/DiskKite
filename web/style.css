@@ -320,6 +320,11 @@ dialog form {display:flex;justify-content:flex-end;margin-top:18px}
 /* Compact sidebar heights for small viewports */
 aside {overflow-y:auto;scrollbar-width:thin}
 .scroll {scrollbar-width:thin}
+@media (max-height:780px) {
+  .meter {width:122px;margin-block:8px}
+  .meter strong {font-size:23px}
+  .brand {min-height:42px}
+}
 @media (max-height:690px) {
   .nav-group {padding-top:6px}
   nav button {height:30px;font-size:13px}
@@ -328,6 +333,10 @@ aside {overflow-y:auto;scrollbar-width:thin}
   .meter {width:116px;margin-block:7px}
   .meter strong {font-size:22px}
   .privacy {padding-block:8px}
+}
+@media (max-height:630px) {
+  .disk .meter {display:none}
+  .disk dl {margin-top:10px}
 }
 #fileView .scope .search {margin-left:auto}
 #fileView.managed .search {width:100%;margin:0}
@@ -838,3 +847,47 @@ aside {overflow-y:auto;scrollbar-width:thin}
 .palette-item:hover,.palette-item.active {background:var(--selected);color:var(--accent)}
 .palette-item span:last-child {font-size:11.5px;color:var(--muted)}
 .palette-item.active span:last-child {color:inherit;opacity:.8}
+
+/* Local listener list */
+.portTools {display:flex;align-items:center;gap:16px;justify-content:space-between;margin:12px var(--inset) 18px}
+#portProtocols {display:flex;background:var(--rail);border:1px solid var(--line);padding:3px;border-radius:9px}
+#portProtocols button {color:var(--muted);height:26px;padding:0 17px;font-size:12px;border-radius:6px}
+#portProtocols button[aria-pressed=true] {background:var(--control);box-shadow:var(--shadow-sm);color:var(--ink);font-weight:600}
+.portQuery {min-width:0;width:min(54%,320px);border:1px solid var(--line);border-radius:9px;padding:0 10px;background:var(--surface);color:var(--muted)}
+.portQuery i {width:15px}
+.portQuery input {height:34px;color:var(--ink);background:none;border:0;width:100%;min-width:0;font-size:13px;outline:none}
+.portQuery:focus-within {border-color:var(--accent)}
+.portRow {display:grid;grid-template-columns:108px minmax(96px,1.2fr) minmax(90px,1fr) 151px 110px;gap:10px;align-items:center;min-height:62px;border-bottom:1px solid var(--line)}
+.portLabels {font-size:12px;padding:0 var(--inset);border-top:1px solid var(--line);min-height:38px;color:var(--muted);background:var(--surface)}
+.portLabels span:last-child {text-align:right;padding-right:12px}
+.portNumber,.portEnd {display:flex;align-items:center;gap:9px}
+.portNumber strong,.portAddress,.portProcess .path {font-variant-numeric:tabular-nums}
+.portNumber strong {font-size:15px;font-weight:600}
+.transport {font-size:11px;font-weight:650;letter-spacing:.02em;padding:3px 0;width:39px;text-align:center;border-radius:5px;background:var(--selected);color:var(--accent)}
+.transport.udp {color:#087867;background:#dff6f0}
+:root[data-theme=dark] .transport.udp {color:#6be1c6;background:#193e3b}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .transport.udp {color:#6be1c6;background:#193e3b}}
+.portTiming {font-variant-numeric:tabular-nums;white-space:nowrap}
+.portTiming .name {font-size:13px}
+.portTiming .path {font-size:11.5px}
+.portProcess {min-width:0}
+.portProcess .name,.portAddress {font-size:13px}
+.portAddress {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.portAddress,.portProcess,.portNumber {-webkit-user-select:text;user-select:text}
+.portEnd {justify-content:flex-end;color:var(--muted);font-size:12px;gap:6px}
+.portEnd i {width:13px}
+.portEnd button {height:29px;font-size:12px;color:var(--accent)}
+.portEnd button:hover:not(:disabled) {color:var(--warning);background:var(--warn-bg)}
+#portSummary {font-weight:600;font-size:13px;margin-bottom:4px}
+#portResult {margin:0 var(--inset) 12px;font-size:13px;color:var(--ink)}
+@media(max-width:940px) {
+  .portRow {grid-template-columns:106px minmax(80px,1fr) 144px 108px;gap:1px 7px}
+  #addressColumn {display:none}
+  .portAddress {grid-column:1;grid-row:2;align-self:start;font-size:11px;color:var(--muted)}
+  .portNumber {align-self:end}
+  .portProcess,.portTiming,.portEnd {grid-row:1/3}
+  .portProcess {grid-column:2}
+  .portTiming {grid-column:3}
+  .portEnd {grid-column:4}
+  #portProtocols button {padding:0 12px}
+}

@@ -17,6 +17,7 @@ import (
 )
 
 type Disk struct {
+	ports            portState
 	worktrees        worktreeState
 	aiModels         aiModelState
 	xcode            xcodeState

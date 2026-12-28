@@ -28,11 +28,12 @@ jobs:
       - run: node --check web/app.js
       - run: node --check web/files.js
       - run: node --check web/space.js
-      - run: node --test web/space.test.cjs web/files.test.cjs web/growth.test.cjs
+      - run: node --test web/space.test.cjs web/files.test.cjs web/growth.test.cjs web/ports.test.cjs
       - run: node --check web/growth.js
       - run: node --check web/i18n.js
+      - run: node --check web/ports.js
       - run: node --check web/insights.js
-      - run: cat web/app.js web/files.js web/space.js web/growth.js web/i18n.js web/insights.js | node --check
+      - run: cat web/app.js web/files.js web/space.js web/growth.js web/i18n.js web/ports.js web/insights.js | node --check
         shell: bash
       - run: go vet ./...
       - run: go test -count=1 ./...
@@ -40,6 +41,8 @@ jobs:
         shell: bash
         run: |
           go build -trimpath -o build/check.exe .
+          ./build/check.exe --ports > build/ports.json
+          node -e 'const r=require("./build/ports.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id || !i.port)) process.exit(1)'
           node -e 'const fs=require("fs"); fs.mkdirSync("build/copies"); for (const f of ["a","b"]) fs.writeFileSync("build/copies/"+f,Buffer.alloc(1048576,42))'
           ./build/check.exe --duplicates build/copies --min-mib 1 > build/duplicates.json
           node -e 'const r=require("./build/duplicates.json"); if (!r.readOnly || r.count!==1 || r.extraBytes!==1048576 || r.groups[0].copies.length!==2) process.exit(1)'

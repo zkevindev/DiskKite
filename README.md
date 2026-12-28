@@ -27,7 +27,7 @@ DiskKite 是一款面向日常用户与开发者的跨平台桌面磁盘空间�
 
 ## 下载安装
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)，或直接下载 **v1.24.0**。安装发行包无需 Go、Xcode 或 Node.js。
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)，或直接下载 **v1.25.0**。安装发行包无需 Go、Xcode 或 Node.js。
 
 macOS 也支持通过 Homebrew Cask 安装与升级：
 
@@ -54,6 +54,7 @@ brew install --cask zkevindev/diskkite/diskkite
 | 想解决的问题 | 打开哪里 | 可以做什么 |
 | --- | --- | --- |
 | 快速看清全盘最值得先清理哪里？ | 空间体检 | 一键并行汇总开发缓存、容器镜像、AI 模型、工具链、浏览器/通讯缓存、安装包、Xcode、残留与隐形空间，展示累计释放账单 |
+| 开发服务提示端口被占用？ | 端口管理 | 输入 `:8080` 查找监听进程，核对启动时间、运行时长和关联端口后，可手动结束进程 |
 | 查看实时 CPU、内存、电池与用户启动项？ | 系统状态 | 只读监控 CPU 负载、内存压力、电池健康/循环与用户级 LaunchAgents；提供安全系统维护与可复制维护命令 |
 | 哪个目录或外接硬盘占用最多？ | 空间分析 / 侧栏磁盘卷切换 | 支持切换内置盘与外接卷，用「空间图」和「文件类型」逐层定位大占用目录 |
 | 微信、浏览器等应用本身和数据各占多少？ | 空间分析 → 按应用 | 搜索应用，查看程序、数据、共享容器与日志占用，区分聊天数据与旧日志 |
@@ -87,6 +88,14 @@ brew install --cask zkevindev/diskkite/diskkite
 | 刚才移走的文件怎么找回？ | 回收区 → 查看最近一批 | 查看回收区占用明细，按批次整批恢复或挑选单个文件恢复原位 |
 
 ## 核心功能一览
+
+### 查找占用端口的进程
+
+启动开发服务器时遇到 `EADDRINUSE`，打开 **端口管理**，输入 `:8080` 找到占用者。通过进程名、PID、绑定地址、已运行时长和启动时间，判断它是否是之前留下的服务。
+
+点击「结束进程…」可核对可执行文件路径和该进程的所有可见端口。确认会影响整个进程，请先保存工作。macOS 和 Linux 发送退出请求，Windows 强制结束。系统服务、其他用户及无法核实身份的进程只读。[查看使用说明](docs/guide.md#端口管理)
+
+![端口管理示例，展示 TCP 监听、UDP 绑定、已运行时长和启动时间](docs/images/ports.png)
 
 ### 整理本地 AI 模型与本地 Agent
 
@@ -195,10 +204,10 @@ Windows 和 Linux 的「空间分析」以及三平台的自选目录、外接�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/DiskKite-1.24.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.24.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/SHA256SUMS.txt

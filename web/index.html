@@ -13,6 +13,7 @@
     <nav aria-label="工具">
       <button id="checkup" aria-pressed="true"><i class="i-radar"></i>空间体检</button>
       <button id="health" aria-pressed="false"><i class="i-pulse"></i>系统状态</button>
+      <button id="ports" aria-pressed="false"><i class="i-ports"></i>端口管理</button>
       <div class="nav-group">分析与查找</div>
       <button id="space" aria-pressed="false"><i class="i-storage"></i>空间分析</button>
       <button id="large" aria-pressed="false"><i class="i-file"></i>大文件</button>
@@ -43,7 +44,7 @@
     <div class="privacy">
       <span><i class="i-lock"></i>仅在本机处理</span>
       <div class="privacy-actions">
-        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.24.0</button>
+        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.25.0</button>
         <button id="settingsBtn" class="settings-trigger" aria-pressed="false" title="偏好设置" aria-label="偏好设置"><i class="i-settings"></i></button>
       </div>
     </div>
@@ -105,6 +106,25 @@
         <button id="exportCheckupMd" class="subtle">导出 Markdown…</button>
         <button id="exportCheckupJson" class="subtle">导出 JSON…</button>
         <button id="checkupSpace" class="subtle">进入空间分析 ›</button>
+      </footer>
+    </section>
+    <section id="portsView" hidden>
+      <div class="portTools">
+        <div id="portProtocols" role="group" aria-label="TCP / UDP">
+          <button id="portAll" data-protocol="all" aria-pressed="true">全部</button>
+          <button data-protocol="TCP" aria-pressed="false">TCP</button>
+          <button data-protocol="UDP" aria-pressed="false">UDP</button>
+        </div>
+        <label class="portQuery"><i class="i-search"></i><input type="search" id="portSearch" placeholder="端口、进程、PID 或地址" aria-label="Port / PID / IP"></label>
+      </div>
+      <div role="status" id="portResult" hidden></div>
+      <div class="portRow portLabels"><span id="portColumn">协议与端口</span><span id="processColumn">进程</span><span id="addressColumn">绑定地址</span><span id="portTimeColumn">已运行 / 启动时间</span><span id="actionColumn">操作</span></div>
+      <div class="scroll" id="portRows"></div>
+      <footer>
+        <div class="analysisStatus">
+          <div id="portSummary" aria-live="polite"></div>
+          <div class="note" id="portNote">仅显示本机可见的 TCP 监听与 UDP 绑定。结束进程会影响该进程的所有端口和任务。</div>
+        </div>
       </footer>
     </section>
     <section id="healthView" hidden>
@@ -380,7 +400,7 @@
           <div class="settings-card">
             <div class="setting-row">
               <div class="setting-info">
-                <strong id="setAboutVersion">DiskKite v1.24.0</strong>
+                <strong id="setAboutVersion">DiskKite v1.25.0</strong>
                 <span class="note" id="setUpdateStatus">本机分析 · 无需登录 · 无需 API 密钥</span>
               </div>
               <div class="setting-actions">
