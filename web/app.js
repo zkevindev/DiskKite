@@ -643,6 +643,7 @@ async function trashSelection() {
   chosenFiles.clear();
   manifest = [];
   for (const parent of parents) parent.breakdown = undefined;
+  analysisCache.clear();
   report = undefined;
   selected.clear();
   if (receipt) {
@@ -723,6 +724,64 @@ function renderDirectories(visible = 100) {
   appendBatch(visible);
 }
 
+const analysisCache = new Map();
+const analysisCacheTTL = 90000;
+
+function readAnalysisCache(key) {
+  const entry = analysisCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.at > analysisCacheTTL) {
+    analysisCache.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+
+function writeAnalysisCache(key, data) {
+  if (!data || data.items?.some(item => item.advice?.id)) return;
+  if (analysisCache.size >= 40) {
+    const oldest = analysisCache.keys().next().value;
+    if (oldest !== undefined) analysisCache.delete(oldest);
+  }
+  analysisCache.set(key, {at: Date.now(), data});
+}
+
+function renderBreadcrumbs(basePath, currentPath) {
+  const el = $("where");
+  el.replaceChildren();
+  el.title = currentPath || "";
+  if (!currentPath) return;
+  const crumbs = typeof buildBreadcrumbs === "function"
+    ? buildBreadcrumbs(basePath, currentPath, separator)
+    : [{label: currentPath, path: currentPath}];
+  crumbs.forEach((crumb, idx) => {
+    if (idx > 0) el.append(element("span", "crumb-sep", "›"));
+    const isLast = idx === crumbs.length - 1;
+    if (isLast) {
+      el.append(element("span", "crumb-cur", crumb.label));
+    } else {
+      const btn = element("button", "crumb", crumb.label);
+      btn.type = "button";
+      btn.title = crumb.path;
+      btn.onclick = () => {
+        if (busy) return;
+        const hitIdx = parents.findIndex(p => (p.folderPath || basePath) === crumb.path);
+        if (hitIdx >= 0) {
+          const target = parents[hitIdx];
+          parents.length = hitIdx;
+          folderPath = target.folderPath || "";
+          analyze(target);
+        } else {
+          parents.length = 0;
+          folderPath = crumb.path === basePath ? "" : crumb.path;
+          analyze();
+        }
+      };
+      el.append(btn);
+    }
+  });
+}
+
 async function analyze(previous) {
   const summary = byApp && !folderPath;
   chosenRows.clear();
@@ -740,6 +799,7 @@ async function analyze(previous) {
   $("query").placeholder = "筛选名称";
   $("query").setAttribute("aria-label", "筛选名称");
   $("showRoot").disabled = true;
+  if ($("protectRoot")) $("protectRoot").hidden = true;
   $("where").textContent = "";
   $("query").value = "";
   $("analyzed").textContent = "正在统计…";
@@ -765,14 +825,39 @@ async function analyze(previous) {
       renderCatalog();
       return;
     }
-    const path = folderPath || (byApp ? $("apps").value : analyzingVolume() ? pickedVolume.path : custom() ? pickedRoot.path : roots[$("roots").selectedIndex].path);
-    $("where").textContent = path;
-    $("where").title = path;
+    const basePath = byApp ? "" : analyzingVolume() ? pickedVolume.path : custom() ? pickedRoot.path : roots[$("roots").selectedIndex].path;
+    const path = folderPath || (byApp ? $("apps").value : basePath);
+    if (byApp && !folderPath) {
+      $("where").textContent = path;
+      $("where").title = path;
+    } else {
+      renderBreadcrumbs(basePath, path);
+    }
     $("showRoot").onclick = () => call("Reveal", path).catch(showError);
     $("showRoot").disabled = false;
+    if ($("protectRoot")) {
+      const canProtect = Boolean(path) && (!byApp || Boolean(folderPath));
+      $("protectRoot").hidden = !canProtect;
+      $("protectRoot").disabled = false;
+      $("protectRoot").textContent = tr("保护此目录", "Protect Folder");
+      $("protectRoot").onclick = async () => {
+        if (busy) return;
+        try {
+          await call("AddProtectedPath", path);
+          $("protectRoot").textContent = tr("已加入保护", "Protected");
+          $("protectRoot").disabled = true;
+        } catch (err) {
+          showError(err);
+        }
+      };
+    }
+    const cacheKey = (summary ? "app:" : analyzingVolume() ? "vol:" : custom() ? "custom:" : "loc:") + path;
+    const cached = !previous?.force ? readAnalysisCache(cacheKey) : null;
     const options = {signal: pendingScan.signal};
     if (previous?.breakdown && !previous.breakdown.items.some(item => item.advice.id)) {
       breakdown = previous.breakdown;
+    } else if (cached) {
+      breakdown = cached;
     } else if (summary) {
       breakdown = await window.mygo.callWith("Disk.AnalyzeApp", [path], options);
     } else if (analyzingVolume()) {
@@ -791,6 +876,7 @@ async function analyze(previous) {
       breakdown = custom() ? await window.mygo.callWith("Disk.AnalyzeChosen", [relative], options) :
         await window.mygo.callWith("Disk.Analyze", [index, relative], options);
     }
+    writeAnalysisCache(cacheKey, breakdown);
     if (breakdown.app) renderAppUsage();
     if (breakdown.warnings) {
       $("analysisNote").textContent = mac && breakdown.app ?
@@ -1777,8 +1863,9 @@ $("refresh").onclick = () => {
   if (view === "insights") return loadInsight();
   if (fileViews[view]) return loadFiles();
   if (view === "cleanup") return scan();
+  analysisCache.clear();
   for (const parent of parents) parent.breakdown = undefined;
-  return analyze();
+  return analyze({force: true});
 };
 $("stop").onclick = () => pendingScan?.abort();
 function resetAnalysis() {

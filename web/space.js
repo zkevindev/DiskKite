@@ -289,6 +289,27 @@ function renderSpaceChart(query) {
   if (!types) placeTiles();
 }
 
+function buildBreadcrumbs(basePath, currentPath, sep = "/") {
+  if (!currentPath) return [];
+  const norm = p => p.length > 1 && p.endsWith(sep) ? p.slice(0, -1) : p;
+  const base = basePath ? norm(basePath) : "";
+  const cur = norm(currentPath);
+  if (!base || (cur !== base && !cur.startsWith(base + sep))) {
+    const label = cur.split(sep).filter(Boolean).pop() || cur;
+    return [{label, path: cur}];
+  }
+  const baseLabel = base.split(sep).filter(Boolean).pop() || base;
+  const crumbs = [{label: baseLabel, path: base}];
+  if (cur === base) return crumbs;
+  const rel = cur.slice(base.length + sep.length).split(sep).filter(Boolean);
+  let acc = base;
+  for (const part of rel) {
+    acc = (acc.endsWith(sep) ? acc : acc + sep) + part;
+    crumbs.push({label: part, path: acc});
+  }
+  return crumbs;
+}
+
 function initSpaceChart() {
   $("chartReview").onclick = previewSelection;
   $("listMode").onclick = () => changeSpaceMode("list");

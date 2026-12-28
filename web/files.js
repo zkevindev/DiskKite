@@ -560,6 +560,7 @@ async function applyFiles(action, ids = Array.from(fileChecks)) {
 
 function invalidateReports() {
   report = breakdown = checkupReport = undefined;
+  if (typeof analysisCache !== "undefined") analysisCache.clear();
   parents.length = 0;
   folderPath = "";
   selected.clear();

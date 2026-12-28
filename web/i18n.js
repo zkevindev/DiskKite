@@ -6,6 +6,7 @@ const enTextById = {
   ports: "Ports",
   portAll: "All",
   reviewPresetBtn: "Batch Review…",
+  protectRoot: "Protect Folder",
   presetReviewTitle: "Batch Preset Review",
   presetReviewAllLabel: "Select all reviewable items",
   presetReviewCancel: "Cancel",
