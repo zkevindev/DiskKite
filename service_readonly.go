@@ -42,6 +42,7 @@ type Disk struct {
 	roots           []Location
 	choice          folderChoice
 	moving          atomic.Bool
+	dedupConfirm    func(context.Context, []cacheTicket) (bool, error)
 }
 
 func newDisk() (*Disk, error) {

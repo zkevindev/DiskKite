@@ -230,32 +230,43 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		}
 	}()
 
-	// 6: macOS APFS hidden space diagnostics
-	if runtime.GOOS == "darwin" {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			r, err := scanHiddenSpace(ctx, d.home)
+	// 6: Hidden space diagnostics (APFS on macOS; WSL2/hiberfil/Temp on Windows; Trash/journal/snapshots on Linux)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		r, err := scanHiddenSpace(ctx, d.home)
+		if err != nil || !r.Supported {
 			if err != nil {
 				slots[6].warnings = 1
-				return
 			}
-			total := r.PurgeableBytes + r.BackupsBytes
+			return
+		}
+		total := r.PurgeableBytes + r.BackupsBytes + r.DiagnosticsBytes
+		if r.TrashBytes > 0 {
+			total += r.TrashBytes
+		}
+		title := "APFS 隐形空间"
+		sub := fmt.Sprintf("APFS 可清除 %s · 本地快照 %d 个 · iOS 备份 %d 份", formatCompactBytes(r.PurgeableBytes), len(r.Snapshots), len(r.Backups))
+		count := len(r.Snapshots) + len(r.Backups)
+		if runtime.GOOS != "darwin" {
+			title = "隐形空间诊断"
+			count = len(r.Diagnostics)
 			if r.TrashBytes > 0 {
-				total += r.TrashBytes
+				sub = fmt.Sprintf("回收站 %s · 诊断项 %d 项", formatCompactBytes(r.TrashBytes), len(r.Diagnostics))
+			} else {
+				sub = fmt.Sprintf("发现 %d 项系统/虚拟磁盘隐形占用", len(r.Diagnostics))
 			}
-			sub := fmt.Sprintf("APFS 可清除 %s · 本地快照 %d 个 · iOS 备份 %d 份", formatCompactBytes(r.PurgeableBytes), len(r.Snapshots), len(r.Backups))
-			slots[6] = slot{
-				ok: true, warnings: r.Warnings,
-				cat: CheckupCategory{
-					Key: "hidden", Title: "APFS 隐形空间", Subtitle: sub,
-					TargetView: "insights", TargetMode: "history", TargetSub: "hidden",
-					TotalBytes: total, Count: len(r.Snapshots) + len(r.Backups),
-					InfoOnly: true, ActionLabel: "查看诊断",
-				},
-			}
-		}()
-	}
+		}
+		slots[6] = slot{
+			ok: true, warnings: r.Warnings,
+			cat: CheckupCategory{
+				Key: "hidden", Title: title, Subtitle: sub,
+				TargetView: "insights", TargetMode: "history", TargetSub: "hidden",
+				TotalBytes: total, Count: count,
+				InfoOnly: true, ActionLabel: "查看诊断",
+			},
+		}
+	}()
 
 	// 7: IDE, test browsers & Android caches
 	wg.Add(1)

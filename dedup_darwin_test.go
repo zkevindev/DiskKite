@@ -21,7 +21,7 @@ func TestAPFSCloneFilePreservesContentAndPath(t *testing.T) {
 	if err := os.WriteFile(dup, payload, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := cloneFileAPFS(keeper, dup); err != nil {
+	if err := cloneFileCoW(keeper, dup); err != nil {
 		t.Skipf("APFS clonefile not supported in temp dir: %v", err)
 	}
 	got, err := os.ReadFile(dup)
