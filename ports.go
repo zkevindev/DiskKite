@@ -175,8 +175,8 @@ func sanitizePortCommand(raw, exePath string) string {
 		return ""
 	}
 	// Shorten leading absolute executable path to basename for readability.
-	if prefixBase == "" && filepath.IsAbs(fields[0]) {
-		if base := filepath.Base(fields[0]); base != "" && base != "." && base != string(filepath.Separator) {
+	if prefixBase == "" && (filepath.IsAbs(fields[0]) || strings.HasPrefix(fields[0], "/")) {
+		if base := filepath.Base(fields[0]); base != "" && base != "." && base != "/" && base != string(filepath.Separator) {
 			fields[0] = base
 		}
 	}
