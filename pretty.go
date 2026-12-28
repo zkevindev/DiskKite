@@ -45,7 +45,7 @@ func printPretty(w io.Writer, report any) bool {
 
 	switch r := report.(type) {
 	case PortReport:
-		fmt.Fprintln(tw, "LOCAL ENDPOINT\tPID\tPROCESS\tSTARTED (LOCAL)\tUPTIME\tACCESS")
+		fmt.Fprintln(tw, "LOCAL ENDPOINT\tPID\tPROCESS\tSTARTED (LOCAL)\tUPTIME\tACCESS\tCONTEXT")
 		now := time.Now().UnixMilli()
 		for _, row := range r.Items {
 			started, elapsed := row.timing(now)
@@ -53,7 +53,22 @@ func printPretty(w io.Writer, report any) bool {
 			if row.Protected {
 				access = "Read only"
 			}
-			fmt.Fprintf(tw, "%s\t%d\t%s\t%s\t%s\t%s\n", row.endpoint(), row.PID, row.Process, started, elapsed, access)
+			ctxInfo := row.Command
+			if row.CWD != "" && row.CWD != "/" {
+				if ctxInfo != "" {
+					ctxInfo = row.CWD + " · " + ctxInfo
+				} else {
+					ctxInfo = row.CWD
+				}
+			}
+			if ctxInfo == "" {
+				ctxInfo = "-"
+			}
+			runes := []rune(ctxInfo)
+			if len(runes) > 84 {
+				ctxInfo = string(runes[:83]) + "…"
+			}
+			fmt.Fprintf(tw, "%s\t%d\t%s\t%s\t%s\t%s\t%s\n", row.endpoint(), row.PID, row.Process, started, elapsed, access, ctxInfo)
 		}
 		return true
 	case CheckupReport:

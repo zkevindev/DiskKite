@@ -5,6 +5,11 @@ const enTextById = {
   health: "System Status",
   ports: "Ports",
   portAll: "All",
+  reviewPresetBtn: "Batch Review…",
+  presetReviewTitle: "Batch Preset Review",
+  presetReviewAllLabel: "Select all reviewable items",
+  presetReviewCancel: "Cancel",
+  presetReviewConfirm: "Move to System Trash…",
   portColumn: "Protocol & port",
   processColumn: "Process",
   addressColumn: "Bound address",
@@ -378,7 +383,7 @@ const enReasonMap = {
 };
 
 const enPlaceholders = {
-  portSearch: "Port, process, PID or address",
+  portSearch: "Port, process, command, folder, PID or IP",
   paletteInput: "Jump to view, volume, or action… (⌘K)",
   insightSearch: "Filter",
   fileQuery: "Search files",

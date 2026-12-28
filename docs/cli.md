@@ -112,9 +112,9 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 
 ## 如何查看本机端口
 
-`./DiskKite --ports --pretty` 显示端口、PID、进程名、本地启动时间、运行时长和操作权限。Windows 请使用 `DiskKite-cli.exe`。
+`./DiskKite --ports --pretty` 显示端口、PID、进程名、本地启动时间、运行时长、操作权限以及进程上下文（工作目录与脱敏启动命令）。Windows 请使用 `DiskKite-cli.exe`。
 
-`./DiskKite --ports` 的 JSON 报告包含 `readOnly: true` 和 `items`。每个端点的 `startedAt` 是进程启动的 Unix 毫秒时间戳，`uptimeSeconds` 是扫描时的已运行秒数。`startedAt` 为 0 表示无法读取时间。`protected` 表示图形界面是否限制操作。命令行不返回操作凭据，也无法结束进程。
+`./DiskKite --ports` 的 JSON 报告包含 `readOnly: true` 和 `items`。每个端点的 `startedAt` 是进程启动的 Unix 毫秒时间戳，`uptimeSeconds` 是扫描时的已运行秒数，`startedAt` 为 0 表示无法读取时间。在 macOS 和 Linux 上，可读取时还会包含 `cwd`（进程工作目录）和 `command`（已自动脱敏敏感参数与 URL 凭据的精简命令）。`protected` 表示图形界面是否限制操作。命令行不返回操作凭据，也无法结束进程。
 
 ## 如何解读项目目录
 

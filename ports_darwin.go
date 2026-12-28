@@ -91,6 +91,80 @@ func parseLsof(data []byte, proto string) []PortRow {
 	return rows
 }
 
+func parseLsofCWD(data []byte) map[int]string {
+	out := map[int]string{}
+	var pid int
+	for raw := range bytes.SplitSeq(data, []byte{0}) {
+		field := strings.TrimLeft(string(raw), "\n")
+		if len(field) < 2 {
+			continue
+		}
+		switch field[0] {
+		case 'p':
+			pid, _ = strconv.Atoi(field[1:])
+		case 'n':
+			if pid > 0 && out[pid] == "" {
+				out[pid] = field[1:]
+			}
+		}
+	}
+	return out
+}
+
+func parsePSArgs(data []byte) map[int]string {
+	out := map[int]string{}
+	for line := range strings.SplitSeq(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		idx := strings.IndexAny(line, " \t")
+		if idx <= 0 {
+			continue
+		}
+		pid, err := strconv.Atoi(line[:idx])
+		if err != nil || pid <= 0 {
+			continue
+		}
+		args := strings.TrimSpace(line[idx+1:])
+		if args != "" {
+			out[pid] = args
+		}
+	}
+	return out
+}
+
+func darwinPortContext(ctx context.Context, pids []int) (map[int]string, map[int]string) {
+	cwds := map[int]string{}
+	cmds := map[int]string{}
+	if len(pids) == 0 {
+		return cwds, cmds
+	}
+	const chunk = 64
+	for start := 0; start < len(pids); start += chunk {
+		if ctx.Err() != nil {
+			break
+		}
+		end := min(len(pids), start+chunk)
+		parts := make([]string, 0, end-start)
+		for _, pid := range pids[start:end] {
+			parts = append(parts, strconv.Itoa(pid))
+		}
+		pidArg := strings.Join(parts, ",")
+		if data, err := exec.CommandContext(ctx, "/usr/sbin/lsof", "-a", "-d", "cwd", "-F0pn", "-p", pidArg).Output(); err == nil || len(data) > 0 {
+			for pid, dir := range parseLsofCWD(data) {
+				cwds[pid] = dir
+			}
+		}
+		if data, err := exec.CommandContext(ctx, "/bin/ps", "-ww", "-o", "pid=,args=", "-p", pidArg).Output(); err == nil || len(data) > 0 {
+			for pid, args := range parsePSArgs(data) {
+				cmds[pid] = args
+			}
+		}
+	}
+	return cwds, cmds
+}
+
 func localPorts(ctx context.Context) ([]PortRow, error) {
 	var rows []PortRow
 	for _, proto := range []string{"TCP", "UDP"} {
@@ -112,11 +186,20 @@ func localPorts(ctx context.Context) ([]PortRow, error) {
 		rows = append(rows, parseLsof(data, proto)...)
 	}
 	owners := map[int]portOwner{}
+	var pids []int
 	for i, r := range rows {
 		if _, ok := owners[r.PID]; !ok {
 			owners[r.PID] = darwinOwner(r.PID)
+			if r.PID > 0 {
+				pids = append(pids, r.PID)
+			}
 		}
 		rows[i].owner = owners[r.PID]
+	}
+	cwds, cmds := darwinPortContext(ctx, pids)
+	for i := range rows {
+		rows[i].CWD = cwds[rows[i].PID]
+		rows[i].Command = cmds[rows[i].PID]
 	}
 	return rows, nil
 }

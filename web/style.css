@@ -847,6 +847,29 @@ aside {overflow-y:auto;scrollbar-width:thin}
 .preset-chip .preset-del {opacity:.65;font-size:11px;margin-left:2px;cursor:pointer}
 .preset-chip .preset-del:hover {opacity:1;color:var(--warning)}
 .preset-add {height:27px;font-size:12px;padding-inline:10px}
+.preset-review-btn {height:27px;font-size:12px;padding-inline:11px;color:var(--accent);border-color:color-mix(in srgb,var(--accent) 36%,var(--line))}
+.preset-review-btn:hover:not(:disabled) {background:var(--selected)}
+#presetReviewDialog {width:min(760px,92%);max-width:none}
+.preset-review-list {max-height:48vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:8px 0 12px}
+.preset-review-empty {padding:28px 16px;text-align:center;color:var(--muted)}
+.preset-group + .preset-group {border-top:1px solid var(--line)}
+.preset-group-head {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;background:var(--rail);position:sticky;top:0;z-index:1;border-bottom:1px solid var(--line)}
+.preset-group-toggle {display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer}
+.preset-group-size {font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.preset-item {display:grid;grid-template-columns:18px minmax(0,1fr) auto 28px;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
+.preset-item:last-child {border-bottom:0}
+.preset-item-info {min-width:0}
+.preset-item-top {display:flex;align-items:center;gap:6px;min-width:0}
+.preset-item-top .name {font-size:12.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preset-item-tag {font-size:11px;color:var(--muted);background:var(--rail);padding:1px 6px;border-radius:999px;flex-shrink:0}
+.preset-item-info .path {font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preset-item-size {font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.preset-review-ext {border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px;background:var(--rail)}
+.preset-ext-head {font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:550}
+.preset-ext-row {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0}
+.preset-ext-row + .preset-ext-row {border-top:1px solid var(--line)}
+.preset-ext-info {min-width:0}
+.preset-ext-info strong {font-size:12.5px}
 #insightHeaderAllWrap,#analysisAllWrap {display:inline-flex;align-items:center;gap:7px;margin-right:10px;color:var(--ink);font-weight:560;cursor:pointer;flex-shrink:0}
 #insightHeaderAllWrap[hidden],#analysisAllWrap[hidden] {display:none}
 .timeline-bar {display:flex;align-items:center;gap:10px;padding:8px var(--inset) 4px;flex-wrap:wrap;font-size:12.5px}
@@ -879,11 +902,11 @@ aside {overflow-y:auto;scrollbar-width:thin}
 .portQuery i {width:15px}
 .portQuery input {height:34px;color:var(--ink);background:none;border:0;width:100%;min-width:0;font-size:13px;outline:none}
 .portQuery:focus-within {border-color:var(--accent)}
-.portRow {display:grid;grid-template-columns:108px minmax(96px,1.2fr) minmax(90px,1fr) 151px 110px;gap:10px;align-items:center;min-height:62px;border-bottom:1px solid var(--line)}
+.portRow {display:grid;grid-template-columns:108px minmax(140px,1.8fr) minmax(86px,.85fr) 146px 146px;gap:10px;align-items:center;min-height:64px;padding-block:6px;border-bottom:1px solid var(--line)}
 .portLabels {font-size:12px;padding:0 var(--inset);border-top:1px solid var(--line);min-height:38px;color:var(--muted);background:var(--surface)}
 .portLabels span:last-child {text-align:right;padding-right:12px}
-.portNumber,.portEnd {display:flex;align-items:center;gap:9px}
-.portNumber strong,.portAddress,.portProcess .path {font-variant-numeric:tabular-nums}
+.portNumber,.portEnd {display:flex;align-items:center;gap:8px}
+.portNumber strong,.portAddress,.portPid {font-variant-numeric:tabular-nums}
 .portNumber strong {font-size:15px;font-weight:600}
 .transport {font-size:11px;font-weight:650;letter-spacing:.02em;padding:3px 0;width:39px;text-align:center;border-radius:5px;background:var(--selected);color:var(--accent)}
 .transport.udp {color:#087867;background:#dff6f0}
@@ -892,18 +915,29 @@ aside {overflow-y:auto;scrollbar-width:thin}
 .portTiming {font-variant-numeric:tabular-nums;white-space:nowrap}
 .portTiming .name {font-size:13px}
 .portTiming .path {font-size:11.5px}
-.portProcess {min-width:0}
+.portProcess {min-width:0;display:flex;flex-direction:column;gap:2px}
+.portProcessHead {display:flex;align-items:baseline;gap:7px;min-width:0}
 .portProcess .name,.portAddress {font-size:13px}
+.portProcess .name {font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.portPid {font-size:11.5px;color:var(--muted);flex-shrink:0}
+.portCmd {font-size:11.5px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.portCwd {display:inline-flex;align-items:center;gap:4px;align-self:flex-start;max-width:100%;height:20px;padding:0 6px;margin-top:1px;border-radius:5px;background:var(--rail);color:var(--muted);font-size:11px}
+.portCwd i {width:11px;flex-shrink:0}
+.portCwd span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.portCwd:hover {color:var(--accent);background:var(--selected)}
 .portAddress {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .portAddress,.portProcess,.portNumber {-webkit-user-select:text;user-select:text}
 .portEnd {justify-content:flex-end;color:var(--muted);font-size:12px;gap:6px}
+.portReadOnly {display:inline-flex;align-items:center;gap:5px}
 .portEnd i {width:13px}
 .portEnd button {height:29px;font-size:12px;color:var(--accent)}
-.portEnd button:hover:not(:disabled) {color:var(--warning);background:var(--warn-bg)}
+.portEnd button.portOpen {width:29px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
+.portEnd button.portOpen:hover:not(:disabled) {color:var(--accent);background:var(--selected)}
+.portEnd button:not(.portOpen):hover:not(:disabled) {color:var(--warning);background:var(--warn-bg)}
 #portSummary {font-weight:600;font-size:13px;margin-bottom:4px}
 #portResult {margin:0 var(--inset) 12px;font-size:13px;color:var(--ink)}
 @media(max-width:940px) {
-  .portRow {grid-template-columns:106px minmax(80px,1fr) 144px 108px;gap:1px 7px}
+  .portRow {grid-template-columns:106px minmax(100px,1fr) 136px 136px;gap:1px 7px}
   #addressColumn {display:none}
   .portAddress {grid-column:1;grid-row:2;align-self:start;font-size:11px;color:var(--muted)}
   .portNumber {align-self:end}

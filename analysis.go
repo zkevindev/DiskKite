@@ -137,7 +137,10 @@ func (d *Disk) isAllowedPath(path string) bool {
 	d.sysHealth.mu.Lock()
 	agentPath := d.sysHealth.visible[path]
 	d.sysHealth.mu.Unlock()
-	allowed := growthPath || worktreePath || aiPath || xcodePath || hiddenPath || residualPath || idePath || toolchainPath || appCachePath || installerPath || archivePath || agentPath || d.volumeAllowed(path) || contains(d.projects.root.current(), path) || contains(d.choice.current(), path) || contains(d.largeChoice.current(), path) || contains(d.duplicateChoice.current(), path)
+	d.ports.mu.Lock()
+	portPath := d.ports.visible[path]
+	d.ports.mu.Unlock()
+	allowed := growthPath || worktreePath || aiPath || xcodePath || hiddenPath || residualPath || idePath || toolchainPath || appCachePath || installerPath || archivePath || agentPath || portPath || d.volumeAllowed(path) || contains(d.projects.root.current(), path) || contains(d.choice.current(), path) || contains(d.largeChoice.current(), path) || contains(d.duplicateChoice.current(), path)
 	if !allowed {
 		for _, loc := range d.Locations() {
 			if contains(loc.Path, path) {

@@ -53,7 +53,7 @@ brew install --cask zkevindev/diskkite/diskkite
 
 ### 1. Space Checkup, Menu Bar & Daily Guard
 
-- **One-Click Space Checkup & Presets**: Parallel read-only scan across 12 storage categories, built-in & custom cleanup presets, lifetime reclaimed **Cleanup Ledger**, and sanitized Markdown / JSON report export.
+- **One-Click Space Checkup & Batch Presets**: Parallel read-only scan across 12 storage categories, built-in & custom cleanup presets with **one-click batch review & Trash cleanup**, lifetime reclaimed **Cleanup Ledger**, and sanitized Markdown / JSON report export.
 - **Multi-Volume & Per-App Analysis**: Switch between built-in and external drives from the sidebar; inspect via List, Treemap, and File Type ring views; break down macOS apps by bundle, data, shared containers, and logs with safe uninstall.
 - **System Status & Safe Maintenance**: Real-time read-only CPU load, memory pressure, battery health/cycles, and user `LaunchAgents`; safe Quick Look cache refresh plus copyable admin maintenance commands.
 - **Menu Bar Companion & Scheduled Guard (macOS)**: Live free-space indicator in the menu bar with external volume stats and quick-jump shortcuts (optional close-to-tray); optional `LaunchAgent` daily/weekly snapshots with low-disk and growth-spike alerts.
@@ -74,7 +74,7 @@ Switch across four organized tool groups under **Deep Analysis → All tools**, 
 
 ### 3. Port Management & Everyday Cleanup
 
-- **Local Port Manager**: Search TCP listeners and UDP bindings by port (e.g. `:8080`), name, PID, or address; check process start time and live uptime; review executable path and all owned ports before confirming process exit (protected and unverified processes remain read-only).
+- **Local Port Manager**: Search TCP listeners and UDP bindings by port (e.g. `:8080`), name, command, working directory, PID, or address; inspect redacted command lines, reveal project folders in Finder/Explorer, open local HTTP ports directly in the browser, and review full context before confirming process exit (protected and unverified processes remain read-only).
 - **Duplicates & APFS Lossless Dedup**: Exact size + SHA-256 duplicate finder with `Space` Quick Look preview; macOS APFS volumes support Copy-on-Write **lossless deduplication** (`clonefile`)—keeping every path intact while freeing duplicate blocks.
 - **Large Files, Installers, Archives & Leftovers**: Filter aged large files, leftover `.dmg`/`.pkg`/`.iso`/`.xip` installers (mounted images protected), redundant `.zip`/`.tar.gz`/`.7z` archives with sibling extracted folders, read-only VM disk inspection (`.vmdk`/`.qcow2`/`.vhdx`/`.pvm`/`.utm`), and suspected 30-day-idle app leftovers.
 - **Browsers, Messengers & iCloud**: Clean browser/messenger caches and crash logs (chat databases protected); evict macOS iCloud Drive local copies (`brctl evict`) without deleting cloud files.

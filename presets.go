@@ -36,8 +36,6 @@ type PresetReport struct {
 	Categories      []CheckupCategory `json:"categories"`
 }
 
-var validPresetKeys = []string{"safe", "idecaches", "toolchains", "installers", "archives", "aimodels", "docker", "xcode", "appcaches", "residuals"}
-
 func builtInPresets() []CleanupPreset {
 	return []CleanupPreset{
 		{
@@ -146,7 +144,7 @@ func (d *Disk) SavePreset(name, desc string, keys []string) ([]CleanupPreset, er
 	}
 	var cleanKeys []string
 	for _, k := range keys {
-		if slices.Contains(validPresetKeys, k) && !slices.Contains(cleanKeys, k) {
+		if validPresetKey(k) && !slices.Contains(cleanKeys, k) {
 			cleanKeys = append(cleanKeys, k)
 		}
 	}

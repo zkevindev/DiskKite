@@ -873,92 +873,6 @@ async function switchView(next) {
 }
 
 const checkupIcons = {safe:"i-check", docker:"i-docker", aimodels:"i-ai", idecaches:"i-ide", toolchains:"i-cpu", appcaches:"i-globe", installers:"i-pkg", archives:"i-folder", xcode:"i-xcode", residuals:"i-warn", bin:"i-trash", hidden:"i-radar"};
-let presetsList = [];
-let activePresetID = "all";
-
-async function loadPresets() {
-  try {
-    presetsList = await call("Presets");
-  } catch { presetsList = []; }
-  renderPresetChips();
-}
-
-function renderPresetChips() {
-  const box = $("presetChips");
-  if (!box) return;
-  box.replaceChildren();
-  const makeChip = (id, label, removable = false) => {
-    const btn = element("button", "preset-chip");
-    btn.setAttribute("aria-pressed", String(activePresetID === id));
-    btn.append(document.createTextNode(label));
-    if (removable) {
-      const del = element("span", "preset-del", "✕");
-      del.title = tr("删除自定义方案", "Delete preset");
-      del.onclick = async e => {
-        e.stopPropagation();
-        try {
-          presetsList = await call("DeletePreset", id);
-          if (activePresetID === id) activePresetID = "all";
-          renderPresetChips();
-          if (checkupReport) renderCheckup(checkupReport);
-        } catch (err) { showError(err); }
-      };
-      btn.append(del);
-    }
-    btn.onclick = () => {
-      activePresetID = id;
-      renderPresetChips();
-      if (checkupReport) renderCheckup(checkupReport);
-    };
-    box.append(btn);
-  };
-  makeChip("all", tr("全部项目", "All Categories"));
-  for (const p of presetsList) {
-    makeChip(p.id, isEn() && p.nameEn ? p.nameEn : p.name, !p.builtIn);
-  }
-}
-
-$("addPresetBtn").onclick = () => {
-  $("presetNameInput").value = "";
-  const grid = $("presetChecks");
-  grid.replaceChildren();
-  const options = [
-    ["safe", tr("开发工具缓存", "Developer Caches")],
-    ["idecaches", tr("IDE 与测试工具", "IDE & Test Tools")],
-    ["toolchains", tr("历史工具链版本", "Runtime Toolchains")],
-    ["installers", tr("遗留安装包", "Leftover Installers")],
-    ["archives", tr("已解压压缩包与镜像", "Unpacked Archives & VMs")],
-    ["aimodels", tr("AI 模型与本地 Agent", "AI Models & Agents")],
-    ["docker", tr("容器与镜像", "Containers & Images")],
-    ["appcaches", tr("浏览器与通讯缓存", "Browser & Messengers")],
-    ["xcode", tr("Xcode 开发占用", "Xcode Storage")],
-    ["residuals", tr("疑似卸载残留", "Suspected Leftovers")]
-  ];
-  for (const [key, label] of options) {
-    const lbl = element("label");
-    const chk = element("input");
-    chk.type = "checkbox";
-    chk.value = key;
-    chk.checked = ["safe", "idecaches", "installers", "archives"].includes(key);
-    lbl.append(chk, document.createTextNode(label));
-    grid.append(lbl);
-  }
-  $("presetDialog").showModal();
-  $("presetNameInput").focus();
-};
-
-$("savePresetBtn").onclick = async () => {
-  const name = $("presetNameInput").value.trim();
-  const keys = Array.from($("presetChecks").querySelectorAll("input:checked"), i => i.value);
-  if (!name || !keys.length) return;
-  try {
-    presetsList = await call("SavePreset", name, "", keys);
-    activePresetID = presetsList[presetsList.length - 1]?.id || "all";
-    $("presetDialog").close();
-    renderPresetChips();
-    if (checkupReport) renderCheckup(checkupReport);
-  } catch (err) { showError(err); }
-};
 
 function renderCheckup(data) {
   checkupReport = data;
@@ -975,6 +889,9 @@ function renderCheckup(data) {
   $("checkupActionableSub").textContent = preset
     ? tr("方案「" + preset.name + "」命中 " + activeCount + " 类", "Preset matched " + activeCount + " categories")
     : (activeCount ? tr(activeCount + " 类项目有可核对空间", activeCount + " categories with reviewable space") : tr("各类可清理项目已较为整洁", "All reclaimable categories look clean"));
+  if ($("reviewPresetBtn")) {
+    $("reviewPresetBtn").disabled = busy || shownActionable <= 0;
+  }
 
   const [hNum, hUnit] = format(data.hiddenBytes).split(" ");
   $("checkupHidden").textContent = hNum;

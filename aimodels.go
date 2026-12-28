@@ -902,16 +902,18 @@ func (d *Disk) TrashAIModels(ctx context.Context, ids []string) (ProjectResult, 
 		chosen = append(chosen, ticket)
 		display = append(display, ticket.item)
 	}
-	confirm := s.confirm
-	if confirm == nil {
-		confirm = confirmAIModels
-	}
-	ok, err := confirm(ctx, display)
-	if err != nil {
-		return out, err
-	}
-	if !ok {
-		return ProjectResult{Cancelled: true}, nil
+	if !isPresetApproved(ctx) {
+		confirm := s.confirm
+		if confirm == nil {
+			confirm = confirmAIModels
+		}
+		ok, err := confirm(ctx, display)
+		if err != nil {
+			return out, err
+		}
+		if !ok {
+			return ProjectResult{Cancelled: true}, nil
+		}
 	}
 	s.tickets = nil
 	if !d.moving.CompareAndSwap(false, true) {
