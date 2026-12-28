@@ -31,7 +31,7 @@ DiskKite 是一款面向日常用户与开发者的跨平台磁盘分析与安�
 
 ## 下载安装
 
-前往 [GitHub Releases](https://github.com/zkevindev/DiskKite/releases/latest) 获取最新版，或直接下载 **v1.25.1**（独立运行，无需 Go / Xcode / Node.js）：
+前往 [GitHub Releases](https://github.com/zkevindev/DiskKite/releases/latest) 获取最新版，或直接下载 **v1.26.0**（独立运行，无需 Go / Xcode / Node.js）：
 
 ```sh
 # macOS (Homebrew Cask)
@@ -194,10 +194,10 @@ DiskKite --warn-below-gib 20 --pretty
 - [从源码构建](docs/development.md) — Go / MyGo 开发环境、测试与发行打包
 - [反馈与建议](https://github.com/zkevindev/DiskKite/issues) — 欢迎提交 Bug 报告或功能建议（公开截图前请注意遮挡隐私路径）
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.26.0/DiskKite-1.26.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.26.0/DiskKite-1.26.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.26.0/DiskKite-1.26.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.26.0/DiskKite-1.26.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.26.0/DiskKite-1.26.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.26.0/DiskKite-1.26.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.26.0/SHA256SUMS.txt
