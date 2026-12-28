@@ -96,6 +96,22 @@ func linuxAddress(raw string) (string, int) {
 	return ip.String(), int(port)
 }
 
+func linuxPortContext(pid int) (string, string) {
+	dir := "/proc/" + strconv.Itoa(pid)
+	cwd, _ := os.Readlink(dir + "/cwd")
+	var cmd string
+	if raw, err := os.ReadFile(dir + "/cmdline"); err == nil && len(raw) > 0 {
+		var parts []string
+		for part := range strings.SplitSeq(string(raw), "\x00") {
+			if part != "" {
+				parts = append(parts, part)
+			}
+		}
+		cmd = strings.Join(parts, " ")
+	}
+	return cwd, cmd
+}
+
 func localPorts(ctx context.Context) ([]PortRow, error) {
 	sockets := map[string]PortRow{}
 	for _, table := range []string{"tcp", "tcp6", "udp", "udp6"} {
@@ -135,6 +151,7 @@ func localPorts(ctx context.Context) ([]PortRow, error) {
 		fdPath := filepath.Join("/proc", d.Name(), "fd")
 		fds, _ := os.ReadDir(fdPath)
 		var owner portOwner
+		var cwd, cmd string
 		for _, fd := range fds {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
@@ -146,8 +163,9 @@ func localPorts(ctx context.Context) ([]PortRow, error) {
 			}
 			if owner.pid == 0 {
 				owner = linuxOwner(pid)
+				cwd, cmd = linuxPortContext(pid)
 			}
-			r.PID, r.owner = pid, owner
+			r.PID, r.owner, r.CWD, r.Command = pid, owner, cwd, cmd
 			rows = append(rows, r)
 			found[key] = true
 		}

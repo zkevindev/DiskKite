@@ -93,6 +93,7 @@
       <div class="preset-bar" id="presetBar">
         <span class="preset-label">快捷方案</span>
         <div id="presetChips" class="preset-chips"></div>
+        <button id="reviewPresetBtn" class="subtle preset-review-btn" disabled>一键聚合核对…</button>
         <button id="addPresetBtn" class="subtle preset-add">+ 自定义方案…</button>
       </div>
       <div class="scroll" id="checkupBody">
@@ -115,7 +116,7 @@
           <button data-protocol="TCP" aria-pressed="false">TCP</button>
           <button data-protocol="UDP" aria-pressed="false">UDP</button>
         </div>
-        <label class="portQuery"><i class="i-search"></i><input type="search" id="portSearch" placeholder="端口、进程、PID 或地址" aria-label="Port / PID / IP"></label>
+        <label class="portQuery"><i class="i-search"></i><input type="search" id="portSearch" placeholder="端口、进程、命令、目录、PID 或地址" aria-label="Port / Command / Folder / PID / IP"></label>
       </div>
       <div role="status" id="portResult" hidden></div>
       <div class="portRow portLabels"><span id="portColumn">协议与端口</span><span id="processColumn">进程</span><span id="addressColumn">绑定地址</span><span id="portTimeColumn">已运行 / 启动时间</span><span id="actionColumn">操作</span></div>
@@ -857,6 +858,20 @@
     <form method="dialog">
       <button class="subtle">取消</button>
       <button type="button" id="savePresetBtn" class="primary">保存方案</button>
+    </form>
+  </dialog>
+  <dialog id="presetReviewDialog" aria-labelledby="presetReviewTitle">
+    <h2 id="presetReviewTitle">方案聚合核对</h2>
+    <p class="note" id="presetReviewSubtitle"></p>
+    <div class="manifest-head">
+      <label><input id="presetReviewAll" type="checkbox" checked><span id="presetReviewAllLabel">全选可清理项</span></label>
+      <strong id="presetReviewTotal" aria-live="polite"></strong>
+    </div>
+    <div id="presetReviewList" class="preset-review-list"></div>
+    <div id="presetReviewExternal" class="preset-review-ext" hidden></div>
+    <form method="dialog">
+      <button class="subtle" id="presetReviewCancel">取消</button>
+      <button type="button" id="presetReviewConfirm" class="primary" disabled>移到系统回收站…</button>
     </form>
   </dialog>
   <dialog id="updateDialog" aria-labelledby="updateDlgTitle">

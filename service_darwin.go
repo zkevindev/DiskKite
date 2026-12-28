@@ -31,6 +31,7 @@ type Disk struct {
 	archives         archiveState
 	sysHealth        sysHealthState
 	volumes          volumeState
+	presetReview     presetReviewState
 	growthPaths      map[string]bool
 	growthChoice     folderChoice
 	projects         projectState

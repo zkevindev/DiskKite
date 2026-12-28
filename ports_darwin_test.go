@@ -9,3 +9,14 @@ func TestPortLsof(t *testing.T) {
 		t.Fatal(rows)
 	}
 }
+
+func TestPortDarwinContextParsers(t *testing.T) {
+	cwds := parseLsofCWD([]byte("p108\x00fcwd\x00n/Users/dev/app\x00\np209\x00fcwd\x00n/tmp/demo\x00\n"))
+	if cwds[108] != "/Users/dev/app" || cwds[209] != "/tmp/demo" {
+		t.Fatal(cwds)
+	}
+	args := parsePSArgs([]byte("  108 /opt/homebrew/bin/node vite --port 5173\n209 python3 -m http.server 8000\n"))
+	if args[108] != "/opt/homebrew/bin/node vite --port 5173" || args[209] != "python3 -m http.server 8000" {
+		t.Fatal(args)
+	}
+}

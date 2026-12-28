@@ -15,6 +15,34 @@ import (
 	"time"
 )
 
+func TestPortCommandSanitizationAndURLs(t *testing.T) {
+	got := sanitizePortCommand("/opt/homebrew/bin/node server.js --port 3000 --token=secret123 --api-key mykey https://alice:pass123@db.local:5432/app", "")
+	want := "node server.js --port 3000 --token=*** --api-key *** https://***@db.local:5432/app"
+	if got != want {
+		t.Fatalf("sanitizePortCommand:\ngot:  %q\nwant: %q", got, want)
+	}
+	appGot := sanitizePortCommand("/Applications/Worktree Desk.app/Contents/MacOS/Worktree Desk --port 3773", "/Applications/Worktree Desk.app/Contents/MacOS/Worktree Desk")
+	if appGot != "Worktree Desk --port 3773" {
+		t.Fatalf("expected app bundle prefix shortened, got %q", appGot)
+	}
+	if sanitizePortCWD("relative/path") != "" || sanitizePortCWD("/tmp/bad\npath") != "" {
+		t.Fatal("accepted invalid cwd")
+	}
+	if localPortURL("TCP", "127.0.0.1", 5173) != "http://localhost:5173" {
+		t.Fatal("expected localhost URL for TCP 5173")
+	}
+	if localPortURL("TCP", "::1", 3000) != "http://[::1]:3000" {
+		t.Fatal("expected IPv6 loopback URL")
+	}
+	if localPortURL("UDP", "127.0.0.1", 5173) != "" || localPortURL("TCP", "127.0.0.1", 5432) != "" || localPortURL("TCP", "10.0.0.5", 8080) != "" {
+		t.Fatal("unexpected openable URL for UDP, DB port, or non-local address")
+	}
+	d := &Disk{}
+	if err := d.OpenLocalPort(8080, "127.0.0.1"); err == nil {
+		t.Fatal("expected error when opening unscanned port")
+	}
+}
+
 func TestPortTiming(t *testing.T) {
 	when := time.Date(2026, 5, 3, 9, 2, 1, 0, time.Local).UnixMilli()
 	r := PortRow{StartedAt: when}
@@ -153,6 +181,9 @@ func TestPortLocalProcess(t *testing.T) {
 		if item.Protocol == "TCP" && item.Port == tcp {
 			foundTCP = true
 			id = item.ID
+			if item.CWD == "" || !strings.Contains(item.Command, "TestPortFixture") {
+				t.Logf("note: helper context cwd=%q cmd=%q", item.CWD, item.Command)
+			}
 		}
 		if item.Protocol == "UDP" && item.Port == udp {
 			foundUDP = true

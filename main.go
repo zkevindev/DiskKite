@@ -42,6 +42,9 @@ var insightsScript string
 //go:embed web/i18n.js
 var i18nScript string
 
+//go:embed web/presets.js
+var presetsScript string
+
 //go:embed web/style.css
 var style string
 
@@ -342,7 +345,7 @@ func main() {
 			}
 		})
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
-		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript+"\n"+spaceScript+"\n"+growthScript+"\n"+i18nScript+"\n"+portsScript+"\n"+insightsScript).Replace(page)
+		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript+"\n"+spaceScript+"\n"+growthScript+"\n"+i18nScript+"\n"+presetsScript+"\n"+portsScript+"\n"+insightsScript).Replace(page)
 		win.Page().LoadHTML(html, "")
 		initTray(disk, win)
 	})

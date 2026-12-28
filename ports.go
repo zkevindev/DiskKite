@@ -28,6 +28,8 @@ type PortRow struct {
 	PID           int    `json:"pid"`
 	Process       string `json:"process"`
 	Path          string `json:"path,omitempty"`
+	CWD           string `json:"cwd,omitempty"`
+	Command       string `json:"command,omitempty"`
 	StartedAt     int64  `json:"startedAt"`
 	UptimeSeconds int64  `json:"uptimeSeconds"`
 	Protected     bool   `json:"protected"`
@@ -47,11 +49,13 @@ type portOwner struct {
 }
 
 type portState struct {
-	mu      sync.Mutex
-	tickets map[string][]PortRow
-	confirm func(context.Context, []PortRow) (bool, error)
-	scan    func(context.Context) ([]PortRow, error)
-	stop    func(portOwner) error
+	mu       sync.Mutex
+	tickets  map[string][]PortRow
+	visible  map[string]bool
+	openable map[string]string
+	confirm  func(context.Context, []PortRow) (bool, error)
+	scan     func(context.Context) ([]PortRow, error)
+	stop     func(portOwner) error
 }
 
 var errPortChanged = errors.New("监听端口或进程身份已变化，请刷新后重试")
@@ -91,6 +95,148 @@ func (r PortRow) endpoint() string {
 	return fmt.Sprintf("%s %s", r.Protocol, net.JoinHostPort(r.Address, strconv.Itoa(r.Port)))
 }
 
+func samePortIdentity(a, b PortRow) bool {
+	return a.Protocol == b.Protocol &&
+		a.Address == b.Address &&
+		a.Port == b.Port &&
+		a.PID == b.PID &&
+		a.owner == b.owner
+}
+
+func samePortSet(a, b []PortRow) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if !samePortIdentity(a[i], b[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func isSecretFlagKey(key string) bool {
+	k := strings.ToLower(strings.TrimLeft(key, "-"))
+	if k == "" {
+		return false
+	}
+	for _, word := range []string{"password", "passwd", "secret", "token", "apikey", "api-key", "api_key", "access-key", "access_key", "private-key", "private_key", "credential", "bearer", "auth-key", "auth_key", "authorization"} {
+		if strings.Contains(k, word) {
+			return true
+		}
+	}
+	return false
+}
+
+func redactURLCredentials(tok string) string {
+	idx := strings.Index(tok, "://")
+	if idx < 0 {
+		return tok
+	}
+	rest := tok[idx+3:]
+	at := strings.IndexByte(rest, '@')
+	if at <= 0 {
+		return tok
+	}
+	slash := strings.IndexAny(rest, "/?#")
+	if slash >= 0 && slash < at {
+		return tok
+	}
+	return tok[:idx+3] + "***@" + rest[at+1:]
+}
+
+func sanitizePortCommand(raw, exePath string) string {
+	cleaned := strings.Map(func(c rune) rune {
+		if unicode.IsControl(c) {
+			return ' '
+		}
+		return c
+	}, raw)
+	cleaned = strings.TrimSpace(cleaned)
+	if cleaned == "" {
+		return ""
+	}
+	// Replace exact executable prefix (including macOS .app paths with spaces) before splitting.
+	var prefixBase string
+	if exePath != "" && strings.HasPrefix(cleaned, exePath) {
+		rest := cleaned[len(exePath):]
+		if rest == "" || rest[0] == ' ' || rest[0] == '\t' {
+			if base := filepath.Base(exePath); base != "" && base != "." && base != string(filepath.Separator) {
+				prefixBase = base
+				cleaned = strings.TrimSpace(rest)
+			}
+		}
+	}
+	fields := strings.Fields(cleaned)
+	if prefixBase != "" {
+		fields = append([]string{prefixBase}, fields...)
+	}
+	if len(fields) == 0 {
+		return ""
+	}
+	// Shorten leading absolute executable path to basename for readability.
+	if prefixBase == "" && filepath.IsAbs(fields[0]) {
+		if base := filepath.Base(fields[0]); base != "" && base != "." && base != string(filepath.Separator) {
+			fields[0] = base
+		}
+	}
+	out := make([]string, 0, len(fields))
+	redactNext := false
+	for _, tok := range fields {
+		if redactNext {
+			redactNext = false
+			if !strings.HasPrefix(tok, "-") {
+				out = append(out, "***")
+				continue
+			}
+		}
+		if eq := strings.IndexByte(tok, '='); eq > 0 {
+			key := tok[:eq]
+			if isSecretFlagKey(key) {
+				out = append(out, key+"=***")
+				continue
+			}
+		} else if strings.HasPrefix(tok, "-") && isSecretFlagKey(tok) {
+			out = append(out, tok)
+			redactNext = true
+			continue
+		}
+		out = append(out, redactURLCredentials(tok))
+	}
+	res := strings.Join(out, " ")
+	runes := []rune(res)
+	if len(runes) > 220 {
+		return string(runes[:219]) + "…"
+	}
+	return res
+}
+
+func sanitizePortCWD(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || strings.IndexFunc(raw, unicode.IsControl) >= 0 || !filepath.IsAbs(raw) {
+		return ""
+	}
+	return filepath.Clean(raw)
+}
+
+func localPortURL(protocol, address string, port int) string {
+	if protocol != "TCP" || port <= 0 || port > 65535 {
+		return ""
+	}
+	switch port {
+	case 22, 53, 1433, 1521, 3306, 5432, 5672, 6379, 9092, 11211, 27017:
+		return ""
+	}
+	switch strings.ToLower(strings.TrimSpace(address)) {
+	case "127.0.0.1", "0.0.0.0", "::", "localhost":
+		return fmt.Sprintf("http://localhost:%d", port)
+	case "::1":
+		return fmt.Sprintf("http://[::1]:%d", port)
+	default:
+		return ""
+	}
+}
+
 // Never accept a PID or command line from the web view. Bind the confirmation
 // to the complete visible set of listeners of a single process.
 func (s *portState) snapshot(ctx context.Context) ([]PortRow, error) {
@@ -126,6 +272,8 @@ func (s *portState) snapshot(ctx context.Context) ([]PortRow, error) {
 		r.UptimeSeconds = 0
 		r.StartedAt = max(0, r.owner.start/int64(time.Millisecond))
 		r.Path = r.owner.path
+		r.CWD = sanitizePortCWD(r.CWD)
+		r.Command = sanitizePortCommand(r.Command, r.Path)
 		if r.Path != "" {
 			r.Process = filepath.Base(r.Path)
 		}
@@ -143,13 +291,15 @@ func (s *portState) snapshot(ctx context.Context) ([]PortRow, error) {
 	if items == nil {
 		items = []PortRow{}
 	}
-	return slices.Compact(items), nil
+	return slices.CompactFunc(items, samePortIdentity), nil
 }
 
 func (s *portState) report(ctx context.Context, interactive bool) (PortReport, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.tickets = nil
+	s.visible = nil
+	s.openable = nil
 	rows, err := s.snapshot(ctx)
 	if err != nil {
 		return PortReport{}, err
@@ -157,8 +307,16 @@ func (s *portState) report(ctx context.Context, interactive bool) (PortReport, e
 	rows = slices.Clone(rows)
 	if interactive {
 		s.tickets = map[string][]PortRow{}
+		s.visible = map[string]bool{}
+		s.openable = map[string]string{}
 		ids := map[int]string{}
 		for i, r := range rows {
+			if r.CWD != "" {
+				s.visible[r.CWD] = true
+			}
+			if u := localPortURL(r.Protocol, r.Address, r.Port); u != "" {
+				s.openable[r.Address+":"+strconv.Itoa(r.Port)] = u
+			}
 			if r.Protected {
 				continue
 			}
@@ -180,6 +338,16 @@ func (s *portState) report(ctx context.Context, interactive bool) (PortReport, e
 
 func (d *Disk) ListeningPorts(ctx context.Context) (PortReport, error) {
 	return d.ports.report(ctx, true)
+}
+
+func (d *Disk) OpenLocalPort(port int, address string) error {
+	d.ports.mu.Lock()
+	u := d.ports.openable[address+":"+strconv.Itoa(port)]
+	d.ports.mu.Unlock()
+	if u == "" || (!strings.HasPrefix(u, "http://localhost:") && !strings.HasPrefix(u, "http://[::1]:")) {
+		return errors.New("仅支持在浏览器中打开当前已扫描的本机 TCP 端口")
+	}
+	return mygo.Shell.OpenExternal(u)
 }
 
 func (d *Disk) confirmPort(ctx context.Context, rows []PortRow) (bool, error) {
@@ -209,8 +377,25 @@ func (d *Disk) confirmPort(ctx context.Context, rows []PortRow) (bool, error) {
 	if en {
 		timing = "Started " + started + " · Uptime " + elapsed
 	}
+	var detailLines []string
+	detailLines = append(detailLines, r.Path)
+	if r.CWD != "" {
+		if en {
+			detailLines = append(detailLines, "Folder: "+r.CWD)
+		} else {
+			detailLines = append(detailLines, "工作目录："+r.CWD)
+		}
+	}
+	if r.Command != "" {
+		if en {
+			detailLines = append(detailLines, "Command: "+r.Command)
+		} else {
+			detailLines = append(detailLines, "启动命令："+r.Command)
+		}
+	}
+	detailLines = append(detailLines, timing)
 	return showPortConfirmation(mygo.MessageOptions{Parent: win, Title: "DiskKite", Type: mygo.MessageWarning,
-		Message: fmt.Sprintf("%s · %s (PID %d)", label, r.Process, r.PID), Detail: r.Path + "\n" + timing + "\n\n" + strings.Join(endpoints, "\n") + "\n\n" + warning,
+		Message: fmt.Sprintf("%s · %s (PID %d)", label, r.Process, r.PID), Detail: strings.Join(detailLines, "\n") + "\n\n" + strings.Join(endpoints, "\n") + "\n\n" + warning,
 		Buttons: []string{cancel, label}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1}})
 }
 
@@ -241,7 +426,7 @@ func (d *Disk) EndListener(ctx context.Context, id string) (bool, error) {
 			current = append(current, r)
 		}
 	}
-	if !slices.Equal(wanted, current) || !wanted[0].owner.allowed() {
+	if !samePortSet(wanted, current) || !wanted[0].owner.allowed() {
 		return false, errPortChanged
 	}
 	if err = ctx.Err(); err != nil {
