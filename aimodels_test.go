@@ -203,3 +203,43 @@ func TestLocalAIAgentsScanAndSafety(t *testing.T) {
 		t.Fatal("expected update-backups trashed", err)
 	}
 }
+
+func TestAIModelsMLXAndMCPCaches(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mlxDir := filepath.Join(home, ".cache", "mlx")
+	npxDir := filepath.Join(home, ".npm", "_npx")
+	dockerModels := filepath.Join(home, ".docker", "models")
+	windsurfCascade := filepath.Join(home, ".codeium", "windsurf", "cascade")
+	for _, dir := range []string{mlxDir, npxDir, dockerModels, windsurfCascade} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "blob.bin"), make([]byte, 8192), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d := &Disk{home: home}
+	r, err := d.AIModels(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	byPath := map[string]AIModelItem{}
+	for _, it := range r.Items {
+		byPath[it.Path] = it
+	}
+	if it, ok := byPath[mlxDir]; !ok || !it.Eligible || it.Kind != "model" {
+		t.Fatalf("expected trashable MLX cache, got %+v (found=%v)", it, ok)
+	}
+	if it, ok := byPath[npxDir]; !ok || !it.Eligible || it.Kind != "agent-cache" {
+		t.Fatalf("expected trashable MCP/npx cache, got %+v (found=%v)", it, ok)
+	}
+	if it, ok := byPath[dockerModels]; !ok || it.Eligible || it.ID != "" {
+		t.Fatalf("expected read-only Docker Model Runner dir, got %+v (found=%v)", it, ok)
+	}
+	if it, ok := byPath[windsurfCascade]; !ok || it.Eligible || it.Kind != "agent-data" {
+		t.Fatalf("expected read-only Windsurf cascade dir, got %+v (found=%v)", it, ok)
+	}
+}

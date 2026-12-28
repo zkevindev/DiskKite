@@ -77,3 +77,18 @@ test("remaining map entries count and select only eligible rows after filtering"
   assert.deepEqual(filtered.members.map(item => item.advice.id), ["row-3","row-0"]);
   assert.equal(rankedEntries(items.map(item => ({...item,advice:{state:"keep"}})),"").at(-1).advice,null);
 });
+
+test("buildBreadcrumbs splits POSIX and Windows paths relative to base", () => {
+  const posix = JSON.parse(JSON.stringify(context.buildBreadcrumbs("/Users/dev/Downloads", "/Users/dev/Downloads/work/DiskKite", "/")));
+  assert.deepEqual(posix, [
+    {label: "Downloads", path: "/Users/dev/Downloads"},
+    {label: "work", path: "/Users/dev/Downloads/work"},
+    {label: "DiskKite", path: "/Users/dev/Downloads/work/DiskKite"}
+  ]);
+  const win = JSON.parse(JSON.stringify(context.buildBreadcrumbs("C:\\Users\\dev", "C:\\Users\\dev\\code\\app", "\\")));
+  assert.deepEqual(win, [
+    {label: "dev", path: "C:\\Users\\dev"},
+    {label: "code", path: "C:\\Users\\dev\\code"},
+    {label: "app", path: "C:\\Users\\dev\\code\\app"}
+  ]);
+});
