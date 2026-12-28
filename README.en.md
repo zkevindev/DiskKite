@@ -21,7 +21,7 @@ DiskKite is a cross-platform desktop disk space analyzer and safe cleanup utilit
 
 ## Download & Install
 
-Download the latest build from [GitHub Releases](https://github.com/zkevindev/DiskKite/releases/latest) (**v1.25.0**), or install on macOS via Homebrew:
+Download the latest build from [GitHub Releases](https://github.com/zkevindev/DiskKite/releases/latest) (**v1.25.1**), or install on macOS via Homebrew:
 
 ```sh
 brew tap zkevindev/diskkite https://github.com/zkevindev/DiskKite
@@ -47,7 +47,7 @@ Open **Ports** and enter `:8080` to find a TCP listener or UDP binding. Search b
 ## Highlights
 
 - **Menu Bar Companion & Verified Updates**: Live free-space indicator in the macOS menu bar with quick-jump shortcuts to core views; in-app release notes modal with automatic SHA-256 checksum verification against `SHA256SUMS.txt`.
-- **Cleanup Presets & Grouped Deep Analysis**: Built-in and custom cleanup presets on Space Checkup; grouped Deep Analysis navigation with unified live search, sort, and one-click select-all.
+- **Cleanup Presets & Grouped Deep Analysis**: Built-in and custom cleanup presets on Space Checkup; open **Deep Analysis → All tools** to switch between four groups. Only the current group’s tabs stay visible. Selecting the active tab preserves filters and selections.
 - **Unpacked Archives, VM Disks & Multi-Snapshot Timeline**: Detects redundant `.zip`/`.tar.gz`/`.7z` archives with sibling extracted folders, inspects VM disk images read-only (`.vmdk`/`.qcow2`/`.vhdx`/`.pvm`/`.utm`), and compares any two historical directory snapshots to pinpoint growth spikes.
 - **One-Click Space Checkup, Cleanup Ledger & Report Export**: Parallel read-only summary across 12 storage categories with lifetime reclaimed ledger (`~/.diskkite/ledger.jsonl`) and sanitized Markdown / JSON report export.
 - **System Status, Safe Maintenance & LaunchAgent Guard**: Real-time read-only CPU, memory pressure, disk, battery health, and user `LaunchAgents` inspection; safe Quick Look cache refresh plus copyable admin commands; optional macOS LaunchAgent scheduled snapshots with low-disk and growth-spike alerts.
@@ -77,10 +77,10 @@ Open **Ports** and enter `:8080` to find a TCP listener or UDP binding. Search b
 
 All scanning, hashing, and cleanup verification run locally. The only optional network request is checking GitHub Releases for a newer version, which can be disabled in **Settings → Privacy & Network** for 100% offline use. Preferences and baselines live in `~/.diskkite/` and `~/.diskkite-recovery/`.
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/SHA256SUMS.txt

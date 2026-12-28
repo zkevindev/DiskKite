@@ -44,7 +44,7 @@
     <div class="privacy">
       <span><i class="i-lock"></i>仅在本机处理</span>
       <div class="privacy-actions">
-        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.25.0</button>
+        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.25.1</button>
         <button id="settingsBtn" class="settings-trigger" aria-pressed="false" title="偏好设置" aria-label="偏好设置"><i class="i-settings"></i></button>
       </div>
     </div>
@@ -400,7 +400,7 @@
           <div class="settings-card">
             <div class="setting-row">
               <div class="setting-info">
-                <strong id="setAboutVersion">DiskKite v1.25.0</strong>
+                <strong id="setAboutVersion">DiskKite v1.25.1</strong>
                 <span class="note" id="setUpdateStatus">本机分析 · 无需登录 · 无需 API 密钥</span>
               </div>
               <div class="setting-actions">
@@ -421,27 +421,40 @@
       </footer>
     </section>
     <section id="insightsView" hidden>
-      <div class="insight-tabs">
-        <div id="insightModes" role="group" aria-label="分析内容">
-          <span class="tab-group-label">文件</span>
-          <button id="duplicates" aria-pressed="true">重复文件</button>
-          <button id="installers" aria-pressed="false">安装包</button>
-          <button id="archives" aria-pressed="false">压缩包与镜像</button>
-          <button id="residuals" aria-pressed="false">疑似残留</button>
-          <span class="tab-group-sep" aria-hidden="true"></span>
-          <span class="tab-group-label">开发与 AI</span>
-          <button id="projects" aria-pressed="false">项目清理</button>
-          <button id="worktrees" aria-pressed="false">Git 工作树</button>
-          <button id="aimodels" aria-pressed="false">AI 与 Agent</button>
-          <button id="docker" aria-pressed="false">容器镜像</button>
-          <button id="idecaches" aria-pressed="false">IDE 与测试</button>
-          <button id="toolchains" aria-pressed="false">工具链</button>
-          <button id="xcode" aria-pressed="false" hidden>Xcode</button>
-          <span class="tab-group-sep" aria-hidden="true"></span>
-          <span class="tab-group-label">系统与趋势</span>
-          <button id="appcaches" aria-pressed="false">浏览器与通讯</button>
-          <button id="history" aria-pressed="false">空间趋势</button>
+      <div class="insight-nav">
+        <div id="insightPicker">
+          <button id="insightToggle" aria-controls="insightCatalog" aria-expanded="false">
+            <i class="i-grid"></i><span id="insightAllLabel">全部分析</span><i class="i-chevron"></i>
+          </button>
+          <div id="insightCatalog" role="group" aria-labelledby="insightAllLabel" hidden>
+            <div role="group" aria-labelledby="insightGroup0">
+              <div class="insight-group-name"><i class="i-folder"></i><span id="insightGroup0">文件整理</span></div>
+              <button id="duplicates" aria-pressed="true">重复文件</button>
+              <button id="installers" aria-pressed="false">安装包</button>
+              <button id="archives" aria-pressed="false">压缩包与镜像</button>
+              <button id="residuals" aria-pressed="false">疑似残留</button>
+            </div>
+            <div role="group" aria-labelledby="insightGroup1">
+              <div class="insight-group-name"><i class="i-ide"></i><span id="insightGroup1">开发项目</span></div>
+              <button id="projects" aria-pressed="false">项目清理</button>
+              <button id="worktrees" aria-pressed="false">Git 工作树</button>
+              <button id="idecaches" aria-pressed="false">IDE 与测试</button>
+              <button id="xcode" aria-pressed="false" hidden>Xcode</button>
+            </div>
+            <div role="group" aria-labelledby="insightGroup2">
+              <div class="insight-group-name"><i class="i-ai"></i><span id="insightGroup2">AI 与运行环境</span></div>
+              <button id="aimodels" aria-pressed="false">AI 与 Agent</button>
+              <button id="docker" aria-pressed="false">容器镜像</button>
+              <button id="toolchains" aria-pressed="false">工具链</button>
+            </div>
+            <div role="group" aria-labelledby="insightGroup3">
+              <div class="insight-group-name"><i class="i-pulse"></i><span id="insightGroup3">系统与趋势</span></div>
+              <button id="appcaches" aria-pressed="false">浏览器与通讯</button>
+              <button id="history" aria-pressed="false">空间趋势</button>
+            </div>
+          </div>
         </div>
+        <div id="insightModes" role="group"></div>
       </div>
       <div class="scope">
         <select id="duplicateMinimum" aria-label="查重最低文件大小">
@@ -492,21 +505,21 @@
         <button id="recordSpace" class="primary" hidden>记录当前容量</button>
         <button id="takeTimelineBtn" class="primary" hidden>记录目录快照</button>
         <button id="growthAction" class="primary" hidden>记录基准…</button>
+        <div id="insightFilterBar" class="insight-filter-bar" hidden>
+          <div class="search"><i class="i-search"></i><input id="insightSearch" type="search" placeholder="筛选结果" aria-label="按名称、路径或标签筛选"></div>
+          <select id="insightSort" aria-label="排序方式">
+            <option value="bytes">按大小降序</option>
+            <option value="time">按最近修改</option>
+            <option value="name">按名称</option>
+          </select>
+          <button id="insightSelectAll" class="subtle" hidden>全选可核对项</button>
+        </div>
       </div>
       <div id="timelineBar" class="timeline-bar" hidden>
         <label>基准快照 <select id="timelineFrom"></select></label>
         <span>→</span>
         <label>对比快照 <select id="timelineTo"></select></label>
         <span id="timelineSummary" class="note"></span>
-      </div>
-      <div id="insightFilterBar" class="insight-filter-bar" hidden>
-        <div class="search"><i class="i-search"></i><input id="insightSearch" type="search" placeholder="筛选名称、路径或标签…" aria-label="筛选结果"></div>
-        <select id="insightSort" aria-label="排序方式">
-          <option value="bytes">按大小降序</option>
-          <option value="time">按最近修改</option>
-          <option value="name">按名称</option>
-        </select>
-        <button id="insightSelectAll" class="subtle">全选可核对项</button>
       </div>
       <div class="where" id="insightScope"></div>
       <div id="growthBar" hidden>

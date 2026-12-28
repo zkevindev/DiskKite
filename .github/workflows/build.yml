@@ -28,7 +28,7 @@ jobs:
       - run: node --check web/app.js
       - run: node --check web/files.js
       - run: node --check web/space.js
-      - run: node --test web/space.test.cjs web/files.test.cjs web/growth.test.cjs web/ports.test.cjs
+      - run: node --test web/space.test.cjs web/files.test.cjs web/growth.test.cjs web/ports.test.cjs web/insights.test.cjs
       - run: node --check web/growth.js
       - run: node --check web/i18n.js
       - run: node --check web/ports.js

@@ -816,6 +816,7 @@ async function switchView(next) {
   if (busy || view === next) return;
   if (typeof stopHealthTimer === "function") stopHealthTimer();
   if (view === "ports") stopPortClock();
+  if (view === "insights") toggleInsightCatalog(false);
   view = next;
   $("excludeButton").hidden = next !== "large";
   resetCopies();
@@ -1045,9 +1046,7 @@ function renderCheckup(data) {
 async function jumpFromCheckup(cat) {
   if (busy) return;
   if (cat.targetView === "insights") {
-    if (cat.targetMode) insightMode = cat.targetMode;
-    if (cat.targetSub && $("trendMode")) $("trendMode").value = cat.targetSub;
-    return switchView("insights");
+    return goToInsight(cat.targetMode || insightMode, cat.targetSub);
   }
   return switchView(cat.targetView);
 }
@@ -1671,19 +1670,19 @@ function buildPaletteEntries() {
     {title: en ? "Safe Cleanup (Dev Caches)" : "安全清理 · 开发工具缓存", hint: "Go / npm / pnpm / Bun / uv / Cargo", run: () => switchView("safe")},
     {title: en ? "Tool Caches" : cacheTitle(), hint: "Direct / Read-only", run: () => switchView("cleanup")},
     {title: en ? "Recovery Zone" : "回收区", hint: "Batch Restore", run: () => switchView("bin")},
-    {title: en ? "Deep Analysis → Duplicates" : "深度分析 → 重复文件", hint: "SHA-256 & APFS Dedup", run: () => { insightMode = "duplicates"; return switchView("insights"); }},
-    {title: en ? "Deep Analysis → Projects" : "深度分析 → 项目清理", hint: "node_modules / .next / target / Pods", run: () => { insightMode = "projects"; return switchView("insights"); }},
-    {title: en ? "Deep Analysis → Git Worktrees" : "深度分析 → Git 工作树", hint: "Repo & Workspace", run: () => { insightMode = "worktrees"; return switchView("insights"); }},
-    {title: en ? "Deep Analysis → AI Models & Agents" : "深度分析 → AI 模型与本地 Agent", hint: "Ollama / HF / Codex / Claude / Cursor / OpenCode / Worktree Desk", run: () => { insightMode = "aimodels"; return switchView("insights"); }},
-    {title: en ? "Deep Analysis → Containers" : "深度分析 → 容器镜像", hint: "OrbStack / Docker / Colima / Podman", run: () => { insightMode = "docker"; return switchView("insights"); }},
-    {title: en ? "Deep Analysis → IDE & Test Tools" : "深度分析 → IDE 与测试工具缓存", hint: "JetBrains / Playwright / VS Code / Gradle / Android", run: () => { insightMode = "idecaches"; return switchView("insights"); }},
-    {title: en ? "Deep Analysis → Runtime Toolchains" : "深度分析 → 工具链历史版本", hint: "nvm / fnm / pyenv / uv / rustup / Go / Homebrew", run: () => { insightMode = "toolchains"; return switchView("insights"); }},
-    {title: en ? "Deep Analysis → Browser, Messenger & iCloud" : "深度分析 → 浏览器、通讯与 iCloud 缓存", hint: "Chrome / Arc / WeChat / Slack / Logs / iCloud", run: () => { insightMode = "appcaches"; return switchView("insights"); }},
-    {title: en ? "Deep Analysis → Leftover Installers" : "深度分析 → 遗留安装包", hint: ".dmg / .pkg / .iso / .xip", run: () => { insightMode = "installers"; return switchView("insights"); }},
-    {title: en ? "Deep Analysis → Unpacked Archives & VMs" : "深度分析 → 已解压压缩包与虚拟磁盘", hint: ".zip / .tar.gz / .vmdk / .qcow2", run: () => { insightMode = "archives"; return switchView("insights"); }},
-    {title: en ? "Deep Analysis → Multi-Snapshot Timeline" : "深度分析 → 多快照时间轴对比", hint: "Compare any 2 snapshots", run: () => { insightMode = "history"; $("trendMode").value = "timeline"; return switchView("insights"); }},
-    {title: en ? "Deep Analysis → Leftovers" : "深度分析 → 疑似残留", hint: "Uninstalled Apps", run: () => { insightMode = "residuals"; return switchView("insights"); }},
-    {title: en ? "Deep Analysis → Space Trends" : "深度分析 → 空间趋势", hint: "Growth & History", run: () => { insightMode = "history"; return switchView("insights"); }},
+    {title: en ? "Deep Analysis → Duplicates" : "深度分析 → 重复文件", hint: "SHA-256 & APFS Dedup", run: () => goToInsight("duplicates")},
+    {title: en ? "Deep Analysis → Projects" : "深度分析 → 项目清理", hint: "node_modules / .next / target / Pods", run: () => goToInsight("projects")},
+    {title: en ? "Deep Analysis → Git Worktrees" : "深度分析 → Git 工作树", hint: "Repo & Workspace", run: () => goToInsight("worktrees")},
+    {title: en ? "Deep Analysis → AI Models & Agents" : "深度分析 → AI 模型与本地 Agent", hint: "Ollama / HF / Codex / Claude / Cursor / OpenCode / Worktree Desk", run: () => goToInsight("aimodels")},
+    {title: en ? "Deep Analysis → Containers" : "深度分析 → 容器镜像", hint: "OrbStack / Docker / Colima / Podman", run: () => goToInsight("docker")},
+    {title: en ? "Deep Analysis → IDE & Test Tools" : "深度分析 → IDE 与测试工具缓存", hint: "JetBrains / Playwright / VS Code / Gradle / Android", run: () => goToInsight("idecaches")},
+    {title: en ? "Deep Analysis → Runtime Toolchains" : "深度分析 → 工具链历史版本", hint: "nvm / fnm / pyenv / uv / rustup / Go / Homebrew", run: () => goToInsight("toolchains")},
+    {title: en ? "Deep Analysis → Browser, Messenger & iCloud" : "深度分析 → 浏览器、通讯与 iCloud 缓存", hint: "Chrome / Arc / WeChat / Slack / Logs / iCloud", run: () => goToInsight("appcaches")},
+    {title: en ? "Deep Analysis → Leftover Installers" : "深度分析 → 遗留安装包", hint: ".dmg / .pkg / .iso / .xip", run: () => goToInsight("installers")},
+    {title: en ? "Deep Analysis → Unpacked Archives & VMs" : "深度分析 → 已解压压缩包与虚拟磁盘", hint: ".zip / .tar.gz / .vmdk / .qcow2", run: () => goToInsight("archives")},
+    {title: en ? "Deep Analysis → Multi-Snapshot Timeline" : "深度分析 → 多快照时间轴对比", hint: "Compare any 2 snapshots", run: () => goToInsight("history", "timeline")},
+    {title: en ? "Deep Analysis → Leftovers" : "深度分析 → 疑似残留", hint: "Uninstalled Apps", run: () => goToInsight("residuals")},
+    {title: en ? "Deep Analysis → Space Trends" : "深度分析 → 空间趋势", hint: "Growth & History", run: () => goToInsight("history")},
     {title: en ? "Cleanup History Ledger" : "查看清理历史账单", hint: "Lifetime Reclaimed", run: () => openLedgerDialog()},
     {title: en ? "Settings" : "偏好设置", hint: "⌘,", run: () => switchView("settings")},
     {title: en ? "Export Checkup Report (Markdown)" : "导出空间体检报告 (Markdown)", hint: "Sanitized", run: () => exportCheckup("markdown")},
@@ -1692,8 +1691,8 @@ function buildPaletteEntries() {
   ];
   if (mac) {
     list.splice(12, 0,
-      {title: en ? "Deep Analysis → Xcode" : "深度分析 → Xcode", hint: "DerivedData / Archives / Simulators", run: () => { insightMode = "xcode"; return switchView("insights"); }},
-      {title: en ? "Deep Analysis → APFS Hidden Space" : "深度分析 → APFS 隐形空间诊断", hint: "Purgeable / Snapshots / Backups", run: () => { insightMode = "history"; $("trendMode").value = "hidden"; return switchView("insights"); }}
+      {title: en ? "Deep Analysis → Xcode" : "深度分析 → Xcode", hint: "DerivedData / Archives / Simulators", run: () => goToInsight("xcode")},
+      {title: en ? "Deep Analysis → APFS Hidden Space" : "深度分析 → APFS 隐形空间诊断", hint: "Purgeable / Snapshots / Backups", run: () => goToInsight("history", "hidden")}
     );
   }
   for (const v of volumesList) {

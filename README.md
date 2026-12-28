@@ -27,7 +27,7 @@ DiskKite 是一款面向日常用户与开发者的跨平台桌面磁盘空间�
 
 ## 下载安装
 
-从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)，或直接下载 **v1.25.0**。安装发行包无需 Go、Xcode 或 Node.js。
+从 [GitHub Releases 下载最新版](https://github.com/zkevindev/DiskKite/releases/latest)，或直接下载 **v1.25.1**。安装发行包无需 Go、Xcode 或 Node.js。
 
 macOS 也支持通过 Homebrew Cask 安装与升级：
 
@@ -62,6 +62,10 @@ brew install --cask zkevindev/diskkite/diskkite
 | 最近哪些目录、应用或项目变大了？ | 深度分析 → 空间趋势 | 记录本地基准或容量快照，按增长/减少筛选并对比清理前后变化 |
 
 ### 开发者与本地 AI 专项
+
+打开「深度分析 → 全部分析」可在四组工具间切换。顶部只保留同组标签，再次点击当前标签会保留筛选和勾选结果。[查看分组与快捷操作](docs/guide.md#切换深度分析工具)
+
+![深度分析的全部分析菜单，展示四组工具和当前选中的 AI 与 Agent](docs/images/insight-menu.png)
 
 | 想解决的问题 | 打开哪里 | 可以做什么 |
 | --- | --- | --- |
@@ -104,7 +108,7 @@ brew install --cask zkevindev/diskkite/diskkite
 - **模型权重**：对于 Ollama，按引用计数区分共用与独占权重块及未引用孤立块，移走单个标签不会破坏其他标签。
 - **本地 Agent 安全分层**：临时目录、日志、编译缓存、历史更新备份（如 `update-backups`）与旧版 Agent 运行时可核对移入系统回收站；而对话历史（`sessions`/`projects`/`opencode.db`）、本地工作树（`worktrees`）、扩展和最新版本均保持只读锁定展示，方便看清占用而不误删。
 
-![本地 AI 模型与 Agent 界面示例，展示分类筛选、Ollama 模型、Codex 与 Worktree Desk 可清缓存，以及只读锁定的会话历史与工作树](docs/images/ai-models.png)
+![本地 AI 模型与 Agent 界面示例，展示分类筛选、Ollama 模型、Cursor 与 Codex 缓存和受保护的会话历史](docs/images/ai-models.png)
 
 确认后移入系统回收站（清空前可恢复）。[查看详情](docs/guide.md#本地-ai-模型xcode-与容器镜像)
 
@@ -204,10 +208,10 @@ Windows 和 Linux 的「空间分析」以及三平台的自选目录、外接�
 - [从源码构建](docs/development.md) · Go、MyGo、测试与发行打包
 - [反馈问题或建议](https://github.com/zkevindev/DiskKite/issues) · 请附系统、处理器架构、应用版本和复现步骤。公开截图前请遮住用户名、路径和私人文件名。
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/DiskKite-1.25.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/DiskKite-1.25.1-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.25.1/SHA256SUMS.txt

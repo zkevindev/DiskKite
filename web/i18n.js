@@ -14,6 +14,11 @@ const enTextById = {
   space: "Space Analysis",
   large: "Large Files",
   insights: "Deep Analysis",
+  insightAllLabel: "All tools",
+  insightGroup0: "Files",
+  insightGroup1: "Development",
+  insightGroup2: "AI & Runtimes",
+  insightGroup3: "System & Trends",
   caches: "Tool Caches",
   safe: "Safe Cleanup",
   bin: "Recovery Zone",
@@ -160,8 +165,6 @@ const enExactText = {
   "本地模型": "Local Models",
   "Agent 可清缓存": "Agent Caches",
   "Agent 只读数据": "Agent Data (Read-Only)",
-  "自动扫描本地模型（Ollama / HF / LM Studio / ModelScope）及本地 Agent（Codex / Claude / Cursor / OpenCode / Worktree Desk / T3 Code / Orca / Gemini 等）": "Scans local models (Ollama / HF / LM Studio / ModelScope) and local AI agents (Codex / Claude / Cursor / OpenCode / Worktree Desk / T3 Code / Orca / Gemini, etc.)",
-  "识别 Ollama / Hugging Face / LM Studio / ModelScope 等本地模型，以及 Codex / Claude Code / Cursor Agent / OpenCode / Worktree Desk / T3 Code / Orca / Gemini / Trae 等本地 Agent 缓存与只读数据。会话历史与工作树自动锁定保护。": "Detects local AI models and local AI agent caches & read-only data. Chat histories, worktrees, and latest runtimes stay locked and protected.",
   "浏览器缓存": "Browsers",
   "通讯软件缓存": "Messengers",
   "日志与崩溃报告": "Logs & Crashes",
@@ -377,7 +380,7 @@ const enReasonMap = {
 const enPlaceholders = {
   portSearch: "Port, process, PID or address",
   paletteInput: "Jump to view, volume, or action… (⌘K)",
-  insightSearch: "Filter by name, path, or tag…",
+  insightSearch: "Filter",
   fileQuery: "Search files",
   query: "Filter by name",
   growthSearch: "Search apps",
@@ -568,6 +571,10 @@ function applyLanguage(lang) {
     };
     if ($("heading") && headingMap[view]) $("heading").textContent = headingMap[view];
     if (view === "settings" && $("status")) $("status").textContent = en ? "Preferences" : "本机偏好";
+    const insightFilter = $("insightSearch");
+    insightFilter.title = en ? "Filter by name, path, or tag" : "按名称、路径或标签筛选";
+    insightFilter.setAttribute("aria-label", insightFilter.title);
+    if (view === "insights") syncInsightNavigation();
     if (typeof renderPresetChips === "function") renderPresetChips();
   } finally {
     i18nApplying = false;

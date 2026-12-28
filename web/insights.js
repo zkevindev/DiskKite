@@ -1,7 +1,7 @@
 let insightMode = "duplicates";
 let duplicateRoot = "";
 let worktreeRoot = "";
-const insightModes = ["duplicates", "installers", "archives", "residuals", "projects", "worktrees", "aimodels", "docker", "idecaches", "toolchains", "xcode", "appcaches", "history"];
+const insightModes = Array.from($("insightCatalog").querySelectorAll("button"), button => button.id);
 const viewingHidden = () => insightMode === "history" && $("trendMode").value === "hidden";
 const viewingTimeline = () => insightMode === "history" && $("trendMode").value === "timeline";
 const filterableModes = new Set(["projects", "worktrees", "aimodels", "docker", "idecaches", "toolchains", "appcaches", "installers", "archives", "xcode", "residuals"]);
@@ -62,7 +62,7 @@ function applyInsightFilterAndSort() {
   const q = ($("insightSearch")?.value || "").trim().toLowerCase();
   const sortBy = $("insightSort")?.value || "bytes";
   const rows = Array.from(list.children).filter(el => el.classList.contains("row"));
-  if (!rows.length) return;
+  if (!rows.length) return syncSelectAllUI();
   const parseBytes = el => {
     if (el.dataset.sortBytes) return Number(el.dataset.sortBytes);
     const t = el.querySelector(".value")?.textContent?.trim() || "";
@@ -101,6 +101,9 @@ function tagRowSort(row, bytes, time, name) {
 }
 
 function setInsightBusy(active) {
+  if (active && !$("insightCatalog").hidden) toggleInsightCatalog(false);
+  $("insightToggle").disabled = active;
+  for (const button of $("insightModes").children) button.disabled = active;
   for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "selectAllDuplicates", "duplicateMinimum", "recordSpace", "takeTimelineBtn", "timelineFrom", "timelineTo", "chooseProjects", "projectOnly", "xcodeOnly", "dockerOnly", "ideOnly", "toolchainOnly", "aiKindGroup", "appCacheGroup", "insightSearch", "insightSort", "insightSelectAll", "insightHeaderAll"]) {
     if ($(id)) $(id).disabled = active;
   }
@@ -128,6 +131,39 @@ function setInsightBusy(active) {
   if (view === "insights" && insightMode === "duplicates" && !duplicateRoot) $("refresh").hidden = true;
 }
 
+// Use the catalog as the single source of grouping, labels and platform visibility.
+function syncInsightNavigation() {
+  const group = $(insightMode).parentElement;
+  const tabs = $("insightModes");
+  tabs.setAttribute("aria-labelledby", group.getAttribute("aria-labelledby"));
+  const buttons = Array.from(group.querySelectorAll("button:not([hidden])"), source => {
+    const tab = element("button", "", source.textContent);
+    tab.setAttribute("aria-pressed", String(source.id === insightMode));
+    tab.disabled = busy;
+    tab.onclick = () => goToInsight(source.id);
+    return tab;
+  });
+  tabs.replaceChildren(...buttons);
+  for (const id of insightModes) $(id).setAttribute("aria-pressed", String(id === insightMode));
+}
+
+function toggleInsightCatalog(show) {
+  $("insightCatalog").hidden = !show;
+  $("insightToggle").setAttribute("aria-expanded", String(show));
+  if (show) $(insightMode).focus();
+}
+
+function goToInsight(mode, trend) {
+  if (busy || !insightModes.includes(mode) || $(mode).hidden) return;
+  const alreadyOpen = view === "insights" && insightMode === mode;
+  toggleInsightCatalog(false);
+  if (alreadyOpen && (!trend || trend === $("trendMode").value)) return;
+  if (trend) $("trendMode").value = trend;
+  if (view === "insights") return openInsight(mode);
+  insightMode = mode;
+  return switchView("insights");
+}
+
 function openInsight(mode) {
   if (busy) return;
   insightMode = mode;
@@ -148,7 +184,8 @@ function openInsight(mode) {
   resetXcode();
   resetContainers();
   resetResiduals();
-  for (const id of insightModes) $(id).setAttribute("aria-pressed", String(id === mode));
+  syncInsightNavigation();
+  $("insightSelectAll").hidden = true;
   $("duplicateMinimum").hidden = $("chooseDuplicates").hidden = mode !== "duplicates";
   $("projectTools").hidden = $("chooseProjects").hidden = $("reviewProjects").hidden = mode !== "projects";
   $("chooseRepo").hidden = mode !== "worktrees";
@@ -171,7 +208,7 @@ function openInsight(mode) {
     duplicates: "优先保留无副本后缀、修改较新、路径较短的文件。macOS APFS 卷支持「APFS 无损去重」：保留所有路径，仅共享底层数据块。",
     projects: "按项目与产物的最近修改时间筛选（支持 Node / Next / Nuxt / Turbo / Python / Cargo / Gradle / Pods / SwiftPM / Flutter 等）。整目录移到系统回收站。",
     worktrees: "支持单个仓库或包含多个仓库的工作区。仅核对本地远端跟踪记录，Git 直接移除工作目录，保留分支。",
-    aimodels: "识别 Ollama / Hugging Face / LM Studio / ModelScope 等本地模型，以及 Codex / Claude Code / Cursor Agent / OpenCode / Worktree Desk / T3 Code / Orca / Gemini / Trae 等本地 Agent 缓存与只读数据。会话历史与工作树自动锁定保护。",
+    aimodels: tr("仅可核对模型和可清缓存。会话历史与工作树受保护。", "Only models and eligible caches can be reviewed. Chat history and worktrees are protected."),
     docker: "通过本机容器引擎套接字读取镜像、停止的容器与构建缓存。运行中容器与数据卷受保护，清理不经过回收站。",
     idecaches: "识别 JetBrains 旧版缓存、Playwright/Puppeteer/Electron、VS Code/Cursor/Windsurf 缓存与孤立工作区、Gradle 与 Android。",
     toolchains: "识别 nvm/fnm/Volta、pyenv/uv/Conda、rustup、rbenv、Go SDK、mise/asdf 与 Homebrew 旧版本。当前激活/默认版本自动锁定保护。",
@@ -542,7 +579,7 @@ async function loadInsight(save = false) {
   $("insightScope").textContent = worktrees ? worktreeRoot :
     projects ? projectRoot :
     duplicates ? duplicateRoot :
-    aimodels ? "自动扫描本地模型（Ollama / HF / LM Studio / ModelScope）及本地 Agent（Codex / Claude / Cursor / OpenCode / Worktree Desk / T3 Code / Orca / Gemini 等）" :
+    aimodels ? "" :
     docker ? "通过本机 Unix 套接字检测 OrbStack、Docker Desktop、Colima、Rancher Desktop 与 Podman" :
     idecaches ? "扫描 JetBrains、Playwright / Puppeteer / Electron、VS Code / Cursor / Windsurf 编辑器与 Gradle / Android" :
     toolchains ? "自动扫描 nvm / fnm / Volta、pyenv / uv / Conda、rustup、rbenv、Go SDK、mise / asdf 与 Homebrew Cellar" :
@@ -558,6 +595,7 @@ async function loadInsight(save = false) {
   $("insightDetail").textContent = "";
   const list = $("insightRows");
   list.replaceChildren();
+  syncSelectAllUI();
   list.scrollTop = 0;
   if (!history || hidden || timeline) pendingScan = new AbortController();
   const busyLabel = hidden ? "诊断隐形空间…" :
@@ -629,7 +667,29 @@ async function loadInsight(save = false) {
 }
 
 $("insights").onclick = () => switchView("insights");
-for (const id of insightModes) $(id).onclick = () => openInsight(id);
+$("insightToggle").onclick = () => toggleInsightCatalog($("insightCatalog").hidden);
+for (const id of insightModes) $(id).onclick = () => {
+  $("insightToggle").focus();
+  goToInsight(id);
+};
+$("insightPicker").onkeydown = event => {
+  if ($("insightCatalog").hidden) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    toggleInsightCatalog(false);
+    $("insightToggle").focus();
+  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const items = insightModes.filter(id => !$(id).hidden);
+    const index = items.indexOf(document.activeElement.id);
+    $(items[(index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]).focus();
+  }
+};
+function dismissInsightCatalog(event) {
+  if (!$("insightCatalog").hidden && !$("insightPicker").contains(event.target)) toggleInsightCatalog(false);
+}
+document.addEventListener("pointerdown", dismissInsightCatalog);
+document.addEventListener("focusin", dismissInsightCatalog);
 $("chooseDuplicates").onclick = async () => {
   setBusy(true);
   try {
