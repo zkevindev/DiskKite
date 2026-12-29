@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	appVersion     = "1.29.1"
+	appVersion     = "1.30.0"
 	releaseAPIBase = "https://api.github.com/repos/zkevindev/DiskKite/releases/latest"
 	releaseURLBase = "https://github.com/zkevindev/DiskKite/releases/"
 )

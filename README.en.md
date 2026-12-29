@@ -64,7 +64,7 @@ go run .
 ### Find out what grew
 
 - **Checkup** groups findings into **Suggested**, **Review** and **Keep**. Inspect the reason and path, export a Markdown or JSON report, or save a set of scans as a preset.
-- **AI insights** (native `main` build) uses your latest checkup. Set a target and exclude developer tools to get an offline review plan. Connect a model to ask about risks and recovery costs. Choose **Details** to inspect the original items and decide what to select.
+- **AI insights** (native app) uses your latest checkup. Set a target and exclude developer tools to get an offline review plan. Connect a model to ask about risks and recovery costs. Choose **Details** to inspect the original items and decide what to select.
 - **Space analyzer** compares directories, applications and volumes. Switch between the space map and the file type chart to identify the largest files. On macOS, supported locations let you review candidate files, then select specific files again before moving them to Trash. Custom folders and Windows or Linux analyzer results are read-only.
 - **History** shows the cleanup ledger, free space readings and folder snapshots. Compare two snapshots to pinpoint growth or use **Deep analysis** to track a project or app against a baseline.
 
