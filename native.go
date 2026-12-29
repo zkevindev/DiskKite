@@ -31,6 +31,7 @@ const (
 	historyPage
 	presetPage
 	hiddenPage
+	versionPage
 )
 
 const guiMode = "native"
@@ -49,7 +50,7 @@ func prepareGUI(d *Disk) { mygo.App.WhenReady(func() { startNative(d) }) }
 
 var nativeLevels = []string{recommended, review, keep, "actionable"}
 var nativeLabels = []string{"推荐清理", "需人工确认", "建议保留", "全部可核对"}
-var nativePages = []string{"空间体检", "系统状态", "监听端口", "项目引用目录", "空间分析", "大文件", "安全清理", "回收区", "项目清理", "深度分析", "深度分析", "深度分析", "工具缓存", "偏好设置", "记录与快照", "清理方案", "隐形空间"}
+var nativePages = []string{"空间体检", "系统状态", "监听端口", "项目引用目录", "空间分析", "大文件", "安全清理", "回收区", "项目清理", "深度分析", "深度分析", "深度分析", "工具缓存", "偏好设置", "记录与快照", "清理方案", "隐形空间", "应用版本与重复安装"}
 
 type nativeDashboard struct {
 	advisor    advisorState
@@ -197,7 +198,7 @@ func (a *nativeDashboard) refresh() {
 			if errors.Is(err, noBaseline) {
 				err = nil
 			}
-		case spacePage, toolsPage, settingsPage, historyPage, presetPage, hiddenPage:
+		case spacePage, toolsPage, settingsPage, historyPage, presetPage, hiddenPage, versionPage:
 			extra, err = a.disk.loadPage(ctx, page, relative, opts)
 			entries = extra.rows
 			note = extra.note
@@ -389,6 +390,8 @@ func (a *nativeDashboard) view(c *ui.Context) {
 				a.presetView(c)
 			case hiddenPage:
 				a.hiddenView(c)
+			case versionPage:
+				a.versionView(c)
 			case growthPage:
 				a.trends(c)
 			case checkupPage:

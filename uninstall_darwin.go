@@ -118,7 +118,10 @@ func (d *Disk) uninstallStamp(ctx context.Context, item Item) (string, int64, er
 			return err
 		}
 		st := info.Sys().(*syscall.Stat_t)
-		binary := item.Kind == "binary"
+		binary := item.Kind == "binary" || item.Kind == "version"
+		if item.Kind == "version" && strings.EqualFold(info.Name(), ".git") {
+			return errSelection
+		}
 		if st.Dev != d.device || (st.Uid != uint32(os.Getuid()) && !(binary && st.Uid == 0)) {
 			return errSelection
 		}

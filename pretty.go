@@ -44,6 +44,13 @@ func printPretty(w io.Writer, report any) bool {
 	defer tw.Flush()
 
 	switch r := report.(type) {
+	case AppVersionReport:
+		fmt.Fprintf(tw, "Applications checked %d · Findings %d · Warnings %d\n", r.Scanned, len(r.Items), r.Warnings)
+		fmt.Fprintln(tw, "GRADE\tSOURCE\tNAME\tVERSION\tSIZE\tPATH\tREASON\tKEEP")
+		for _, v := range r.Items {
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", v.Level, v.Source, v.Name, v.Version, formatPrettyBytes(v.Bytes), v.Path, v.Reason, v.Keeper)
+		}
+		return true
 	case PortReport:
 		fmt.Fprintln(tw, "LOCAL ENDPOINT\tPID\tPROCESS\tSTARTED (LOCAL)\tUPTIME\tACCESS\tCONTEXT")
 		now := time.Now().UnixMilli()

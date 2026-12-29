@@ -48,6 +48,9 @@ func (a *nativeDashboard) shortcuts(c *ui.Context) bool {
 		}
 	}
 	for page, name := range nativePages {
+		if page == versionPage && a.disk.Platform() != "darwin" {
+			continue
+		}
 		if page >= duplicatePage && page <= growthPage {
 			name = []string{"重复文件", "Git 工作树", "空间趋势"}[page-duplicatePage]
 		}

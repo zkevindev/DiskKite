@@ -86,6 +86,12 @@ In short windows, the sidebar ring shows the percentage of free space next to th
 
 Use **⌘K** to jump to a tool, **⌘,** for preferences and **⌘R** to rescan. Use Ctrl on Windows and Linux. On macOS, hover over a supported file and press Space for Quick Look.
 
+### In development for v1.34.0 · App versions on macOS
+
+Open **Deep analysis → App versions** to compare old downloads, test channels, hidden backups and staged updates. Inspect the signing team, version, paths and last use. The confirmation shows which bundles move to Trash and which stay. Preferences and shared data stay in place.
+
+For a read-only report, run `DiskKite --app-versions --pretty`.
+
 ### What’s new in v1.33.0
 
 A background service can keep listening after you move an app to Trash. On macOS, search for “Residual” in Ports and expand a row to check the executable path and any protection reason. You can request an exit after DiskKite verifies the process identity. Choose **View related data** to review app folders and personal music. These folders stay read-only and are excluded from reclaimable space.

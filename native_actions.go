@@ -51,6 +51,8 @@ func (a *nativeDashboard) action() string {
 			return "evict"
 		}
 		return a.category
+	case versionPage:
+		return "versions"
 	case duplicatePage:
 		return "duplicate"
 	case largePage:
@@ -84,6 +86,12 @@ func (a *nativeDashboard) actionBar(c *ui.Context, rows []nativeRow) {
 			label = nt("核对直接清理…")
 		case "evict":
 			label = nt("释放本地副本…")
+		case "versions":
+			label = nt("核对应用副本…")
+			if len(ids) > 10 {
+				note(c, nt("每次最多选择 10 份"))
+				return
+			}
 		case "uninstall":
 			label = nt("核对卸载…")
 		case "preview":
@@ -182,7 +190,7 @@ func applyNative(ctx context.Context, d *Disk, action string, ids []string) (str
 	}
 	summary := func(n, skipped int) string { return fmt.Sprintf(nt("完成 %d 项，跳过 %d 项"), n, skipped) }
 	switch action {
-	case "tools", "manifest", "uninstall":
+	case "tools", "manifest", "uninstall", "versions":
 		return d.nativeMacAction(ctx, action, ids)
 	case "preset":
 		out, err := d.ExecutePresetClean(ctx, ids)

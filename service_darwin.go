@@ -17,6 +17,7 @@ import (
 )
 
 type Disk struct {
+	versions         versionState
 	ports            portState
 	worktrees        worktreeState
 	aiModels         aiModelState

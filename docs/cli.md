@@ -45,6 +45,7 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 | `--app-caches` | 只读列出浏览器缓存、通讯软件缓存、用户日志/崩溃报告与 iCloud Drive 本地大副本 |
 | `--installers` | 只读列出下载、桌面与文稿目录中的遗留 `.dmg`/`.pkg`/`.iso`/`.xip` 等安装包 |
 | `--archives` | 只读列出已存在同名解压目录的冗余压缩包与大型虚拟机磁盘镜像 |
+| `--app-versions` | macOS 应用版本、测试通道、重复安装和更新备份，支持 `--pretty` |
 | `--ports` | 只读查看本机 TCP 监听与 UDP 绑定、进程、启动时间和运行时长，支持 `--pretty` |
 | `--status` | 只读输出实时系统健康状态（CPU 负载、内存压力、磁盘、电池健康与用户 LaunchAgents） |
 | `--ledger` | 只读输出 `~/.diskkite/ledger.jsonl` 中的清理历史账单与累计释放空间 |
@@ -109,6 +110,12 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 - `./DiskKite --xcode`：在 macOS 上按 30 天未修改阈值评估 `DerivedData`、`Archives`、`DeviceSupport` 和 `CoreSimulator` 缓存。
 - `./DiskKite --containers`：检测本机容器引擎套接字（OrbStack、Docker Desktop、Colima、Rancher Desktop、Podman）并只读汇总构建缓存、容器和镜像状态。
 - `./DiskKite --hidden-space`：在 macOS 上只读输出 APFS 可清除空间（`purgeableBytes`）、Time Machine 本地快照列表、iOS 备份与废纸篓/回收区占用。
+
+## 如何核对应用副本
+
+在 macOS 上运行 `./DiskKite --app-versions --pretty` 查看分级、来源、版本、大小、路径、原因及保留位置。省略 `--pretty` 输出 JSON。报告的 `scanned` 是已检查数量，`items` 只列相关记录，`warnings` 和 `skipped` 提示覆盖限制。每条记录用 `level`、`reason` 说明建议，`keeper` 指向对照安装。签名团队、代码指纹和最近使用时间可能缺失。
+
+`eligible` 表示可以在原生界面手动核对，`eligibleBytes` 包含需人工确认的副本。命令行只读，始终省略操作 ID，无法移除程序包。
 
 ## 如何查看本机端口
 

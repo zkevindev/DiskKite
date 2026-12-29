@@ -26,6 +26,9 @@ func (d *Disk) manifestRows(ids []string) ([]nativeRow, error) {
 }
 func (d *Disk) nativeMacAction(ctx context.Context, action string, ids []string) (string, bool, error) {
 	switch action {
+	case "versions":
+		r, err := d.removeVersions(ctx, ids)
+		return fmt.Sprintf(nt("移入回收站 %d 项，跳过 %d 项"), len(r.Moved), len(r.Skipped)), r.Cancelled, err
 	case "tools":
 		r, err := d.Clean(ctx, ids)
 		notes := []string{r.Warning}

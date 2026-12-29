@@ -104,7 +104,7 @@ func (a *nativeDashboard) rowList(c *ui.Context, rows []nativeRow, placeholder s
 				clear(a.selected)
 				a.limit = 60
 			}
-			if a.action() != "uninstall" && a.action() != "tools" && a.cancel == nil {
+			if a.action() != "uninstall" && a.action() != "tools" && a.page != versionPage && a.cancel == nil {
 				ui.Button(c, nt("全选本页")).OnClick(func() {
 					a.selected = map[string]bool{}
 					for _, item := range rows[:min(a.limit, len(rows))] {
@@ -150,6 +150,16 @@ func (a *nativeDashboard) rowList(c *ui.Context, rows []nativeRow, placeholder s
 					icon, color := "file", accentBlue(t)
 					if style, ok := visualKeys[a.category]; ok {
 						icon, color = style.icon, style.color
+					} else if a.page == versionPage {
+						icon = "pkg"
+						switch r.group {
+						case recommended:
+							color = teal(t)
+						case review:
+							color = t.Warning
+						default:
+							color = hint(t)
+						}
 					} else if r.folder {
 						icon = "folder"
 					} else if a.page == projectPage || a.page == worktreePage {

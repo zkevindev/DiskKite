@@ -22,14 +22,22 @@ func needsFolder(page int) bool {
 	return false
 }
 func (a *nativeDashboard) deep() bool {
-	return a.page == duplicatePage || a.page == worktreePage || a.page == growthPage
+	return a.page == duplicatePage || a.page == worktreePage || a.page == growthPage || a.page == versionPage
 }
 
 func (a *nativeDashboard) deepTabs(c *ui.Context) {
 	t := c.Theme()
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		for n, label := range []string{nt("重复文件"), nt("Git 工作树"), nt("空间趋势")} {
-			page := []int{duplicatePage, worktreePage, growthPage}[n]
+		tabs := []struct {
+			page        int
+			label, icon string
+		}{{duplicatePage, "重复文件", "file"}, {worktreePage, "Git 工作树", "ide"}, {growthPage, "空间趋势", "pulse"}, {versionPage, "应用版本", "pkg"}}
+		w, _ := c.Size()
+		for _, item := range tabs {
+			page, label := item.page, nt(item.label)
+			if page == versionPage && a.disk.Platform() != "darwin" {
+				continue
+			}
 			color := hint(t)
 			tab := ui.Row(c.Key(label)).Label(label).Radius(8).Gap(7).Padding(7, 12).AlignItems(ui.Center)
 			if a.page == page {
@@ -43,7 +51,9 @@ func (a *nativeDashboard) deepTabs(c *ui.Context) {
 					a.navigate(page)
 				}
 			}).Children(func() {
-				glyph(c, []string{"file", "ide", "pulse"}[n], 15, color)
+				if w >= 1020 {
+					glyph(c, item.icon, 15, color)
+				}
 				ui.Text(c, label).FontSize(13).TextColor(color).FontWeight(600)
 			})
 		}

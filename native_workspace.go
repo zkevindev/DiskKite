@@ -47,6 +47,7 @@ type nativeWorkspace struct {
 	timelineDiff                                                             *TimelineDiffReport
 }
 type pageData struct {
+	versions              AppVersionReport
 	copies                scan.DuplicateReport
 	note                  string
 	rows                  []nativeRow
@@ -101,6 +102,9 @@ func (d *Disk) loadPage(ctx context.Context, page int, relative string, o scanOp
 	switch page {
 	case spacePage:
 		return d.spaceData(ctx, relative, o)
+	case versionPage:
+		p.versions, err = d.appVersions(ctx, true)
+		p.rows = versionRows(p.versions)
 	case toolsPage:
 		var report Report
 		report, err = d.Scan(ctx)
@@ -296,8 +300,11 @@ func (a *nativeDashboard) inspectRow(c *ui.Context) {
 			if r.path != "" {
 				ui.Text(c, r.path).Selectable().FontSize(13)
 			}
-			if r.modified > 0 {
+			if r.modified > 0 && a.page != versionPage {
 				note(c, when(r.modified))
+			}
+			if a.page == versionPage {
+				a.versionEvidence(c, r.path)
 			}
 			if a.page == duplicatePage && r.id != "" {
 				ui.Button(c, nt("设为保留")).OnClick(func() { a.keepCopy(r.id) })

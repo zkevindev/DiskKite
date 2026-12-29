@@ -64,6 +64,7 @@ func main() {
 	cacheScan := flag.Bool("scan", false, "只读统计已识别的本机缓存，输出 JSON")
 	checkup := flag.Bool("checkup", false, "只读执行一键空间体检，汇总主要可释放与隐形空间")
 	analyze := flag.String("analyze", "", "只读统计指定目录，输出 JSON")
+	versions := flag.Bool("app-versions", false, "只读核对 macOS 应用版本、备份和重复安装")
 	apps := flag.Bool("apps", false, "列出可分析的应用和数据目录，输出 JSON")
 	app := flag.String("app", "", "按 --apps 中的名称或完整路径只读分析应用，输出 JSON")
 	large := flag.String("large", "", "递归列出指定目录中占用最大的文件")
@@ -98,7 +99,7 @@ func main() {
 	flag.Bool(guiMode, true, "打开本构建的图形界面")
 	flag.Parse()
 	commands := 0
-	for _, enabled := range []bool{*cacheScan, *ports, *checkup, *worktrees != "", *aiModels, *ideCaches, *toolchains, *appCaches, *installers, *archives, *statusFlag, *ledgerFlag, *guardFlag, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
+	for _, enabled := range []bool{*cacheScan, *ports, *checkup, *worktrees != "", *aiModels, *ideCaches, *toolchains, *appCaches, *installers, *archives, *statusFlag, *ledgerFlag, *guardFlag, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *versions, *analyze != "", *app != "", *large != ""} {
 		if enabled {
 			commands++
 		}
@@ -271,6 +272,8 @@ func main() {
 				report, err = disk.CompareGrowth(ctx, *growth)
 			case *history:
 				report, err = disk.SpaceHistory()
+			case *versions:
+				report, err = disk.appVersions(ctx, false)
 			case *apps:
 				report = disk.Applications()
 			case *app != "":

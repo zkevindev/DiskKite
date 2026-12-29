@@ -139,3 +139,7 @@ func (d *Disk) Scan(ctx context.Context) (Report, error) {
 }
 
 func (d *Disk) appendLinkedResidues(context.Context, *FileReport) error { return nil }
+
+func (d *Disk) appVersions(context.Context, bool) (AppVersionReport, error) {
+	return AppVersionReport{}, errors.New("应用版本分析仅支持 macOS")
+}

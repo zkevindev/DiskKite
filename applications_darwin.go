@@ -180,11 +180,7 @@ func (d *Disk) appFootprint(ctx context.Context, app string) (Breakdown, error) 
 		result.Warnings++
 		groups = nil
 	}
-	if raw, err := exec.CommandContext(ctx, "/usr/bin/mdls", "-raw", "-name", "kMDItemLastUsedDate", app).Output(); err == nil {
-		if last, err := time.Parse("2006-01-02 15:04:05 -0700", strings.TrimSpace(string(raw))); err == nil {
-			usage.LastUsedAt = last.UnixMilli()
-		}
-	}
+	usage.LastUsedAt = appLastUse(ctx, app)
 	parts, warnings := appParts(d.home, app, usage.BundleID, groups)
 	result.Warnings += warnings
 	if err := measureApp(ctx, &result, parts, d.device); err != nil {
