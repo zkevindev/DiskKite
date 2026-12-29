@@ -5,6 +5,11 @@
 <h1 align="center">DiskKite</h1>
 
 <p align="center">
+  <a href="https://zkevindev.github.io/DiskKite/"><strong>产品主页</strong></a> &nbsp;·&nbsp;
+  <a href="https://zkevindev.github.io/DiskKite/product/DiskKite.mp4">观看 40 秒介绍视频</a>
+</p>
+
+<p align="center">
   <a href="https://awesomemygo.dev/apps/diskkite"><img src="https://awesomemygo.dev/badge.svg" alt="Listed on Awesome MyGo"></a>
 </p>
 

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="540" viewBox="0 0 460 540">
+ <defs>
+  <linearGradient id="line"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".46" stop-color="#fff"/></linearGradient>
+  <linearGradient id="sky" x2=".75" y2="1"><stop stop-color="#b4ecff"/><stop offset=".52" stop-color="#6bc1ff"/><stop offset="1" stop-color="#3186ff"/></linearGradient>
+  <linearGradient id="sun" x2=".8" y2=".6"><stop stop-color="#297aff"/><stop offset=".62" stop-color="#1254f5"/><stop offset="1" stop-color="#0537cc"/></linearGradient>
+  <linearGradient id="sea" x1=".2" y1=".6" x2=".9" y2=".25"><stop stop-color="#247bff"/><stop offset="1" stop-color="#1640cf"/></linearGradient>
+  <linearGradient id="aqua" x1="0" y1="1" x2=".6" y2=".2"><stop stop-color="#51e2ee"/><stop offset=".52" stop-color="#259cfd"/><stop offset="1" stop-color="#1969f5"/></linearGradient>
+  <linearGradient id="tail" x1=".8" y1="0" x2=".1" y2="1"><stop stop-color="#2155f4"/><stop offset=".53" stop-color="#318aff"/><stop offset="1" stop-color="#5da7ff" stop-opacity=".1"/></linearGradient>
+ </defs>
+ <path fill="none" stroke="url(#line)" stroke-width="2" opacity=".92" d="M309 143C220 306 95 195-54 351"/>
+ <path fill="url(#tail)" d="M235 261C208 341 151 328 115 354C63 391 134 419 102 466C87 488 37 507-17 491C41 503 82 483 96 459C121 417 51 384 109 347C147 320 204 330 229 259Z"/>
+ <path fill="#fff" d="M236 259C227 321 149 341 143 377C132 414 185 437 162 492C168 441 117 416 135 374C148 335 223 317 231 256Z"/>
+ <path fill="#59bbff" d="M126 339L93 340L102 318L129 337L148 310L160 332Z"/>
+ <path fill="#165eea" d="M126 339L101 329L102 318L129 337L148 310L151 324Z"/>
+ <path fill="#fff" d="M115 405L87 400L91 385L114 400L132 381L141 399Z" opacity=".9"/>
+ <path fill="url(#sky)" d="M385 17L165 69L308 138Z"/>
+ <path fill="url(#sun)" d="M385 17L308 138L438 182Z"/>
+ <path fill="url(#sea)" d="M165 69L308 138L232 271Z"/>
+ <path fill="url(#aqua)" d="M232 271L308 138L438 182Z"/>
+ <path d="M165 69L333 103L385 17L308 138Z" fill="#effbff" opacity=".19"/>
+ <path d="M385 17L312 136L438 182L307 138Z" fill="#b3eaff" opacity=".7"/>
+ <path d="M165 69L308 138L232 271L297 140Z" fill="#0827a1" opacity=".32"/>
+ <path d="M308 138L235 263L314 141L438 182Z" fill="#c3f8ff" opacity=".4"/>
+ <path d="M165 69L385 17L438 182" fill="none" stroke="#fff" stroke-width="1.4" opacity=".72"/>
+</svg>
