@@ -21,6 +21,8 @@ func (a *nativeDashboard) shortcuts(c *ui.Context) bool {
 	if c.Shortcut(0, ui.KeyEscape) {
 		if a.palette {
 			a.palette = false
+		} else if a.advisor.open {
+			a.leaveAdvisor()
 		} else if a.focus != nil {
 			a.focus = nil
 		} else {
@@ -31,7 +33,7 @@ func (a *nativeDashboard) shortcuts(c *ui.Context) bool {
 		a.palette = false
 		a.navigate(settingsPage)
 	}
-	if !a.palette && c.Shortcut(ui.Cmd, ui.KeyR) && a.page != settingsPage && a.cancel == nil {
+	if !a.palette && !a.advisor.open && c.Shortcut(ui.Cmd, ui.KeyR) && a.page != settingsPage && a.cancel == nil {
 		a.refresh()
 	}
 	if !a.palette {

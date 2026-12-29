@@ -18,17 +18,25 @@ const settingsName = "settings.json"
 
 var settingsMu sync.Mutex
 
+// Provider credentials never enter the settings store.
+type AdvisorConfig struct {
+	Provider string `json:"provider,omitempty"`
+	BaseURL  string `json:"baseURL,omitempty"`
+	Model    string `json:"model,omitempty"`
+}
+
 type Settings struct {
-	Language         string `json:"language"`
-	Theme            string `json:"theme"`
-	Unit             string `json:"unit"`
-	StartView        string `json:"startView"`
-	AutoCheckUpdates bool   `json:"autoCheckUpdates"`
-	ShowMenuBar      bool   `json:"showMenuBar"`
-	CloseToTray      bool   `json:"closeToTray"`
-	DeveloperDays    int    `json:"developerDays"`
-	ProjectDays      int    `json:"projectDays"`
-	LargeMinMiB      int    `json:"largeMinMiB"`
+	Advisor          AdvisorConfig `json:"advisor,omitzero"`
+	Language         string        `json:"language"`
+	Theme            string        `json:"theme"`
+	Unit             string        `json:"unit"`
+	StartView        string        `json:"startView"`
+	AutoCheckUpdates bool          `json:"autoCheckUpdates"`
+	ShowMenuBar      bool          `json:"showMenuBar"`
+	CloseToTray      bool          `json:"closeToTray"`
+	DeveloperDays    int           `json:"developerDays"`
+	ProjectDays      int           `json:"projectDays"`
+	LargeMinMiB      int           `json:"largeMinMiB"`
 }
 
 type LocalDataStatus struct {

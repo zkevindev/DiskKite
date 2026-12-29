@@ -52,6 +52,7 @@ var nativeLabels = []string{"推荐清理", "需人工确认", "建议保留", "
 var nativePages = []string{"空间体检", "系统状态", "监听端口", "项目引用目录", "空间分析", "大文件", "安全清理", "回收区", "项目清理", "深度分析", "深度分析", "深度分析", "工具缓存", "偏好设置", "记录与快照", "清理方案", "隐形空间"}
 
 type nativeDashboard struct {
+	advisor advisorState
 	nativeWorkspace
 	xcodeDays   int
 	growth      GrowthReport
@@ -130,6 +131,8 @@ func (a *nativeDashboard) stop() {
 }
 
 func (a *nativeDashboard) refresh() {
+	a.advisor.open = false
+	a.advisor.draftKey = ""
 	a.stop()
 	a.expanded = nil
 	a.recoveryBatch = ""
@@ -152,8 +155,9 @@ func (a *nativeDashboard) refresh() {
 		a.ports = PortReport{}
 	}
 	if a.page == checkupPage {
-		a.report = CheckupReport{Volume: a.report.Volume}
-		a.details = checkupDetails{}
+		previous := a.report
+		a.invalidateCheckup()
+		a.advisor.previous = previous
 	}
 
 	a.limit = 60
@@ -263,6 +267,11 @@ func (a *nativeDashboard) resetFilter() {
 	a.limit = 60
 }
 func (a *nativeDashboard) navigate(n int) {
+	if a.advisor.open {
+		a.stop()
+		a.advisor.open = false
+		a.advisor.draftKey = ""
+	}
 	a.relative = ""
 	a.protocol = ""
 	if a.page != n {
@@ -307,6 +316,10 @@ func (a *nativeDashboard) view(c *ui.Context) {
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Background(t.Background).Children(func() {
 		a.sidebar(c)
 		ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(16, 24).Gap(13).Children(func() {
+			if a.advisor.open {
+				a.advisorView(c)
+				return
+			}
 			ui.Row(c).AlignItems(ui.Center).Gap(12).Children(func() {
 				if a.category != "" {
 					ui.Button(c, nt("返回")).OnClick(a.resetFilter)
@@ -323,8 +336,12 @@ func (a *nativeDashboard) view(c *ui.Context) {
 					ui.Spinner(c)
 					ui.Button(c, nt("停止扫描")).OnClick(a.stop)
 				} else {
-					if a.page == checkupPage && a.category == "" && a.report.ScannedAt != 0 {
-						ui.Text(c, nt("体检完成  ·  ")+time.UnixMilli(a.report.ScannedAt).Format("15:04")).TextColor(hint(t)).FontSize(12)
+					width, _ := c.Size()
+					if a.page == checkupPage && a.report.ScannedAt != 0 && a.focus == nil {
+						if a.category == "" && width >= 1140 {
+							ui.Text(c, nt("体检完成  ·  ")+time.UnixMilli(a.report.ScannedAt).Format("15:04")).TextColor(hint(t)).FontSize(12)
+						}
+						ui.Button(c, nt("AI 深入分析")).OnClick(func() { a.openAdvisor(a.category) })
 					}
 					if a.page == checkupPage && a.category == "" {
 						ui.Button(c, nt("清理方案")).OnClick(func() { a.navigate(presetPage) })

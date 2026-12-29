@@ -30,6 +30,9 @@ func selectedNative(rows []nativeRow, selected map[string]bool, limit int) ([]st
 }
 
 func (a *nativeDashboard) action() string {
+	if a.advisor.open {
+		return ""
+	}
 	switch a.page {
 	case spacePage:
 		if a.reviewMode == "uninstall" {
@@ -166,8 +169,7 @@ func (a *nativeDashboard) runAction(fn func(context.Context) (string, bool, erro
 				a.notice = err.Error()
 				return
 			}
-			a.report = CheckupReport{Volume: a.report.Volume}
-			a.details = checkupDetails{}
+			a.invalidateCheckup()
 			a.refresh()
 			a.notice = message
 		})

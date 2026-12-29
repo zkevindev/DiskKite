@@ -7,7 +7,7 @@
 <p align="center"><strong>See where your disk space went, and decide what is worth keeping.</strong></p>
 
 <p align="center">
-  macOS · Windows · Linux &nbsp;|&nbsp; 100% Local · No Login · No API Keys
+  macOS · Windows · Linux &nbsp;|&nbsp; Local scans · No login · Optional AI insights
 </p>
 
 <p align="center">
@@ -64,6 +64,7 @@ go run .
 ### Find out what grew
 
 - **Checkup** groups findings into **Suggested**, **Review** and **Keep**. Inspect the reason and path, export a Markdown or JSON report, or save a set of scans as a preset.
+- **AI insights** (native `main` build) uses your latest checkup. Set a target and exclude developer tools to get an offline review plan. Connect a model to ask about risks and recovery costs. Choose **Details** to inspect the original items and decide what to select.
 - **Space analyzer** compares directories, applications and volumes. Switch between the space map and the file type chart to identify the largest files. On macOS, supported locations let you review candidate files, then select specific files again before moving them to Trash. Custom folders and Windows or Linux analyzer results are read-only.
 - **History** shows the cleanup ledger, free space readings and folder snapshots. Compare two snapshots to pinpoint growth or use **Deep analysis** to track a project or app against a baseline.
 
@@ -128,6 +129,8 @@ DiskKite --warn-below-gib 20 --pretty
 ## Privacy & Local Data
 
 Scans, file comparisons and port inspection run locally without telemetry. Disable startup update checks in **Preferences → Data & updates**. Checking releases and downloading verified updates require GitHub access.
+
+AI is off by default. Under **Checkup → AI insights → Model settings**, choose Ollama, LM Studio or a Chat Completions compatible service. **View request** shows scan aggregates, capacity history, goals, your question and up to three prior turns. The scan summary excludes filenames, paths and file contents. Questions are sent verbatim, so omit sensitive details. Remote requests require confirmation and may incur fees. Keys and chat history stay in window memory only.
 
 Settings, reports, the cleanup ledger and recovery metadata can contain private paths. Review exported reports before sharing. Local data and recovery storage use `~/.diskkite/` and `~/.diskkite-recovery/`.
 

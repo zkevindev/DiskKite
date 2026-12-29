@@ -326,6 +326,7 @@ func (a *nativeDashboard) inspectRow(c *ui.Context) {
 	})
 }
 func (a *nativeDashboard) invalidateCheckup() {
+	a.advisor.resetScan()
 	a.report = CheckupReport{Volume: a.report.Volume}
 	a.details = checkupDetails{}
 }

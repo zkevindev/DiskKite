@@ -76,6 +76,16 @@ func (a *nativeDashboard) preferences(c *ui.Context) {
 			toggle(nt("关闭窗口时保留在托盘"), &s.CloseToTray)
 		}
 	})
+	panel(c, nt("AI 深入分析"), func() {
+		label := nt("本地规则")
+		if s.Advisor.Provider != "" {
+			label = s.Advisor.Model
+		}
+		inline(c, func() {
+			ui.Text(c, label).FontSize(13).MaxLines(1).Ellipsis("…").Grow(1).MinWidth(0)
+			ui.Button(c, nt("模型设置")).OnClick(a.editAdvisor)
+		})
+	})
 	panel(c, nt("扫描默认值"), func() {
 		for _, p := range []struct {
 			title  string
@@ -97,6 +107,7 @@ func (a *nativeDashboard) preferences(c *ui.Context) {
 			saved, err := a.disk.ResetSettings()
 			a.alert(err)
 			if err == nil {
+				a.advisor = advisorState{}
 				a.syncConfig(saved)
 			}
 		})

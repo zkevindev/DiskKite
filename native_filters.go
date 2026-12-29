@@ -46,6 +46,7 @@ func (a *nativeDashboard) categoryDetails(c *ui.Context) {
 	a.rowList(c, a.filtered(rows), nt("搜索名称、路径或判断依据"))
 }
 func (a *nativeDashboard) syncXcodeTotals() {
+	a.advisor.resetScan()
 	for n, cat := range a.report.Categories {
 		if cat.Key != "xcode" {
 			continue
