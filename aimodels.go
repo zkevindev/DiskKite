@@ -605,7 +605,7 @@ func scanLocalAIAgents(ctx context.Context, home string) ([]aiModelTicket, int) 
 		dirTarget{"agent-cache", "Codex", "本地缓存 (cache)", "~/.codex/cache", filepath.Join(codexDir, "cache"), "可重建缓存 · 可移入回收站", true},
 		dirTarget{"agent-cache", "Codex", "Shell 快照 (shell_snapshots)", "~/.codex/shell_snapshots", filepath.Join(codexDir, "shell_snapshots"), "Agent 临时快照 · 可移入回收站", true},
 		dirTarget{"agent-cache", "Codex", "运行日志 (log)", "~/.codex/log", filepath.Join(codexDir, "log"), "AI 代理日志缓存 · 可移入回收站", true},
-		dirTarget{"agent-cache", "Codex", "可视化缓存 (visualizations)", "~/.codex/visualizations", filepath.Join(codexDir, "visualizations"), "Agent 缓存产物 · 可移入回收站", true},
+		dirTarget{"agent-data", "Codex", "可视化作品 (visualizations)", "~/.codex/visualizations", filepath.Join(codexDir, "visualizations"), "含用户生成的作品（只读保护）", false},
 		dirTarget{"agent-cache", "Codex", "运行时缓存 (codex-runtimes)", "~/.cache/codex-runtimes", filepath.Join(home, ".cache", "codex-runtimes"), "可重新下载 · 可移入回收站", true},
 		dirTarget{"agent-cache", "Codex", "桌面端缓存 (Caches/Codex)", "Library/Caches/Codex", filepath.Join(cacheBase, "Codex"), "Agent 应用缓存 · 可移入回收站", true},
 		dirTarget{"agent-cache", "Codex", "桌面端缓存 (com.openai.codex)", "Library/Caches/com.openai.codex", filepath.Join(cacheBase, "com.openai.codex"), "Agent 应用缓存 · 可移入回收站", true},
@@ -687,7 +687,7 @@ func scanLocalAIAgents(ctx context.Context, home string) ([]aiModelTicket, int) 
 	targets = append(targets,
 		dirTarget{"agent-cache", "OpenCode", "本地缓存 (cache/opencode)", "~/.cache/opencode", filepath.Join(home, ".cache", "opencode"), "可重建缓存 · 可移入回收站", true},
 		dirTarget{"agent-cache", "OpenCode", "运行日志 (log)", "~/.local/share/opencode/log", filepath.Join(home, ".local", "share", "opencode", "log"), "AI 代理日志缓存 · 可移入回收站", true},
-		dirTarget{"agent-cache", "OpenCode", "历史快照缓存 (snapshot)", "~/.local/share/opencode/snapshot", filepath.Join(home, ".local", "share", "opencode", "snapshot"), "历史快照缓存 · 核对后可移入回收站", true},
+		dirTarget{"agent-data", "OpenCode", "恢复快照 (snapshot)", "~/.local/share/opencode/snapshot", filepath.Join(home, ".local", "share", "opencode", "snapshot"), "含历史恢复快照（只读保护）", false},
 		dirTarget{"agent-data", "OpenCode", "会话存储 (storage)", "~/.local/share/opencode/storage", filepath.Join(home, ".local", "share", "opencode", "storage"), "含对话历史（只读保护）", false},
 	)
 	if t, ok, w := inspectAIFile(ctx, "agent-data", "OpenCode", "本地数据库 (opencode.db)", "~/.local/share/opencode/opencode.db", filepath.Join(home, ".local", "share", "opencode", "opencode.db"), false, "含对话数据库（只读保护）"); ok {

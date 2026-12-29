@@ -60,7 +60,7 @@ type Report struct {
 }
 
 type Item struct {
-	ID         string `json:"id"`
+	ID         string `json:"id,omitempty"`
 	Kind       string `json:"kind"`
 	Name       string `json:"name"`
 	Path       string `json:"path"`

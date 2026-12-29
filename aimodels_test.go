@@ -143,6 +143,10 @@ func TestLocalAIAgentsScanAndSafety(t *testing.T) {
 	codexTmp := filepath.Join(d.home, ".codex", ".tmp")
 	codexWorktrees := filepath.Join(d.home, ".codex", "worktrees")
 	codexSessions := filepath.Join(d.home, ".codex", "sessions")
+	artwork := filepath.Join(d.home, ".codex", "visualizations")
+	snapshots := filepath.Join(d.home, ".local", "share", "opencode", "snapshot")
+	projectFiles(t, artwork, "project/design.png")
+	projectFiles(t, snapshots, "backup/objects/data")
 	projectFiles(t, codexTmp, "scratch.bin")
 	projectFiles(t, codexWorktrees, "wt1/main.go")
 	projectFiles(t, codexSessions, "2026/chat.jsonl")
@@ -179,7 +183,7 @@ func TestLocalAIAgentsScanAndSafety(t *testing.T) {
 			t.Fatalf("expected trashable agent-cache for %s, got %+v (found=%v)", mustTrashable, it, ok)
 		}
 	}
-	for _, mustReadOnly := range []string{codexWorktrees, codexSessions, wtUserdata, cursorNew, claudeProj} {
+	for _, mustReadOnly := range []string{artwork, snapshots, codexWorktrees, codexSessions, wtUserdata, cursorNew, claudeProj} {
 		it, ok := byPath[mustReadOnly]
 		if !ok || it.Eligible || it.ID != "" || it.Kind != "agent-data" {
 			t.Fatalf("expected read-only agent-data for %s, got %+v (found=%v)", mustReadOnly, it, ok)

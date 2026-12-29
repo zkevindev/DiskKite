@@ -42,6 +42,8 @@ jobs:
         shell: bash
         run: |
           go build -trimpath -o build/check.exe .
+          ./build/check.exe --scan > build/scan.json
+          node -e 'const r=require("./build/scan.json"); if (r.readOnly !== true || !Array.isArray(r.items) || r.items.some(i=>"id" in i)) process.exit(1)'
           ./build/check.exe --ports > build/ports.json
           node -e 'const r=require("./build/ports.json"); if (!r.readOnly || !Array.isArray(r.items) || r.items.some(i=>i.id || !i.port)) process.exit(1)'
           node -e 'const fs=require("fs"); fs.mkdirSync("build/copies"); for (const f of ["a","b"]) fs.writeFileSync("build/copies/"+f,Buffer.alloc(1048576,42))'

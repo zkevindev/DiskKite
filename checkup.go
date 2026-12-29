@@ -9,18 +9,25 @@ import (
 	"time"
 )
 
+type RecentCache struct {
+	Kind  string `json:"kind"`
+	Name  string `json:"name"`
+	Bytes int64  `json:"bytes"`
+}
+
 type CheckupCategory struct {
-	Key             string `json:"key"`
-	Title           string `json:"title"`
-	Subtitle        string `json:"subtitle"`
-	TargetView      string `json:"targetView"`
-	TargetMode      string `json:"targetMode,omitempty"`
-	TargetSub       string `json:"targetSub,omitempty"`
-	ActionableBytes int64  `json:"actionableBytes"`
-	TotalBytes      int64  `json:"totalBytes"`
-	Count           int    `json:"count"`
-	InfoOnly        bool   `json:"infoOnly,omitempty"`
-	ActionLabel     string `json:"actionLabel"`
+	RecentCaches    []RecentCache `json:"recentCaches,omitempty"`
+	Key             string        `json:"key"`
+	Title           string        `json:"title"`
+	Subtitle        string        `json:"subtitle"`
+	TargetView      string        `json:"targetView"`
+	TargetMode      string        `json:"targetMode,omitempty"`
+	TargetSub       string        `json:"targetSub,omitempty"`
+	ActionableBytes int64         `json:"actionableBytes"`
+	TotalBytes      int64         `json:"totalBytes"`
+	Count           int           `json:"count"`
+	InfoOnly        bool          `json:"infoOnly,omitempty"`
+	ActionLabel     string        `json:"actionLabel"`
 }
 
 type CheckupReport struct {
@@ -67,9 +74,13 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 			return
 		}
 		var actionable, total int64
+		var recent []RecentCache
 		count := 0
 		for _, g := range r.Groups {
 			total += g.Recognized.Bytes
+			if g.RecentBytes > 0 {
+				recent = append(recent, RecentCache{Kind: g.Kind, Name: g.Name, Bytes: g.RecentBytes})
+			}
 			if e := g.Eligible[7]; e != nil {
 				actionable += e.Bytes
 				count += e.Count
@@ -81,10 +92,11 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		} else if len(r.Groups) == 0 {
 			sub = "默认位置暂未发现开发工具缓存"
 		}
+		sort.SliceStable(recent, func(i, j int) bool { return recent[i].Bytes > recent[j].Bytes })
 		slots[0] = slot{
 			ok: true, warnings: r.Warnings,
 			cat: CheckupCategory{
-				Key: "safe", Title: "开发工具缓存", Subtitle: sub,
+				RecentCaches: recent, Key: "safe", Title: "开发工具缓存", Subtitle: sub,
 				TargetView: "safe", ActionableBytes: actionable, TotalBytes: total,
 				Count: count, ActionLabel: "去安全清理",
 			},

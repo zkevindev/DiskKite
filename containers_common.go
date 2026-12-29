@@ -10,12 +10,17 @@ import (
 )
 
 type dockerDFResponse struct {
+	LayersSize *int64 `json:"LayersSize"`
+	ImageUsage struct {
+		TotalSize   *int64 `json:"TotalSize"`
+		Reclaimable *int64 `json:"Reclaimable"`
+	} `json:"ImageUsage"`
 	Images []struct {
 		ID         string   `json:"Id"`
 		RepoTags   []string `json:"RepoTags"`
 		Created    int64    `json:"Created"`
 		Size       int64    `json:"Size"`
-		SharedSize int64    `json:"SharedSize"`
+		SharedSize *int64   `json:"SharedSize"`
 		Containers int64    `json:"Containers"`
 	} `json:"Images"`
 	Containers []struct {
@@ -122,8 +127,16 @@ func scanContainerEngines(ctx context.Context, engines []ContainerEngine) (Conta
 			})
 		}
 
-		// 3. Images
+		// 3. Images. Only exclusive layers are attributable to an individual
+		// deletion. A daemon can also estimate space shared by several idle
+		// images if ALL of them are deleted. Keep that estimate per engine.
+		var exclusive, unused, allExclusive int64
+		seen := make(map[string]bool)
 		for _, img := range df.Images {
+			if img.ID == "" || seen[img.ID] {
+				continue
+			}
+			seen[img.ID] = true
 			name := ""
 			dangling := true
 			for _, tag := range img.RepoTags {
@@ -149,9 +162,19 @@ func scanContainerEngines(ctx context.Context, engines []ContainerEngine) (Conta
 			if referenced {
 				reason = "容器引用中（受保护）"
 			}
-			detail := shortID
-			if img.SharedSize > 0 {
-				detail += fmt.Sprintf(" · 含共享层 %.1f MiB", float64(img.SharedSize)/(1<<20))
+			size := max(img.Size, 0)
+			detail := fmt.Sprintf("%s · 镜像 %.1f MiB", shortID, float64(size)/(1<<20))
+			var unique int64
+			if img.SharedSize != nil && *img.SharedSize >= 0 && *img.SharedSize <= size {
+				unique = size - *img.SharedSize
+				detail += " · 仅计独占层"
+			} else {
+				detail += " · 共享层大小未知，单项按 0 估算"
+			}
+			allExclusive += unique
+			if eligible {
+				unused += size
+				exclusive += unique
 			}
 			tickets = append(tickets, containerTicket{
 				item: ContainerItem{
@@ -159,7 +182,7 @@ func scanContainerEngines(ctx context.Context, engines []ContainerEngine) (Conta
 					Kind:       "image",
 					Name:       name,
 					Detail:     detail,
-					Bytes:      max(img.Size, 0),
+					Bytes:      unique,
 					ModifiedAt: img.Created * 1000,
 					Eligible:   eligible,
 					Reason:     reason,
@@ -168,6 +191,9 @@ func scanContainerEngines(ctx context.Context, engines []ContainerEngine) (Conta
 				refID:  img.ID,
 			})
 		}
+		total, reclaimable := df.imageTotals(allExclusive, exclusive, unused)
+		report.Bytes += total
+		report.EligibleBytes += reclaimable
 	}
 
 	sort.SliceStable(tickets, func(i, j int) bool {
@@ -178,12 +204,36 @@ func scanContainerEngines(ctx context.Context, engines []ContainerEngine) (Conta
 	})
 	for _, t := range tickets {
 		report.Items = append(report.Items, t.item)
+		if t.item.Kind == "image" {
+			continue
+		}
 		report.Bytes += t.item.Bytes
 		if t.item.Eligible {
 			report.EligibleBytes += t.item.Bytes
 		}
 	}
 	return report, tickets, nil
+}
+
+// Unknown or negative daemon values must not turn a logical image size
+// into a promise of reclaimed space. Zero, however, is a valid estimate.
+func (df *dockerDFResponse) imageTotals(exclusive, idleExclusive, idleLogical int64) (int64, int64) {
+	total := exclusive
+	known := false
+	for _, v := range []*int64{df.ImageUsage.TotalSize, df.LayersSize} {
+		if v != nil && *v >= 0 {
+			total, known = *v, true
+			break
+		}
+	}
+	reclaimable := idleExclusive
+	if v := df.ImageUsage.Reclaimable; v != nil && *v >= 0 {
+		reclaimable = min(*v, idleLogical)
+		if !known {
+			total = max(total, reclaimable)
+		}
+	}
+	return total, min(total, reclaimable)
 }
 
 func executeContainerClean(ctx context.Context, ticket containerTicket) (int64, string, bool) {

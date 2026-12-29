@@ -349,7 +349,8 @@ const enReasonMap = {
   "Agent 应用缓存 · 可移入回收站": "Agent app cache · Trashable",
   "旧版更新备份 · 核对后可移入回收站": "Old update backups · Trashable",
   "更新器缓存 · 可移入回收站": "Updater cache · Trashable",
-  "历史快照缓存 · 核对后可移入回收站": "Snapshot cache · Trashable",
+  "含历史恢复快照（只读保护）": "Recovery snapshots (read-only)",
+  "含用户生成的作品（只读保护）": "User-created artwork (read-only)",
   "可重新下载 · 可移入回收站": "Redownloadable · Trashable",
   "当前最新版本（受保护）": "Latest version (protected)",
   "含本地工作树（只读保护）": "Local worktrees (read-only)",
@@ -450,6 +451,8 @@ function localizeCheckupCard(cat) {
   let subtitle = cat.subtitle;
   if (cat.count > 0 && !cat.infoOnly) {
     subtitle = cat.count + " reviewable item" + (cat.count === 1 ? "" : "s");
+  } else if (cat.key === "safe" && cat.totalBytes > 0) {
+    subtitle = "No eligible files older than 7 days";
   } else if (cat.key === "hidden") {
     subtitle = "APFS purgeable, local snapshots & iOS backups";
   } else if (cat.key === "bin") {

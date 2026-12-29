@@ -159,7 +159,7 @@ function setBusy(active, text = "") {
   $("progress").hidden = !active;
   $("stop").hidden = !active || !pendingScan;
   $("refresh").hidden = !$("stop").hidden;
-  for (const id of ["refresh", "ports", "checkup", "checkupSpace", "exportCheckupMd", "exportCheckupJson", "space", "caches", "roots", "apps", "back", "choose", "eligibleOnly", "query", "uninstall", "volumeSelect", "analyzeVolume", "settingsBtn"]) $(id).disabled = active;
+  for (const id of ["refresh", "ports", "checkup", "recentCaches", "checkupSpace", "exportCheckupMd", "exportCheckupJson", "space", "caches", "roots", "apps", "back", "choose", "eligibleOnly", "query", "uninstall", "volumeSelect", "analyzeVolume", "settingsBtn"]) $(id).disabled = active;
   for (const button of document.querySelectorAll(".checkup-card")) button.disabled = active;
   for (const id of ["byFolder", "byApp"]) $(id).disabled = active && !pendingScan;
   for (const input of document.querySelectorAll("#items input, #directories input, #ranking input")) {
@@ -961,11 +961,30 @@ async function switchView(next) {
 
 const checkupIcons = {safe:"i-check", docker:"i-docker", aimodels:"i-ai", idecaches:"i-ide", toolchains:"i-cpu", appcaches:"i-globe", installers:"i-pkg", archives:"i-folder", xcode:"i-xcode", residuals:"i-warn", bin:"i-trash", hidden:"i-radar"};
 
+function renderRecentCaches(categories) {
+  const banner = $("recentCaches");
+  const recent = categories.find(c => c.key === "safe")?.recentCaches || [];
+  banner.hidden = !recent.length;
+  banner.onclick = null;
+  if (!recent.length) return;
+  const largest = recent[0];
+  const total = format(recent.reduce((sum, g) => sum + g.bytes, 0));
+  const names = {go:"Go", npm:"npm", pnpm:"pnpm", pip:"pip", uv:"uv", gradle:"Gradle", cargo:"Cargo", bun:"Bun", xcode:"Xcode", brew:"Homebrew", cocoapods:"CocoaPods"};
+  const label = g => tr(g.name, names[g.kind] || g.kind) + " " + format(g.bytes);
+  $("recentCacheTitle").textContent = tr("近 7 天更新的缓存", "Caches updated in the last 7 days") + " · " + total;
+  $("recentCacheDetail").textContent = label(largest) + tr(" · 近期缓存未计入可核对释放", " · Recent caches are excluded from reclaimable space");
+  banner.title = recent.map(label).join("\n");
+  const tools = mac && ["go", "npm", "brew"].includes(largest.kind);
+  $("recentCacheLink").textContent = tools ? tr("查看工具缓存 ›", "View tool caches ›") : tr("查看开发缓存 ›", "View developer caches ›");
+  banner.onclick = () => { if (!busy) return switchView(tools ? "cleanup" : "safe"); };
+}
+
 function renderCheckup(data) {
   checkupReport = data;
   showVolume(data.volume);
   const preset = activePresetID === "all" ? null : presetsList.find(p => p.id === activePresetID);
   const visibleCats = preset ? data.categories.filter(c => preset.keys.includes(c.key)) : data.categories;
+  renderRecentCaches(visibleCats);
   const shownActionable = preset
     ? visibleCats.reduce((sum, c) => sum + (c.infoOnly ? 0 : c.actionableBytes), 0)
     : data.actionableBytes;
@@ -1059,6 +1078,7 @@ async function runCheckup() {
   if (busy) return;
   pendingScan = new AbortController();
   setBusy(true, "正在并行执行空间体检…");
+  $("recentCaches").hidden = true;
   $("checkupCards").replaceChildren(element("div", "placeholder", "正在汇总开发缓存、容器镜像、AI 模型、Xcode、残留与隐形空间…"));
   try {
     const data = await window.mygo.callWith("Disk.SpaceCheckup", [], {signal: pendingScan.signal});

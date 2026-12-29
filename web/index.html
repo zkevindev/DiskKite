@@ -44,7 +44,7 @@
     <div class="privacy">
       <span><i class="i-lock"></i>仅在本机处理</span>
       <div class="privacy-actions">
-        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.26.0</button>
+        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.27.0</button>
         <button id="settingsBtn" class="settings-trigger" aria-pressed="false" title="偏好设置" aria-label="偏好设置"><i class="i-settings"></i></button>
       </div>
     </div>
@@ -97,6 +97,10 @@
         <button id="addPresetBtn" class="subtle preset-add">+ 自定义方案…</button>
       </div>
       <div class="scroll" id="checkupBody">
+        <button id="recentCaches" class="recent-caches" hidden>
+          <span><strong id="recentCacheTitle"></strong><span class="note" id="recentCacheDetail"></span></span>
+          <span id="recentCacheLink"></span>
+        </button>
         <div class="checkup-grid" id="checkupCards"></div>
       </div>
       <footer>
@@ -401,7 +405,7 @@
           <div class="settings-card">
             <div class="setting-row">
               <div class="setting-info">
-                <strong id="setAboutVersion">DiskKite v1.26.0</strong>
+                <strong id="setAboutVersion">DiskKite v1.27.0</strong>
                 <span class="note" id="setUpdateStatus">本机分析 · 无需登录 · 无需 API 密钥</span>
               </div>
               <div class="setting-actions">

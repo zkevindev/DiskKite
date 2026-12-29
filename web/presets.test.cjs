@@ -42,3 +42,29 @@ test("summarizePresetSelection aggregates selected counts and bytes per group", 
   assert.deepEqual(partial.byGroup.installers, {count: 1, bytes: 250, total: 2});
   assert.deepEqual(partial.byGroup.archives, {count: 0, bytes: 0, total: 1});
 });
+
+test("recent caches are visible only in developer presets and never trigger cleanup", () => {
+  const source = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  const nodes = {};
+  let target;
+  const sandbox = vm.createContext({
+    $: id => nodes[id] ||= {}, tr: zh => zh, format: n => n + " B",
+    busy: false, mac: true, switchView: view => { target = view; }
+  });
+  vm.runInContext(source.slice(source.indexOf("function renderRecentCaches("), source.indexOf("function renderCheckup(")), sandbox);
+  const recent = [{kind:"go", name:"Go", bytes:500}, {kind:"pip", name:"pip", bytes:25}];
+  sandbox.renderRecentCaches([{key:"safe", recentCaches: recent}]);
+  assert.equal(nodes.recentCaches.hidden, false);
+  assert.match(nodes.recentCacheTitle.textContent, /525 B/);
+  assert.match(nodes.recentCacheDetail.textContent, /Go 500 B/);
+  assert.equal(target, undefined);
+  nodes.recentCaches.onclick();
+  assert.equal(target, "cleanup");
+  sandbox.mac = false;
+  sandbox.renderRecentCaches([{key:"safe", recentCaches: recent}]);
+  nodes.recentCaches.onclick();
+  assert.equal(target, "safe");
+  sandbox.renderRecentCaches([{key:"docker"}]);
+  assert.equal(nodes.recentCaches.hidden, true);
+  assert.equal(nodes.recentCaches.onclick, null);
+});

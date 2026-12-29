@@ -79,6 +79,19 @@ func appReport(ctx context.Context, d *Disk, selection string) (Breakdown, error
 	return report, nil
 }
 
+// The desktop scan also prepares cleanup tickets. They are never CLI output.
+func cliCacheReport(ctx context.Context, disk *Disk) (Report, error) {
+	r, err := disk.Scan(ctx)
+	if err != nil {
+		return Report{}, err
+	}
+	r.ReadOnly = true
+	for i := range r.Items {
+		r.Items[i].ID = ""
+	}
+	return r, nil
+}
+
 func main() {
 	cacheScan := flag.Bool("scan", false, "只读统计已识别的本机缓存，输出 JSON")
 	checkup := flag.Bool("checkup", false, "只读执行一键空间体检，汇总主要可释放与隐形空间")
@@ -287,7 +300,7 @@ func main() {
 			case *app != "":
 				report, err = appReport(ctx, disk, *app)
 			default:
-				report, err = disk.Scan(ctx)
+				report, err = cliCacheReport(ctx, disk)
 			}
 		}
 		if err != nil {

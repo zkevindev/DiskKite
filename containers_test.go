@@ -55,10 +55,11 @@ func TestContainersScanAndGuardedCleanup(t *testing.T) {
 				{"Id": "ctr-running", "Names": []string{"/web"}, "Image": "nginx:latest", "ImageID": "sha256:img-used", "State": "running", "Status": "Up 2 hours", "SizeRw": 10 << 20, "Created": time.Now().Unix()},
 				{"Id": "ctr-stopped", "Names": []string{"/old-job"}, "Image": "alpine:3", "ImageID": "sha256:img-used2", "State": "exited", "Status": "Exited (0) 3 days ago", "SizeRw": 15 << 20, "Created": time.Now().Unix()},
 			},
+			"ImageUsage": map[string]int64{"TotalSize": 310 << 20, "Reclaimable": 210 << 20},
 			"Images": []map[string]any{
 				{"Id": "sha256:img-used", "RepoTags": []string{"nginx:latest"}, "Size": 100 << 20, "Containers": 1, "Created": time.Now().Unix()},
-				{"Id": "sha256:img-unused", "RepoTags": []string{"old:1.0"}, "Size": 200 << 20, "Containers": 0, "Created": time.Now().Unix()},
-				{"Id": "sha256:img-raced", "RepoTags": []string{"<none>:<none>"}, "Size": 80 << 20, "Containers": 0, "Created": time.Now().Unix()},
+				{"Id": "sha256:img-unused", "RepoTags": []string{"old:1.0"}, "Size": 200 << 20, "SharedSize": 60 << 20, "Containers": 0, "Created": time.Now().Unix()},
+				{"Id": "sha256:img-raced", "RepoTags": []string{"<none>:<none>"}, "Size": 80 << 20, "SharedSize": 20 << 20, "Containers": 0, "Created": time.Now().Unix()},
 			},
 		})
 	})
@@ -107,6 +108,18 @@ func TestContainersScanAndGuardedCleanup(t *testing.T) {
 		t.Fatal(report, err)
 	}
 
+	if report.Bytes != (310+50+15+10)<<20 || report.EligibleBytes != (210+50+15)<<20 {
+		t.Fatalf("engine summary counted twice or ignored: %+v", report)
+	}
+	var selection int64
+	for _, item := range report.Items {
+		if item.Kind == "image" && item.Eligible {
+			selection += item.Bytes
+		}
+	}
+	if selection != 200<<20 {
+		t.Fatalf("selection included shared layers: %d", selection)
+	}
 	d := testDisk(t)
 	d.containers.tickets = map[string]containerTicket{}
 	var ids []string

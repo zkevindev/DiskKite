@@ -59,6 +59,9 @@ func formatCheckupMarkdown(r CheckupReport, decimal bool) string {
 		}
 		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s |\n",
 			c.Title, kind, formatReportBytes(size, decimal), formatReportBytes(c.TotalBytes, decimal), c.Subtitle)
+		for _, recent := range c.RecentCaches {
+			fmt.Fprintf(&b, "| %s | 近 7 天更新 | — | %s | 未计入可核对释放 |\n", recent.Name, formatReportBytes(recent.Bytes, decimal))
+		}
 	}
 	fmt.Fprintf(&b, "\n> 本报告为只读摘要，不含文件名或本机目录路径，可直接分享或存档。\n")
 	return b.String()

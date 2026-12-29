@@ -322,7 +322,7 @@ function openInsight(mode) {
     projects: "按项目与产物的最近修改时间筛选（支持 Node / Next / Nuxt / Turbo / Python / Cargo / Gradle / Pods / SwiftPM / Flutter 等）。整目录移到系统回收站。",
     worktrees: "支持单个仓库或包含多个仓库的工作区。仅核对本地远端跟踪记录，Git 直接移除工作目录，保留分支。",
     aimodels: tr("仅可核对模型和可清缓存。会话历史与工作树受保护。", "Only models and eligible caches can be reviewed. Chat history and worktrees are protected."),
-    docker: "通过本机容器引擎套接字读取镜像、停止的容器与构建缓存。运行中容器与数据卷受保护，清理不经过回收站。",
+    docker: "镜像汇总优先使用引擎估算，单项只计独占层。运行中的容器与数据卷受保护，清理不经过回收站。",
     idecaches: "识别 JetBrains 旧版缓存、Playwright/Puppeteer/Electron、VS Code/Cursor/Windsurf 缓存与孤立工作区、Gradle 与 Android。",
     toolchains: "识别 nvm/fnm/Volta、pyenv/uv/Conda、rustup、rbenv、Go SDK、mise/asdf 与 Homebrew 旧版本。当前激活/默认版本自动锁定保护。",
     appcaches: "识别 Chrome/Arc/Edge/Brave/Firefox 浏览器缓存、微信/Slack/Discord/Telegram 缓存、系统日志/崩溃报告与 iCloud Drive 本地大副本（支持仅释放本地副本）。",
@@ -1302,7 +1302,7 @@ createInsightTable({
   review: {
     title: n => "核对 " + n + " 项容器资源",
     intro: "将由本机容器引擎直接移除，不经过回收站。运行中的容器与挂载数据卷保持不变。",
-    foot: "操作前会再次核对容器与镜像引用状态。虚拟磁盘空间回收可能有延迟。",
+    foot: "镜像按独占层估算，清理前会复核引用。虚拟磁盘空间回收可能有延迟。",
     button: "确认由引擎清理…",
     line: item => "[" + item.engine + "] " + item.name + "　" + format(item.bytes),
     busyText: "由容器引擎清理中…",

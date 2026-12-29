@@ -53,13 +53,14 @@ func cacheRoots(home, platform string) []Item {
 }
 
 type DeveloperGroup struct {
-	Kind       string                  `json:"kind"`
-	Name       string                  `json:"name"`
-	Impact     string                  `json:"impact"`
-	Recognized RecoveryTotals          `json:"recognized"`
-	Eligible   map[int]*RecoveryTotals `json:"eligible"`
-	ModifiedAt int64                   `json:"modifiedAt"`
-	Warnings   int                     `json:"warnings"`
+	RecentBytes int64                   `json:"recentBytes"`
+	Kind        string                  `json:"kind"`
+	Name        string                  `json:"name"`
+	Impact      string                  `json:"impact"`
+	Recognized  RecoveryTotals          `json:"recognized"`
+	Eligible    map[int]*RecoveryTotals `json:"eligible"`
+	ModifiedAt  int64                   `json:"modifiedAt"`
+	Warnings    int                     `json:"warnings"`
 }
 
 type DeveloperReport struct {
@@ -108,12 +109,25 @@ func (d *Disk) scanDeveloper(ctx context.Context, kind string, days int, accept 
 			// the file and its parents after the native confirmation.
 			parents := map[string]scan.Stamp{}
 			tree, err := scan.Tree(ctx, item.Path, func(rel string, size, modified int64, mode fs.FileMode) {
-				if size <= 0 || mode.Perm()&0111 != 0 || !cacheLayout(item.Kind, rel) {
+				if size <= 0 {
+					return
+				}
+				// Go stores linked binaries inside hash-d directories. Show their
+				// occupancy, but never issue a recovery ticket for executables.
+				executable := mode.Perm()&0111 != 0
+				if executable {
+					if item.Kind != "go" || !rules.CacheEntry("go", rel, false, uint16(mode.Perm())) {
+						return
+					}
+				} else if !cacheLayout(item.Kind, rel) {
 					return
 				}
 				group.Recognized.add(size)
 				group.ModifiedAt = max(group.ModifiedAt, modified)
-				if !rules.Expired(modified, now, days) {
+				if modified > 0 && modified <= now.UnixMilli() && !rules.Expired(modified, now, 7) {
+					group.RecentBytes += size
+				}
+				if executable || !rules.Expired(modified, now, days) {
 					return
 				}
 				path := filepath.Join(item.Path, filepath.FromSlash(rel))

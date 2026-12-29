@@ -86,6 +86,9 @@ func printPretty(w io.Writer, report any) bool {
 				rec = "(info)"
 			}
 			fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%s\n", c.Title, rec, formatPrettyBytes(c.TotalBytes), c.Count, c.Subtitle)
+			for _, recent := range c.RecentCaches {
+				fmt.Fprintf(tw, "  %s\t(excluded)\t%s\t-\tModified within 7 days\n", recent.Name, formatPrettyBytes(recent.Bytes))
+			}
 		}
 		return true
 

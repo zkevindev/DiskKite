@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
@@ -256,5 +257,21 @@ func TestLocalEngine(t *testing.T) {
 	reclaimed, err := pruneBuildCache(t.Context(), socket)
 	if reclaimed != 10 || err != nil {
 		t.Fatal(reclaimed, err)
+	}
+}
+
+func TestCLIScanNeverReturnsCleanupIDs(t *testing.T) {
+	d := sandbox(t)
+	r, err := cliCacheReport(t.Context(), d)
+	if err != nil || !r.ReadOnly || len(r.Items) == 0 {
+		t.Fatal(r, err)
+	}
+	raw, err := json.Marshal(r)
+	if err != nil || strings.Contains(string(raw), `"id"`) {
+		t.Fatal(string(raw), err)
+	}
+	gui, err := d.Scan(t.Context())
+	if err != nil || gui.ReadOnly || len(gui.Items) == 0 || gui.Items[0].ID == "" {
+		t.Fatal(gui, err)
 	}
 }
