@@ -31,7 +31,7 @@ DiskKite 帮你查清磁盘空间花在了哪里。你可以先做一次**空间
 
 ## 下载安装
 
-**[下载 DiskKite v1.32.0 正式版](https://github.com/zkevindev/DiskKite/releases/tag/v1.32.0)** · macOS、Windows 和 Linux 均使用 [MyGo](https://github.com/egoist/mygo) 原生界面，安装后无需 Go。升级会保留本机的偏好设置、保护路径和回收区数据。
+**[下载 DiskKite v1.33.0 正式版](https://github.com/zkevindev/DiskKite/releases/tag/v1.33.0)** · macOS、Windows 和 Linux 均使用 [MyGo](https://github.com/egoist/mygo) 原生界面，安装后无需 Go。升级会保留本机的偏好设置、保护路径和回收区数据。
 
 按下表选择适合你的安装包，macOS 也可以使用 Homebrew。
 
@@ -80,13 +80,15 @@ go run .
 
 「监听端口」按进程、协议和端口合并 IPv4、IPv6 地址。输入端口、PID、地址、命令或工作目录，展开查看启动时间、运行时长和进程详情。**结束进程会同时关闭它的所有监听端口**，受保护进程仅供查看。
 
-**v1.33.0 开发版** 在 macOS 上标记来自废纸篓或原路径已失效的残留进程。展开查看路径来源、只读原因，或点「查看关联数据」核对应用目录和个人音乐。只有核实归属后才可手动请求退出。
-
 窗口缩小时，侧栏环图会保留可用百分比和容量。将指针移到紧凑卡片上可查看磁盘明细。点击底部的显示器、太阳或月亮图标可直接切换跟随系统、浅色或深色。
 
 按 **⌘K** 快速跳转、**⌘,** 打开偏好设置、**⌘R** 重新扫描。Windows 和 Linux 使用 Ctrl。macOS 可将鼠标停在支持预览的文件上，按空格键快速查看。
 
-### v1.32.0 正式版 · 清理前看清影响
+### v1.33.0 正式版 · 残留进程与关联数据
+
+把应用移到废纸篓后，后台服务可能还在监听端口。在 macOS 的「监听端口」里搜索「残留进程」，展开即可核对程序路径和保护原因。身份核实后可以手动请求退出。点「查看关联数据」可检查同名应用数据和个人音乐，这些目录仅供查看，不计入可释放空间。
+
+### v1.32.0 · 清理前看清影响
 
 在「空间体检」中打开分类明细，先看哪些缓存能重建、哪些需要重新下载。正在使用的缓存会提示退出后重扫。即使解压文件内容一致，疑似个人资料的压缩包仍需人工确认。macOS 安装包还会核对已安装应用的显示名、Bundle ID 和版本。详见[判断依据](docs/guide.md#如何判断缓存和安装包能否清理)。
 
@@ -155,10 +157,10 @@ DiskKite --warn-below-gib 20 --pretty
 - [从源码构建](docs/development.md) — Go / MyGo 开发环境、测试与发行打包
 - [反馈与建议](https://github.com/zkevindev/DiskKite/issues) — 欢迎提交 Bug 报告或功能建议（公开截图前请注意遮挡隐私路径）
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.32.0/DiskKite-1.32.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.32.0/DiskKite-1.32.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.32.0/DiskKite-1.32.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.32.0/DiskKite-1.32.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.32.0/DiskKite-1.32.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.32.0/DiskKite-1.32.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.32.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.33.0/DiskKite-1.33.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.33.0/DiskKite-1.33.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.33.0/DiskKite-1.33.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.33.0/DiskKite-1.33.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.33.0/DiskKite-1.33.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.33.0/DiskKite-1.33.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.33.0/SHA256SUMS.txt
