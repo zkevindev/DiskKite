@@ -168,6 +168,10 @@ DiskKite --warn-below-gib 20 --pretty
 - [从源码构建](docs/development.md) — Go / MyGo 开发环境、测试与发行打包
 - [反馈与建议](https://github.com/zkevindev/DiskKite/issues) — 欢迎提交 Bug 报告或功能建议（公开截图前请注意遮挡隐私路径）
 
+## 许可证
+
+[MIT 许可证](LICENSE)
+
 [mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.34.0/DiskKite-1.34.0-macos-arm64.zip
 [mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.34.0/DiskKite-1.34.0-macos-amd64.zip
 [win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.34.0/DiskKite-1.34.0-windows-arm64.zip

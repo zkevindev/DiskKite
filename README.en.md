@@ -170,6 +170,10 @@ Settings, reports, the cleanup ledger and recovery metadata can contain private 
 - [Build from Source (Chinese)](docs/development.md) — Go / MyGo setup, tests, and release packaging
 - [Issues & Feedback](https://github.com/zkevindev/DiskKite/issues) — Report bugs or suggest features
 
+## License
+
+[MIT License](LICENSE)
+
 [mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.34.0/DiskKite-1.34.0-macos-arm64.zip
 [mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.34.0/DiskKite-1.34.0-macos-amd64.zip
 [win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.34.0/DiskKite-1.34.0-windows-arm64.zip
