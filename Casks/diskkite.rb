@@ -1,9 +1,9 @@
 cask "diskkite" do
   arch arm: "arm64", intel: "amd64"
 
-  version "1.29.1"
-  sha256 arm:   "e22b82f7e0a376f888b20c70f41fa858cdfbf567985a852fda70812f2d8836a4",
-         intel: "4ab587a5ace63ad8658e45a1ca44cf4313e356146b1f6d29225c6a7d5c85e1f0"
+  version "1.30.0"
+  sha256 arm:   "4bea5b5f584d1c799a9db05a8e735609e17865cff6c2c26d20b0f49de2e9622b",
+         intel: "2c9a3408e66b713b92aac6b3a21ccb763cb43a0d869b0570549690761ee34522"
 
   url "https://github.com/zkevindev/DiskKite/releases/download/v#{version}/DiskKite-#{version}-macos-#{arch}.zip"
   name "DiskKite"
