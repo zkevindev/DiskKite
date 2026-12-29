@@ -4,6 +4,10 @@
 
 <h1 align="center">DiskKite</h1>
 
+<p align="center">
+  <a href="https://awesomemygo.dev/apps/diskkite"><img src="https://awesomemygo.dev/badge.svg" alt="Listed on Awesome MyGo"></a>
+</p>
+
 <p align="center"><strong>看清磁盘空间去了哪里，安心决定保留什么。</strong></p>
 
 <p align="center">

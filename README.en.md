@@ -4,6 +4,10 @@
 
 <h1 align="center">DiskKite</h1>
 
+<p align="center">
+  <a href="https://awesomemygo.dev/apps/diskkite"><img src="https://awesomemygo.dev/badge.svg" alt="Listed on Awesome MyGo"></a>
+</p>
+
 <p align="center"><strong>See where your disk space went, and decide what is worth keeping.</strong></p>
 
 <p align="center">
