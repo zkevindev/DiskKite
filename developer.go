@@ -92,6 +92,12 @@ func (d *Disk) scanDeveloper(ctx context.Context, kind string, days int, accept 
 	now := time.Now()
 	state := newInspection(d.inspectionContext(ctx))
 	busy, busyErr := state.opened()
+	// On Linux /proc may hide another process's fd table. Probe only
+	// recognized regular files with the same lease check used before moving.
+	partial := runtime.GOOS == "linux" && (busyErr != nil || busy == nil)
+	if partial {
+		busy, busyErr = busyFiles(ctx)
+	}
 	matched := false
 	for _, item := range d.safeCaches() {
 		if err := ctx.Err(); err != nil {
@@ -183,7 +189,7 @@ func (d *Disk) scanDeveloper(ctx context.Context, kind string, days int, accept 
 		}
 		if group.Level != keep && group.Eligible[7].Count == 0 && accept == nil {
 			group.Level, group.Status = keep, ""
-		} else if group.Level == recommended && group.Warnings > 0 {
+		} else if group.Level == recommended && (group.Warnings > 0 || partial) {
 			group.Level, group.Status = review, reviewStatus
 		}
 		result.Warnings += group.Warnings

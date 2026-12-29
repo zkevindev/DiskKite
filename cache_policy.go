@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"encoding/csv"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -22,6 +24,9 @@ func processSnapshot(ctx context.Context) runningApps {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
+	if runtime.GOOS == "linux" {
+		return linuxProcessNames(ctx)
+	}
 	cmd := "/bin/ps"
 	args := []string{"-ax", "-o", "comm="}
 	if runtime.GOOS == "windows" {
@@ -43,6 +48,31 @@ func processSnapshot(ctx context.Context) runningApps {
 			if len(row) > 0 {
 				names = append(names, row[0])
 			}
+		}
+	}
+	return processNames(names)
+}
+
+// Read executable names directly. Minimal Linux installations need not
+// include procps, and the comm files do not contain command arguments.
+func linuxProcessNames(ctx context.Context) runningApps {
+	entries, err := os.ReadDir("/proc")
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, entry := range entries {
+		if ctx.Err() != nil {
+			return nil
+		}
+		if _, err := strconv.Atoi(entry.Name()); err != nil {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join("/proc", entry.Name(), "comm"))
+		if err == nil {
+			names = append(names, string(raw))
+		} else if !os.IsNotExist(err) {
+			return nil
 		}
 	}
 	return processNames(names)
