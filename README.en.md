@@ -82,6 +82,8 @@ go run .
 
 **Ports** groups IPv4 and IPv6 bindings by process, protocol and port. Search by port, PID, address, command or working directory. Check start time and uptime before requesting termination. This affects all ports owned by the process. Protected processes remain read-only.
 
+**In development for v1.33.0** · On macOS, Ports identifies residual processes from apps moved to Trash or removed from disk. Expand a row to inspect path evidence, see why a process is protected, or review related app data and music. Only verified owners can request termination.
+
 In short windows, the sidebar ring shows the percentage of free space next to the available and total capacity. Hover over the compact card for a breakdown. Select the monitor, sun or moon to follow the system theme or switch to light or dark mode.
 
 Use **⌘K** to jump to a tool, **⌘,** for preferences and **⌘R** to rescan. Use Ctrl on Windows and Linux. On macOS, hover over a supported file and press Space for Quick Look.

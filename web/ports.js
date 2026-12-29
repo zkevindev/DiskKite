@@ -75,6 +75,8 @@ function renderPorts() {
     const pidLabel = element("span", "portPid", item.pid ? "PID " + item.pid : tr("进程未知", "Unknown process"));
     head.append(procName, pidLabel);
     identity.append(head);
+    if (item.residual) identity.append(element("span", "portCmd", item.inTrash ? tr("残留进程 · 应用已移至废纸篓", "Residual · App moved to Trash") : tr("残留进程 · 原路径失效或不可访问", "Residual · Original path unavailable")));
+    if (item.pathSource === "lsof") identity.append(element("span", "portCmd", "lsof · " + item.path));
     if (item.command) {
       const cmdEl = element("div", "portCmd", item.command);
       cmdEl.title = item.command;
@@ -118,7 +120,7 @@ function renderPorts() {
       action.append(btn);
     } else {
       const ro = element("span", "portReadOnly");
-      ro.title = tr("系统进程、其他用户或无法核实身份的进程受保护。", "System, other-user and unverified processes are protected.");
+      ro.title = item.protectionReason || tr("系统进程、其他用户或无法核实身份的进程受保护。", "System, other-user and unverified processes are protected.");
       ro.append(element("i", "i-lock"), element("span", "", tr("只读", "Read only")));
       action.append(ro);
     }

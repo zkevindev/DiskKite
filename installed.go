@@ -88,17 +88,20 @@ func bundleMatch(ctx context.Context, home, name string) (installedApp, string) 
 	}
 	return matchInstaller(name, get())
 }
-func matchInstaller(name string, apps []installedApp) (installedApp, string) {
+func installerStem(name string) (string, string) {
 	name = strings.TrimSuffix(name, filepath.Ext(name))
 	var v string
 	if pos := versionToken.FindStringSubmatchIndex(name); pos != nil {
 		if suffix := name[pos[3]:]; suffix != "" && platformSuffix.ReplaceAllString(suffix, "") != "" {
-			return installedApp{}, ""
+			return "", ""
 		}
 		v = name[pos[2]:pos[3]]
 		name = name[:pos[0]]
 	}
-	stem := platformSuffix.ReplaceAllString(name, "")
+	return platformSuffix.ReplaceAllString(name, ""), v
+}
+func matchInstaller(name string, apps []installedApp) (installedApp, string) {
+	stem, v := installerStem(name)
 	key := appKey(stem)
 	alt := appKey(strings.TrimSuffix(stem, "Mac"))
 	if len(alt) < 3 || v == "" {

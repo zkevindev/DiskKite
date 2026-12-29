@@ -111,7 +111,11 @@ func (d *checkupDetails) categoryRows(category, level, query string, cloud bool)
 	case "residuals":
 		for _, i := range d.residuals.Items {
 			modified = i.ModifiedAt
-			add(review, filepath.Base(i.Path), nt("未匹配到应用，请核实是否仍有用途"), i.Path, i.Bytes, i.ID)
+			if i.Level == keep {
+				add(keep, i.AppName+" · "+nt(i.Kind), i.Reason, i.Path, i.Bytes, "")
+			} else {
+				add(review, filepath.Base(i.Path), nt("未匹配到应用，请核实是否仍有用途"), i.Path, i.Bytes, i.ID)
+			}
 		}
 	case "idecaches":
 		for _, i := range d.ide.Items {

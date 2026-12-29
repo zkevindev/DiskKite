@@ -28,6 +28,7 @@ func windowsOwner(pid int, h windows.Handle) portOwner {
 	o.path = windows.UTF16ToString(buf[:n])
 	var session, self uint32
 	if windows.ProcessIdToSessionId(uint32(pid), &session) != nil || session == 0 || windows.ProcessIdToSessionId(uint32(os.Getpid()), &self) != nil || session != self {
+		o.reason = "无法核实当前登录会话"
 		return o
 	}
 	var token windows.Token
@@ -41,10 +42,12 @@ func windowsOwner(pid int, h windows.Handle) portOwner {
 	}
 	who, err := token.GetTokenUser()
 	if err != nil || !who.User.Sid.Equals(me.User.Sid) || token.IsElevated() {
+		o.reason = "其他用户、权限提升或令牌无法核实"
 		return o
 	}
 	system, err := windows.GetWindowsDirectory()
 	if err != nil || strings.HasPrefix(strings.ToLower(o.path), strings.ToLower(system)+"\\") {
+		o.reason = "系统目录或无法核实系统路径"
 		return o
 	}
 	o.own = true

@@ -367,7 +367,7 @@ function openInsight(mode) {
     installers: "扫描下载、桌面与文稿目录中的 .dmg / .pkg / .iso / .xip 等遗留安装包。已挂载镜像自动保护，支持空格键 Quick Look 预览。",
     archives: "扫描下载、桌面与文稿中「已存在同名解压目录」的压缩包，并只读诊断虚拟机与容器大磁盘镜像（.vmdk / .qcow2 / .vhdx / .pvm / .utm）。",
     xcode: "识别 DerivedData、归档、设备调试符号与模拟器缓存。移到废纸篓后可恢复，请先退出 Xcode 与模拟器。",
-    residuals: "仅列出未匹配到安装记录且至少 30 天未修改的缓存/日志目录。勾选核对后移到系统回收站，清倒前可恢复。",
+    residuals: "未匹配应用的旧缓存和日志可核对，关联应用数据和个人音乐仅供查看。",
     history: viewingHidden()
       ? "只读诊断 APFS 可清除空间、本地快照、iOS 备份与废纸篓占用，不修改系统快照或备份。"
       : viewingTimeline()

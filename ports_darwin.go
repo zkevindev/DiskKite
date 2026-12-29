@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -22,33 +21,6 @@ var portPIDPath = sync.OnceValue(func() func(int32, *byte, uint32) int32 {
 	}
 	return f
 })
-
-func darwinOwner(pid int) portOwner {
-	o := portOwner{pid: pid}
-	// Some protected processes expose a start time but no executable path.
-	info, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
-	if err != nil || int(info.Proc.P_pid) != pid {
-		return o
-	}
-	o.start = info.Proc.P_starttime.Nano()
-	f := portPIDPath()
-	if f == nil {
-		return o
-	}
-	var buf [4096]byte
-	if f(int32(pid), &buf[0], uint32(len(buf))) <= 0 {
-		return o
-	}
-	o.path = unix.ByteSliceToString(buf[:])
-	uid := uint32(os.Getuid())
-	o.own = uid != 0 && info.Eproc.Ucred.Uid == uid && info.Eproc.Pcred.P_ruid == uid
-	for _, prefix := range []string{"/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/", "/Library/Apple/"} {
-		if strings.HasPrefix(o.path, prefix) {
-			o.own = false
-		}
-	}
-	return o
-}
 
 func parseLsof(data []byte, proto string) []PortRow {
 	var rows []PortRow
@@ -189,7 +161,7 @@ func localPorts(ctx context.Context) ([]PortRow, error) {
 	var pids []int
 	for i, r := range rows {
 		if _, ok := owners[r.PID]; !ok {
-			owners[r.PID] = darwinOwner(r.PID)
+			owners[r.PID] = darwinOwner(ctx, r.PID)
 			if r.PID > 0 {
 				pids = append(pids, r.PID)
 			}
@@ -205,7 +177,7 @@ func localPorts(ctx context.Context) ([]PortRow, error) {
 }
 
 func stopPortOwner(o portOwner) error {
-	if !o.allowed() || darwinOwner(o.pid) != o {
+	if !o.allowed() || darwinOwner(context.Background(), o.pid) != o {
 		return errPortChanged
 	}
 	return unix.Kill(o.pid, unix.SIGTERM)

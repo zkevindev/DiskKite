@@ -51,7 +51,16 @@ func printPretty(w io.Writer, report any) bool {
 			started, elapsed := row.timing(now)
 			access := "Review in app"
 			if row.Protected {
-				access = "Read only"
+				access = "Read only · " + row.ProtectionReason
+			}
+			if row.Residual {
+				access += " · residual"
+			}
+			if row.InTrash {
+				access += " · Trash"
+			}
+			if row.PathSource == "lsof" {
+				access += " · lsof"
 			}
 			ctxInfo := row.Command
 			if row.CWD != "" && row.CWD != "/" {

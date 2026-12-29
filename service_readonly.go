@@ -137,3 +137,5 @@ func (d *Disk) Scan(ctx context.Context) (Report, error) {
 	report.ScannedAt = time.Now().UnixMilli()
 	return report, nil
 }
+
+func (d *Disk) appendLinkedResidues(context.Context, *FileReport) error { return nil }

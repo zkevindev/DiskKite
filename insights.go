@@ -23,6 +23,8 @@ type residueSource struct {
 }
 
 type residualState struct {
+	// Session-only hints survive an exit and port refresh. Never grant cleanup.
+	apps    sync.Map // app name -> last mapped executable
 	mu      sync.Mutex
 	visible map[string]bool
 	tickets map[string]residualTicket
@@ -44,6 +46,9 @@ func (d *Disk) Residuals(ctx context.Context) (FileReport, error) {
 	}
 	r, err := residuals(ctx, sources, time.Now().Add(-30*24*time.Hour).UnixMilli())
 	r.Warnings += warnings
+	if err == nil {
+		err = d.appendLinkedResidues(ctx, &r)
+	}
 	return r, err
 }
 
@@ -63,6 +68,9 @@ func (d *Disk) ReviewResiduals(ctx context.Context) (FileReport, error) {
 	protected := d.protectedChecker()
 	for i, item := range r.Items {
 		s.visible[item.Path] = true
+		if item.Level == keep {
+			continue
+		}
 		if !contains(d.home, item.Path) || scan.CheckPath(item.Path) != nil || hasGitDir(item.Path) || (protected != nil && protected(item.Path)) {
 			continue
 		}
@@ -148,7 +156,9 @@ func (d *Disk) TrashResiduals(ctx context.Context, ids []string) (ProjectResult,
 	}
 	stillMissing := map[string]FileRow{}
 	for _, item := range fresh.Items {
-		stillMissing[item.Path] = item
+		if item.Level != keep {
+			stillMissing[item.Path] = item
+		}
 	}
 	busy, err := busyFiles(ctx)
 	if err != nil {

@@ -60,6 +60,35 @@ func TestNativeListeners(t *testing.T) {
 	}
 }
 
+func demoResidual() PortRow {
+	return PortRow{PID: 23109, Protocol: "TCP", Address: "127.0.0.1", Port: 8765, Process: "AudioDemo", AppName: "AudioDemo", CWD: "/", Path: "/Users/demo/.Trash/AudioDemo.app/Contents/MacOS/AudioDemo", PathSource: "lsof", ID: "demo", Residual: true, InTrash: true, StartedAt: time.Now().Add(-6 * time.Hour).UnixMilli()}
+}
+
+func TestNativeResidualLabels(t *testing.T) {
+	p := demoResidual()
+	a := nativeDashboard{page: portPage, limit: 60, ports: PortReport{Items: []PortRow{p}}, query: "残留进程"}
+	win := ui.NewTester(a.view, 840, 580)
+	if err := win.Click("TCP 8765 · AudioDemo · PID 23109"); err != nil {
+		t.Fatal(err)
+	}
+	win.Frame()
+	for _, label := range []string{"残留进程", "应用已移至废纸篓", "查看关联数据", "结束进程…"} {
+		if !win.HasText(label) {
+			t.Fatal(label, win.Texts())
+		}
+	}
+	if win.HasText("定位") {
+		t.Fatal("root folder is not an app location")
+	}
+	a.ports.Items[0].InTrash = false
+	a.ports.Items[0].Protected = true
+	a.ports.Items[0].ProtectionReason = "映射文件与磁盘文件不一致"
+	win.Frame()
+	if win.HasText("结束进程…") || win.HasText("查看关联数据") || !win.HasText("映射文件与磁盘文件不一致 · 仅供查看") {
+		t.Fatal(win.Texts())
+	}
+}
+
 func TestNativePagePreviews(t *testing.T) {
 	dir := os.Getenv("DISKKITE_NATIVE_PREVIEWS")
 	if dir == "" {
@@ -81,6 +110,10 @@ func TestNativePagePreviews(t *testing.T) {
 		}
 	}
 	save("ports", portPage, 1060, 720)
+	a.ports.Items = append([]PortRow{demoResidual()}, a.ports.Items...)
+	a.expanded = &groupListeners(a.ports.Items)[0].key
+	save("residual-port", portPage, 840, 580)
+	a.ports = demoListeners()
 	a.theme = 2
 	a.expanded = &groupListeners(a.ports.Items)[0].key
 	save("narrow", portPage, 840, 580)

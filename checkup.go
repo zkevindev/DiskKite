@@ -278,17 +278,25 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 			slots[4].warnings = 1
 			return
 		}
+		var actionable int64
+		var candidates int
+		for _, i := range r.Items {
+			if i.Level != keep {
+				actionable += i.Bytes
+				candidates++
+			}
+		}
 		sub := "未发现超过 30 天未修改的疑似残留目录"
 		if r.Count > 0 {
-			sub = fmt.Sprintf("%d 个未匹配已安装应用的旧目录 · 核实后可移到回收站", r.Count)
+			sub = fmt.Sprintf("旧目录 %d 项可核对 · 关联数据 %d 项仅供查看", candidates, r.Count-candidates)
 		}
 		slots[4] = slot{
 			ok: true, warnings: r.Warnings,
 			cat: CheckupCategory{
 				Key: "residuals", Title: "疑似卸载残留", Subtitle: sub,
 				TargetView: "insights", TargetMode: "residuals",
-				ActionableBytes: r.Bytes, TotalBytes: r.Bytes,
-				Count: r.Count, ActionLabel: "去核对残留",
+				ActionableBytes: actionable, TotalBytes: r.Bytes,
+				Count: candidates, ActionLabel: "去核对残留",
 			},
 		}
 	}()

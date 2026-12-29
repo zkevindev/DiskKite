@@ -93,7 +93,14 @@ func (a *nativeDashboard) listeners(c *ui.Context) {
 		if a.protocol != "" && a.protocol != p.Protocol {
 			continue
 		}
-		if q != "" && !strings.Contains(strings.ToLower(p.Process+" "+strconv.Itoa(p.PID)+" "+p.Path+" "+p.Command+" "+p.CWD+" "+strings.Join(g.endpoints, " ")), q) {
+		status := nt(p.ProtectionReason)
+		if p.Residual {
+			status += " " + nt("残留进程")
+		}
+		if p.InTrash {
+			status += " " + nt("应用已移至废纸篓")
+		}
+		if q != "" && !strings.Contains(strings.ToLower(status+" "+p.Process+" "+strconv.Itoa(p.PID)+" "+p.Path+" "+p.Command+" "+p.CWD+" "+strings.Join(g.endpoints, " ")), q) {
 			continue
 		}
 		matches = append(matches, g)
@@ -157,7 +164,12 @@ func (a *nativeDashboard) listeners(c *ui.Context) {
 					})
 					ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 						line(c, p.Process, 14, ink(t), 620)
-						ui.Textf(c, "PID %d", p.PID).TextColor(hint(t)).FontSize(11)
+						ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
+							ui.Textf(c, "PID %d", p.PID).TextColor(hint(t)).FontSize(11)
+							if p.Residual {
+								chip(c, nt("残留进程"), violet(t))
+							}
+						})
 					})
 					ui.Column(c).Width(addressWidth).Gap(4).Children(func() {
 						addr := p.Address
@@ -189,7 +201,24 @@ func (a *nativeDashboard) listeners(c *ui.Context) {
 				if open {
 					ui.Column(c).Gap(7).Padding(12).Radius(8).Background(panelColor(t)).Children(func() {
 						ui.Text(c, strings.Join(g.endpoints, "   ·   ")).FontSize(12).TextColor(ink(t))
-						if p.CWD != "" {
+						if p.Residual {
+							inline(c, func() {
+								label := nt("原可执行文件路径已失效或无法访问")
+								if p.InTrash {
+									label = nt("应用已移至废纸篓")
+								}
+								ui.Text(c, label).FontSize(12).FontWeight(600).TextColor(violet(t))
+								if p.AppName != "" && !p.Protected {
+									ui.Button(c, nt("查看关联数据")).OnClick(func() {
+										a.invalidateCheckup()
+										a.openCategory("residuals")
+										a.grade = 2
+										a.query = p.AppName
+									})
+								}
+							})
+						}
+						if p.CWD != "" && p.CWD != "/" {
 							inline(c, func() {
 								ui.Button(c, nt("定位")).OnClick(func() { a.alert(a.disk.Reveal(p.CWD)) })
 								ui.Text(c, p.CWD).Grow(1).MinWidth(0).MaxLines(1).Ellipsis("…").FontSize(12).TextColor(hint(t)).Tooltip(p.CWD)
@@ -199,7 +228,11 @@ func (a *nativeDashboard) listeners(c *ui.Context) {
 							note(c, p.Command)
 						}
 						if p.Path != "" {
-							ui.Text(c, p.Path).FontSize(12).TextColor(hint(t)).Tooltip(p.Path)
+							path := p.Path
+							if p.PathSource == "lsof" {
+								path = nt("lsof 映射记录") + " · " + path
+							}
+							line(c, path, 12, hint(t), 450)
 						}
 						ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
 							if localPortURL(p.Protocol, p.Address, p.Port) != "" {
@@ -207,7 +240,11 @@ func (a *nativeDashboard) listeners(c *ui.Context) {
 							}
 							if p.ID == "" || p.Protected {
 								glyph(c, "lock", 13, hint(t))
-								ui.Text(c, nt("受保护或无法确认归属，仅供查看")).TextColor(hint(t)).FontSize(12)
+								reason := p.ProtectionReason
+								if reason == "" {
+									reason = "本次扫描仅供查看"
+								}
+								ui.Text(c, nt(reason)+" · "+nt("仅供查看")).TextColor(hint(t)).FontSize(12)
 							} else {
 								ui.Text(c, nt("结束进程会关闭该进程的全部监听端口")).FontSize(12).TextColor(hint(t))
 								ui.Spacer(c)

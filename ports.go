@@ -21,19 +21,24 @@ import (
 )
 
 type PortRow struct {
-	ID            string `json:"id,omitempty"`
-	Protocol      string `json:"protocol"`
-	Address       string `json:"address"`
-	Port          int    `json:"port"`
-	PID           int    `json:"pid"`
-	Process       string `json:"process"`
-	Path          string `json:"path,omitempty"`
-	CWD           string `json:"cwd,omitempty"`
-	Command       string `json:"command,omitempty"`
-	StartedAt     int64  `json:"startedAt"`
-	UptimeSeconds int64  `json:"uptimeSeconds"`
-	Protected     bool   `json:"protected"`
-	owner         portOwner
+	ID               string `json:"id,omitempty"`
+	Protocol         string `json:"protocol"`
+	Address          string `json:"address"`
+	Port             int    `json:"port"`
+	PID              int    `json:"pid"`
+	Process          string `json:"process"`
+	Path             string `json:"path,omitempty"`
+	CWD              string `json:"cwd,omitempty"`
+	Command          string `json:"command,omitempty"`
+	StartedAt        int64  `json:"startedAt"`
+	UptimeSeconds    int64  `json:"uptimeSeconds"`
+	Protected        bool   `json:"protected"`
+	ProtectionReason string `json:"protectionReason,omitempty"`
+	PathSource       string `json:"pathSource,omitempty"`
+	Residual         bool   `json:"residual,omitempty"`
+	InTrash          bool   `json:"inTrash,omitempty"`
+	AppName          string `json:"appName,omitempty"`
+	owner            portOwner
 }
 
 type PortReport struct {
@@ -42,10 +47,15 @@ type PortReport struct {
 }
 
 type portOwner struct {
-	pid   int
-	path  string
-	start int64 // Unix nanoseconds, retained at full resolution for identity checks
-	own   bool
+	pid                 int
+	path                string
+	start               int64 // Unix nanoseconds, retained at full resolution for identity checks
+	own                 bool
+	reason, source, app string
+	residual, inTrash   bool
+	// Bind a fallback identity to the original executable and mapped file.
+	original      string
+	device, inode uint64
 }
 
 type portState struct {
@@ -61,15 +71,31 @@ type portState struct {
 var errPortChanged = errors.New("监听端口或进程身份已变化，请刷新后重试")
 var errPortRead = errors.New("无法完整读取本机端口，请检查系统权限")
 
-func (o portOwner) allowed() bool {
-	if !o.own || o.pid <= 1 || o.pid == os.Getpid() || o.pid == os.Getppid() || o.start <= 0 || !filepath.IsAbs(o.path) || strings.IndexFunc(o.path, unicode.IsControl) >= 0 {
-		return false
+func (o portOwner) allowed() bool { return o.protectionReason() == "" }
+
+func (o portOwner) protectionReason() string {
+	switch {
+	case o.pid <= 0:
+		return "无法确认进程编号"
+	case o.pid == 1:
+		return "系统核心进程"
+	case o.pid == os.Getpid() || o.pid == os.Getppid():
+		return "DiskKite 或其父进程"
+	case o.reason != "":
+		return o.reason
+	case o.start <= 0:
+		return "无法核实进程启动时间"
+	case !filepath.IsAbs(o.path) || strings.IndexFunc(o.path, unicode.IsControl) >= 0:
+		return "无法核实可执行文件路径"
 	}
 	switch strings.ToLower(filepath.Base(o.path)) {
-	case "diskkite", "diskkite.exe", "launchd", "systemd", "loginwindow", "finder", "dock", "windowserver", "explorer.exe", "winlogon.exe", "csrss.exe", "lsass.exe", "svchost.exe", "services.exe":
-		return false
+	case "diskkite", "diskkite.exe", "launchd", "systemd", "loginwindow", "finder", "dock", "windowserver", "explorer.exe", "winlogon.exe", "lsass.exe", "csrss.exe", "svchost.exe", "services.exe":
+		return "受保护的系统或应用进程"
 	}
-	return true
+	if !o.own {
+		return "无法核实当前用户的操作权限"
+	}
+	return ""
 }
 
 func (r PortRow) uptime(now int64) int64 {
@@ -286,7 +312,12 @@ func (s *portState) snapshot(ctx context.Context) ([]PortRow, error) {
 		if r.Process == "" {
 			r.Process = "—"
 		}
-		r.Protected = r.PID != r.owner.pid || !r.owner.allowed()
+		r.ProtectionReason = r.owner.protectionReason()
+		if r.PID != r.owner.pid {
+			r.ProtectionReason = "进程编号与监听记录不一致"
+		}
+		r.Protected = r.ProtectionReason != ""
+		r.PathSource, r.Residual, r.InTrash, r.AppName = r.owner.source, r.owner.residual, r.owner.inTrash, r.owner.app
 	}
 	if items == nil {
 		items = []PortRow{}
@@ -337,7 +368,13 @@ func (s *portState) report(ctx context.Context, interactive bool) (PortReport, e
 }
 
 func (d *Disk) ListeningPorts(ctx context.Context) (PortReport, error) {
-	return d.ports.report(ctx, true)
+	r, err := d.ports.report(ctx, true)
+	for _, p := range r.Items {
+		if p.Residual && p.AppName != "" && !p.Protected {
+			d.residuals.apps.Store(p.AppName, p.Path)
+		}
+	}
+	return r, err
 }
 
 func (d *Disk) OpenLocalPort(port int, address string) error {
@@ -378,6 +415,13 @@ func (d *Disk) confirmPort(ctx context.Context, rows []PortRow) (bool, error) {
 		timing = "Started " + started + " · Uptime " + elapsed
 	}
 	var detailLines []string
+	if r.Residual {
+		msg := "残留进程 · 结束进程不会删除应用数据"
+		if en {
+			msg = "Residual process · Ending it leaves app data intact"
+		}
+		detailLines = append(detailLines, msg)
+	}
 	detailLines = append(detailLines, r.Path)
 	if r.CWD != "" {
 		if en {

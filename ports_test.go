@@ -94,7 +94,7 @@ func TestPortTicketBoundToProcessAndAllEndpoints(t *testing.T) {
 		}
 	}
 	for _, mutate := range []func(*PortRow){
-		func(r *PortRow) { r.owner.start++ }, func(r *PortRow) { r.owner.own = false }, func(r *PortRow) { r.owner.path += "changed" }, func(r *PortRow) { r.Port++ }, func(r *PortRow) { r.Address = "::1" },
+		func(r *PortRow) { r.owner.inode++ }, func(r *PortRow) { r.owner.device++ }, func(r *PortRow) { r.owner.start++ }, func(r *PortRow) { r.owner.own = false }, func(r *PortRow) { r.owner.path += "changed" }, func(r *PortRow) { r.Port++ }, func(r *PortRow) { r.Address = "::1" },
 	} {
 		rows = original
 		id = scan()

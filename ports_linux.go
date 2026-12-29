@@ -56,7 +56,12 @@ func linuxOwner(pid int) portOwner {
 	}
 	o.start = (clock.boot+ticks/clock.hz)*int64(time.Second) + ticks%clock.hz*int64(time.Second)/clock.hz
 	uid := os.Getuid()
-	if uid == 0 || uid != os.Geteuid() || strings.HasSuffix(o.path, " (deleted)") {
+	if strings.HasSuffix(o.path, " (deleted)") {
+		o.residual = true
+		o.reason = "可执行文件已删除，无法核实路径"
+		return o
+	}
+	if uid == 0 || uid != os.Geteuid() {
 		return o
 	}
 	status, err := os.ReadFile(dir + "/status")
@@ -72,10 +77,14 @@ func linuxOwner(pid int) portOwner {
 	}
 	for _, id := range fields {
 		if id != strconv.Itoa(uid) {
+			o.reason = "进程不属于当前用户或身份已切换"
 			return o
 		}
 	}
 	o.own = !strings.HasPrefix(o.path, "/usr/lib/systemd/") && !strings.HasPrefix(o.path, "/usr/libexec/")
+	if !o.own {
+		o.reason = "受保护的系统路径"
+	}
 	return o
 }
 

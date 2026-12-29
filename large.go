@@ -15,6 +15,9 @@ import (
 const maxFiles = 500
 
 type FileRow struct {
+	Level      string `json:"level,omitempty"`
+	AppName    string `json:"appName,omitempty"`
+	Reason     string `json:"reason,omitempty"`
 	ID         string `json:"id,omitempty"`
 	Path       string `json:"path"`
 	Kind       string `json:"kind,omitempty"`
