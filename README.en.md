@@ -27,17 +27,9 @@ DiskKite helps you track down storage growth, review cleanup candidates and reco
 
 ## Download & Install
 
-**Native desktop app from source** · The default build on `main` uses [MyGo](https://github.com/egoist/mygo) native controls. With Go 1.27.3 or newer installed, run the following commands.
+**[Download DiskKite v1.29.0](https://github.com/zkevindev/DiskKite/releases/tag/v1.29.0)** · The desktop app now uses [MyGo](https://github.com/egoist/mygo) native UI on macOS, Windows and Linux. No Go toolchain is needed to run it. Existing preferences, protected paths and recovery data stay on your machine.
 
-```sh
-git clone https://github.com/zkevindev/DiskKite.git
-cd DiskKite
-go run .
-```
-
-Choose English under **偏好设置 → 外观与扫描 → English**. Some diagnostic messages and confirmation dialogs still use Chinese. On macOS, `./packaging/preview.sh` creates a separate app in `build/`. It shares settings and recovery storage with the installed version. See the [build guide](docs/development.md) for platform requirements and the optional `classic` build.
-
-**Packaged release** · The [v1.28.0 downloads](https://github.com/zkevindev/DiskKite/releases/tag/v1.28.0) below use the classic WebView interface. They run without a Go toolchain. On macOS you can also install via Homebrew.
+Choose the package for your platform below, or install on macOS with Homebrew.
 
 ```sh
 # macOS (Homebrew Cask)
@@ -48,10 +40,22 @@ brew install --cask zkevindev/diskkite/diskkite
 | Platform | Intel / AMD 64-bit | ARM 64-bit | How to launch |
 | --- | --- | --- | --- |
 | **macOS 15+** | [Intel Mac][mac-x64] | [Apple Silicon][mac-arm] | Drag `DiskKite.app` into Applications and open |
-| **Windows** | [x64][win-x64] | [ARM64][win-arm] | Run `DiskKite.exe` (WebView2 required); CLI uses `DiskKite-cli.exe` |
-| **Linux** | [x86_64][linux-x64] | [aarch64][linux-arm] | Run `./DiskKite` (GTK 3 + WebKitGTK 4.1 or 4.0) |
+| **Windows** | [x64][win-x64] | [ARM64][win-arm] | Run `DiskKite.exe` for the desktop app or `DiskKite-cli.exe` for the CLI |
+| **Linux** | [x86_64][linux-x64] | [aarch64][linux-arm] | Run `./DiskKite` (GTK 3 required) |
 
 > macOS builds are ad-hoc signed (not notarized) and Windows binaries are unsigned. Verify downloads with [SHA256SUMS.txt][checksums]; in-app updates also verify SHA-256 checksums automatically.
+
+Choose English under **偏好设置 → 外观与扫描 → English**. Some diagnostic messages and confirmation dialogs still use Chinese.
+
+### Build from source
+
+Use Go 1.27.3 or newer. The default build opens the native window. The [build guide](docs/development.md) covers platform requirements, the separate macOS preview app and the optional `classic` build.
+
+```sh
+git clone https://github.com/zkevindev/DiskKite.git
+cd DiskKite
+go run .
+```
 
 ---
 
@@ -132,10 +136,10 @@ Settings, reports, the cleanup ledger and recovery metadata can contain private 
 - [Build from Source (Chinese)](docs/development.md) — Go / MyGo setup, tests, and release packaging
 - [Issues & Feedback](https://github.com/zkevindev/DiskKite/issues) — Report bugs or suggest features
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.28.0/DiskKite-1.28.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.28.0/DiskKite-1.28.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.28.0/DiskKite-1.28.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.28.0/DiskKite-1.28.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.28.0/DiskKite-1.28.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.28.0/DiskKite-1.28.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.28.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.29.0/DiskKite-1.29.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.29.0/DiskKite-1.29.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.29.0/DiskKite-1.29.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.29.0/DiskKite-1.29.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.29.0/DiskKite-1.29.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.29.0/DiskKite-1.29.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.29.0/SHA256SUMS.txt
