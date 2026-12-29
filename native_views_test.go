@@ -1,0 +1,105 @@
+//go:build !classic
+
+package main
+
+import (
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+)
+
+func demoListeners() PortReport {
+	var r PortReport
+	add := func(name, proto, id string, pid, port, seconds int, hosts ...string) {
+		start := time.Now().Truncate(time.Second).Add(-time.Duration(seconds) * time.Second).UnixMilli()
+		for _, host := range hosts {
+			r.Items = append(r.Items, PortRow{Process: name, Protocol: proto, Address: host, ID: id, PID: pid, Port: port, StartedAt: start, Path: "/opt/demo/bin/" + name, Protected: id == ""})
+		}
+	}
+	add("node", "TCP", "node", 1024, 3000, 5420, "127.0.0.1", "::1")
+	add("dev-server", "TCP", "dev", 2148, 5173, 2124, "127.0.0.1")
+	add("postgres", "TCP", "db", 3852, 5432, 432432, "127.0.0.1")
+	add("LocalDiscovery", "UDP", "", 387, 5353, 1220000, "0.0.0.0", "::")
+	add("redis-server", "TCP", "redis", 6423, 6379, 551000, "127.0.0.1")
+	add("LocalDevelopmentServerHelper", "TCP", "test", 12245, 8080, 16520, "0.0.0.0")
+	add("preview", "UDP", "preview", 1945, 9090, 4201, "127.0.0.1")
+	return r
+}
+func TestNativeListeners(t *testing.T) {
+	a := nativeDashboard{page: portPage, limit: 60, ports: demoListeners()}
+	groups := groupListeners(a.ports.Items)
+	if len(groups) != 7 || len(groups[0].endpoints) != 2 || !groups[0].local || groups[3].local {
+		t.Fatal(groups)
+	}
+	win := ui.NewTester(a.view, 840, 580)
+	click := func(label string) {
+		t.Helper()
+		if err := win.Click(label); err != nil {
+			t.Fatal(err, win.Texts())
+		}
+		win.Frame()
+	}
+	if win.HasText("结束进程…") {
+		t.Fatal("unexpected direct action")
+	}
+	click("TCP 3000 · node · PID 1024")
+	if !win.HasText("结束进程…") {
+		t.Fatal(win.Texts())
+	}
+	click("UDP")
+	if win.HasText("node") || !win.HasText("LocalDiscovery") {
+		t.Fatal(win.Texts())
+	}
+	click("UDP 5353 · LocalDiscovery · PID 387")
+	if win.HasText("结束进程…") {
+		t.Fatal("protected service")
+	}
+}
+
+func TestNativePagePreviews(t *testing.T) {
+	dir := os.Getenv("DISKKITE_NATIVE_PREVIEWS")
+	if dir == "" {
+		t.Skip("set DISKKITE_NATIVE_PREVIEWS to export local screenshots")
+	}
+	a := nativeDashboard{disk: &Disk{}, theme: 1, limit: 60, ports: demoListeners(), grade: 3}
+	a.report.Volume = Volume{Total: 512 << 30, Data: 310 << 30, Available: 153 << 30}
+	save := func(name string, page, w, h int) {
+		a.page = page
+		f, e := os.Create(filepath.Join(dir, name+".png"))
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = png.Encode(f, ui.Render(a.view, w, h, 1)); e != nil {
+			t.Fatal(e)
+		}
+		if e = f.Close(); e != nil {
+			t.Fatal(e)
+		}
+	}
+	save("ports", portPage, 1060, 720)
+	a.theme = 2
+	a.expanded = &groupListeners(a.ports.Items)[0].key
+	save("narrow", portPage, 840, 580)
+	a.theme = 1
+	a.health = SystemHealthReport{OSVersion: "macOS", Arch: "arm64", CollectedAt: time.Now().UnixMilli(), UptimeSeconds: 345904, CPU: SystemCPU{Model: "Apple Silicon", Cores: 10, UsedPct: 30}, Memory: SystemMemory{UsedPct: 65, TotalBytes: 32 << 30, AvailableBytes: 11 << 30}, Battery: SystemBattery{Present: true, Percent: 81, Cycles: 85}, Volume: a.report.Volume}
+	save("health", healthPage, 840, 580)
+	a.roots = []string{"/Projects/Design", "/Projects/App"}
+	save("roots", referencePage, 840, 580)
+	save("empty", spacePage, 840, 580)
+	a.disk.choice.path = "/Projects"
+	a.entries = []nativeRow{{title: "Demo", size: 123 << 20, folder: true, detail: "最近修改 · 2026-04-02 15:04"}, {title: "Photo.jpg", size: 15 << 20, detail: "最近修改 · 2026-04-02 15:04"}}
+	save("files", spacePage, 840, 580)
+	a.disk.worktrees.root.path = "/Projects"
+	a.entries = []nativeRow{{title: "demo · feature", size: 16 << 20, path: "/Projects/demo-feature", detail: "未发现未提交的更改", id: "demo"}, {title: "demo · main", size: 18 << 20, path: "/Projects/demo", detail: "主工作树受保护"}}
+	save("trees", worktreePage, 840, 580)
+	a.growth = GrowthReport{At: time.Now().Add(-time.Hour).UnixMilli(), Root: "/Projects", Before: 100 << 20, Bytes: 120 << 20, Items: []GrowthRow{{GrowthEntry: GrowthEntry{Name: "Design", Path: "/Projects/Design", Bytes: 120 << 20}, Before: 100 << 20, Delta: 20 << 20}}}
+	save("growth", growthPage, 840, 580)
+	a.disk.duplicateChoice.path = "/Projects"
+	a.entries = []nativeRow{{title: "Demo.zip", path: "/Projects/Demo.zip", size: 50 << 20, detail: "第 1 组 · 2 份 · 保留文件"}, {title: "Demo-2.zip", path: "/Projects/Demo-2.zip", size: 50 << 20, id: "copy", keeper: "keep", detail: "第 1 组 · 2 份 · 保留 /Projects/Demo.zip"}}
+	a.selected = map[string]bool{"copy": true}
+	save("copies", duplicatePage, 840, 580)
+}

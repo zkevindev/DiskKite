@@ -1,10 +1,10 @@
+//go:build !classic
+
 package main
 
 import (
 	"context"
 	"errors"
-	"fmt"
-	"path/filepath"
 
 	"strings"
 	"time"
@@ -13,15 +13,49 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// Set only on the separately packaged preview. Normal builds use --native.
-var nativeDefault string
+const (
+	checkupPage = iota
+	healthPage
+	portPage
+	referencePage
+	spacePage
+	largePage
+	cachePage
+	recoveryPage
+	projectPage
+	duplicatePage
+	worktreePage
+	growthPage
+)
+
+const guiMode = "native"
+
+var nativeWindow *nativeDashboard
+
+func navigateFromTray(win *mygo.Window, target string) {
+	win.Update(func() {
+		a := nativeWindow
+		if a != nil && a.win == win && !win.IsDestroyed() && !a.busy {
+			a.navigate(map[string]int{"checkup": checkupPage, "health": healthPage, "analysis": spacePage, "bin": recoveryPage}[target])
+		}
+	})
+}
+func prepareGUI(d *Disk) { mygo.App.WhenReady(func() { startNative(d) }) }
+
 var nativeLevels = []string{recommended, review, keep, "actionable"}
 var nativeLabels = []string{"推荐清理", "需人工确认", "建议保留", "全部可核对"}
-var nativePages = []string{"空间体检", "系统状态", "监听端口", "项目引用目录"}
+var nativePages = []string{"空间体检", "系统状态", "监听端口", "项目引用目录", "空间分析", "大文件", "安全清理", "回收区", "项目清理", "深度分析", "深度分析", "深度分析"}
 
 type nativeDashboard struct {
+	growth      GrowthReport
+	growthIndex int
+	catalog     []Location
+	pickingApps bool
+	protocol    string
+	expanded    *listenerKey
+
 	disk                    *Disk
-	win, web                *mygo.Window
+	win                     *mygo.Window
 	report                  CheckupReport
 	details                 checkupDetails
 	health                  SystemHealthReport
@@ -32,6 +66,10 @@ type nativeDashboard struct {
 	limit                   int
 	cancel                  context.CancelFunc
 	request                 uint64
+	selected                map[string]bool
+	busy                    bool
+	entries                 []nativeRow
+	relative                string
 }
 
 func startNative(d *Disk) {
@@ -49,7 +87,19 @@ func startNative(d *Disk) {
 		Title: "DiskKite · 原生预览", Width: 1060, Height: 720, MinWidth: 840, MinHeight: 580,
 		Content: ui.View(a.view),
 	})
-	a.win.OnClosed(func() { a.stop() })
+	nativeWindow = a
+	initTray(d, a.win)
+	a.win.OnClose(func(e *mygo.CloseEvent) {
+		if a.busy || d.moving.Load() {
+			e.PreventDefault()
+			return
+		}
+		if shouldHideOnClose() {
+			e.PreventDefault()
+			a.win.Hide()
+		}
+	})
+	a.win.OnClosed(func() { nativeWindow = nil; a.stop() })
 	a.refresh()
 }
 
@@ -64,29 +114,55 @@ func (a *nativeDashboard) stop() {
 
 func (a *nativeDashboard) refresh() {
 	a.stop()
+	a.expanded = nil
+	a.pickingApps = false
+	a.catalog = nil
+	clear(a.selected)
+	a.entries = nil
+	// A cancelled rescan may already have invalidated earlier action IDs.
+	if a.page == portPage {
+		a.ports = PortReport{}
+	}
+	if a.page == checkupPage {
+		a.report = CheckupReport{Volume: a.report.Volume}
+		a.details = checkupDetails{}
+	}
+
+	a.limit = 60
 	a.notice = ""
-	if a.page == 3 {
+	if a.page == referencePage {
 		list, err := a.disk.ReferenceRoots()
 		a.showRoots(list, err)
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
-	id, page := a.request, a.page
+	id, page, relative, kind := a.request, a.page, a.relative, growthKinds[a.growthIndex]
+	a.growth = GrowthReport{}
 	go func() {
 		defer cancel()
 		var detail checkupDetails
 		var r CheckupReport
 		var health SystemHealthReport
 		var ports PortReport
+		var entries []nativeRow
+		var growth GrowthReport
+		var note string
 		var err error
 		switch page {
-		case 0:
+		case checkupPage:
 			r, err = a.disk.spaceCheckup(ctx, &detail)
-		case 1:
+		case healthPage:
 			health, err = a.disk.SystemHealth(ctx)
-		case 2:
-			ports, err = new(portState).report(ctx, false)
+		case portPage:
+			ports, err = a.disk.ListeningPorts(ctx)
+		case growthPage:
+			growth, err = a.disk.CompareGrowth(ctx, kind)
+			if errors.Is(err, noBaseline) {
+				err = nil
+			}
+		case spacePage, largePage, cachePage, recoveryPage, projectPage, duplicatePage, worktreePage:
+			entries, note, err = a.disk.nativeFiles(ctx, page, relative)
 		}
 		a.win.Update(func() {
 			if id != a.request || a.win.IsDestroyed() {
@@ -100,16 +176,23 @@ func (a *nativeDashboard) refresh() {
 				return
 			}
 			switch page {
-			case 0:
+			case checkupPage:
 				a.report = r
 				a.details = detail
 				if a.category == "" && a.value(r.GradeTotals) == 0 && r.ActionableBytes > 0 {
 					a.grade = 3
 				}
-			case 1:
+			case healthPage:
 				a.health = health
-			case 2:
+			case portPage:
 				a.ports = ports
+			case growthPage:
+				a.growth = growth
+			default:
+				a.entries = entries
+				if note != "" {
+					a.notice = strings.TrimSpace(a.notice + " " + note)
+				}
 			}
 		})
 	}()
@@ -119,32 +202,29 @@ func (a *nativeDashboard) showRoots(list []string, err error) {
 		a.notice = err.Error()
 		return
 	}
+	a.notice = ""
 	a.roots = list
 }
 func (a *nativeDashboard) value(g GradeTotals) int64 {
 	return [4]int64{g.RecommendedBytes, g.ReviewBytes, g.KeepBytes, g.RecommendedBytes + g.ReviewBytes}[a.grade]
 }
 func (a *nativeDashboard) resetFilter() {
+	clear(a.selected)
 	a.category = ""
 	a.query = ""
 	a.limit = 60
 }
 func (a *nativeDashboard) navigate(n int) {
+	a.relative = ""
+	a.protocol = ""
 	a.page = n
 	a.resetFilter()
-	if n == 0 && a.report.ScannedAt != 0 {
+	if n == checkupPage && a.report.ScannedAt != 0 {
 		a.stop()
 		a.notice = ""
 		return
 	}
 	a.refresh()
-}
-func (a *nativeDashboard) openFull() {
-	if a.web == nil || a.web.IsDestroyed() {
-		a.web = openWebWindow(a.disk)
-	}
-	a.web.Show()
-	a.web.Focus()
 }
 func (a *nativeDashboard) view(c *ui.Context) {
 	switch a.theme {
@@ -154,6 +234,10 @@ func (a *nativeDashboard) view(c *ui.Context) {
 		c.SetTheme(ui.DarkTheme())
 	}
 	t := c.Theme()
+	if a.busy {
+		ui.Column(c).Fill().Center().Gap(12).Background(t.Background).Children(func() { ui.Spinner(c); ui.Text(c, "正在核对所选内容…") })
+		return
+	}
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Background(t.Background).Children(func() {
 		a.sidebar(c)
 		ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(16, 24).Gap(13).Children(func() {
@@ -173,25 +257,36 @@ func (a *nativeDashboard) view(c *ui.Context) {
 					ui.Spinner(c)
 					ui.Button(c, "停止扫描").OnClick(a.stop)
 				} else {
-					if a.page == 0 && a.report.ScannedAt != 0 {
+					if a.page == checkupPage && a.category == "" && a.report.ScannedAt != 0 {
 						ui.Text(c, "体检完成  ·  "+time.UnixMilli(a.report.ScannedAt).Format("15:04")).TextColor(hint(t)).FontSize(12)
 					}
-					ui.Button(c, "重新扫描").OnClick(a.refresh)
+					if a.page == referencePage {
+						ui.PrimaryButton(c, "添加项目目录…").OnClick(func() { a.showRoots(a.disk.ChooseReferenceRoot()) })
+					} else if !needsFolder(a.page) || a.disk.nativeRoot(a.page) != "" {
+						ui.Button(c, "重新扫描").OnClick(a.refresh)
+					}
 				}
 			})
 			ui.Box(c).Height(1).Background(rule(t))
 			if a.notice != "" {
 				ui.Text(c, a.notice).TextColor(t.Warning).MaxLines(2)
 			}
+			if a.deep() {
+				a.deepTabs(c)
+			}
 			switch a.page {
-			case 0:
+			case growthPage:
+				a.trends(c)
+			case checkupPage:
 				a.checkup(c)
-			case 1:
+			case healthPage:
 				a.system(c)
-			case 2:
+			case portPage:
 				a.listeners(c)
-			case 3:
+			case referencePage:
 				a.references(c)
+			default:
+				a.fileView(c)
 			}
 		})
 	})
@@ -224,7 +319,7 @@ func (a *nativeDashboard) checkup(c *ui.Context) {
 			} else if pill.Hovered() {
 				pill.Background(t.SurfaceHover)
 			}
-			pill.OnClick(func() { a.grade = n; a.query = ""; a.limit = 60 }).Children(func() {
+			pill.OnClick(func() { clear(a.selected); a.grade = n; a.query = ""; a.limit = 60 }).Children(func() {
 				ui.Text(c, label).FontWeight(580).FontSize(12).TextColor(color)
 				if n != 3 {
 					g := a.report.GradeTotals
@@ -241,6 +336,9 @@ func (a *nativeDashboard) checkup(c *ui.Context) {
 		}
 	})
 	if a.category != "" {
+		if a.category == "safe" && a.grade != 2 && a.cancel == nil {
+			ui.Button(c, "逐项核对缓存…").OnClick(func() { a.navigate(cachePage) })
+		}
 		a.rowList(c, a.details.rows(a.category, nativeLevels[a.grade], a.query), "搜索名称、路径或判断依据")
 	} else {
 		a.categoryCards(c)
@@ -248,101 +346,10 @@ func (a *nativeDashboard) checkup(c *ui.Context) {
 	ui.Box(c).Height(1).Background(rule(t))
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 		glyph(c, "lock", 14, hint(t))
-		ui.Text(c, "只读体检，清理前需手动确认").TextColor(hint(t)).FontSize(12)
+		ui.Text(c, "默认不勾选，清理前需手动确认").TextColor(hint(t)).FontSize(12)
 		ui.Spacer(c)
 		if a.report.Warnings > 0 {
 			ui.Textf(c, "%d 条扫描警告，结果可能不完整", a.report.Warnings).TextColor(hint(t)).FontSize(12).Tooltip(strings.Join(a.details.warnings, "\n"))
 		}
-	})
-}
-
-func (a *nativeDashboard) rowList(c *ui.Context, rows []nativeRow, hint string) {
-	t := c.Theme()
-	ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
-		ui.TextInput(c, &a.query).Grow(1).Placeholder(hint)
-		ui.Textf(c, "%d 项", len(rows)).TextColor(t.TextMuted)
-	})
-	ui.Scroll(c.Key(a.category + a.query + fmt.Sprint(a.grade))).Grow(1).Basis(0).MinHeight(0).Children(func() {
-		ui.Column(c).FillWidth().Gap(8).Children(func() {
-			if len(rows) == 0 && a.cancel == nil {
-				ui.Text(c, "暂无匹配项").TextColor(t.TextMuted)
-			}
-			for n, r := range rows[:min(len(rows), a.limit)] {
-				ui.Column(c.Key(n)).Gap(5).Padding(12).Radius(9).Border(1, t.Border).Children(func() {
-					ui.Row(c).Gap(12).Children(func() {
-						ui.Text(c, r.title).Grow(1).MinWidth(0).MaxLines(1).Ellipsis("…").Bold().Tooltip(r.title)
-						if r.size >= 0 {
-							ui.Text(c, formatPrettyBytes(r.size)).Bold()
-						}
-					})
-					ui.Text(c, r.detail).MaxLines(2).Tooltip(r.detail)
-					if r.path != "" {
-						path := r.path
-						if a.disk != nil && strings.HasPrefix(path, a.disk.home+string(filepath.Separator)) {
-							path = "~" + strings.TrimPrefix(path, a.disk.home)
-						}
-						ui.Text(c, path).FontSize(12).TextColor(t.TextMuted).MaxLines(1).Ellipsis("…").Tooltip(r.path)
-					}
-				})
-			}
-			if a.limit < len(rows) {
-				ui.Button(c, "显示更多").OnClick(func() { a.limit += 60 })
-			}
-		})
-	})
-}
-func (a *nativeDashboard) listeners(c *ui.Context) {
-	var rows []nativeRow
-	for _, p := range a.ports.Items {
-		start, uptime := p.timing(time.Now().UnixMilli())
-		row := nativeRow{fmt.Sprintf("%s    %s", p.Process, p.endpoint()), fmt.Sprintf("PID %d    启动 %s    运行 %s", p.PID, start, uptime), p.Path, -1}
-		if strings.Contains(strings.ToLower(row.title+" "+row.detail+" "+row.path), strings.ToLower(a.query)) {
-			rows = append(rows, row)
-		}
-	}
-	a.rowList(c, rows, "搜索进程、端口或 PID")
-}
-func (a *nativeDashboard) system(c *ui.Context) {
-	t := c.Theme()
-	h := a.health
-	if h.CollectedAt == 0 {
-		return
-	}
-	ui.Text(c, h.OSVersion+" · "+h.Arch+" · 已运行 "+formatPrettyUptime(h.UptimeSeconds)).TextColor(t.TextMuted)
-	ui.Scroll(c).Grow(1).Basis(0).MinHeight(0).Children(func() {
-		ui.Column(c).Gap(14).FillWidth().Children(func() {
-			meter := func(title, sub string, used float64) {
-				ui.Column(c).Gap(10).Padding(16).Border(1, t.Border).Radius(12).Children(func() {
-					ui.Row(c).Children(func() { ui.Text(c, title).Bold(); ui.Spacer(c); ui.Textf(c, "%.1f%%", used) })
-					ui.Progress(c, used/100).FillWidth()
-					ui.Text(c, sub).TextColor(t.TextMuted).MaxLines(2)
-				})
-			}
-			meter("CPU", fmt.Sprintf("%s · %d 核", h.CPU.Model, h.CPU.Cores), h.CPU.UsedPct)
-			meter("内存", formatPrettyBytes(int64(h.Memory.AvailableBytes))+" 可用", h.Memory.UsedPct)
-			if h.Volume.Total > 0 {
-				meter("磁盘", formatPrettyBytes(h.Volume.Available)+" 可用", 100*(1-float64(h.Volume.Available)/float64(h.Volume.Total)))
-			}
-			if h.Battery.Present {
-				ui.Textf(c, "电池 %d%% · %d 次循环", h.Battery.Percent, h.Battery.Cycles)
-			}
-		})
-	})
-}
-func (a *nativeDashboard) references(c *ui.Context) {
-	ui.Text(c, "额外检查这些目录中的工具链和容器引用。移除目录不会删除文件，修改后请重新体检。").MaxLines(3)
-	ui.PrimaryButton(c, "添加项目目录…").OnClick(func() { a.showRoots(a.disk.ChooseReferenceRoot()) })
-	ui.Scroll(c).Grow(1).Basis(0).MinHeight(0).Children(func() {
-		ui.Column(c).FillWidth().Gap(12).Children(func() {
-			if len(a.roots) == 0 {
-				ui.Text(c, "尚未添加额外目录")
-			}
-			for _, root := range a.roots {
-				ui.Row(c.Key(root)).Gap(12).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, root).Grow(1).MinWidth(0).MaxLines(2).Tooltip(root)
-					ui.Button(c, "移除").OnClick(func() { a.showRoots(a.disk.RemoveReferenceRoot(root)) })
-				})
-			}
-		})
 	})
 }

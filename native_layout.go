@@ -1,3 +1,5 @@
+//go:build !classic
+
 package main
 
 import (
@@ -99,37 +101,47 @@ func (a *nativeDashboard) sidebar(c *ui.Context) {
 	if w < 960 {
 		width = 194
 	}
-	ui.Column(c).Width(width).FillHeight().Shrink(0).Padding(15, 12).Gap(5).Background(sidebarColor(t)).Children(func() {
+	ui.Column(c).Width(width).FillHeight().Shrink(0).Padding(13, 12).Gap(3).Background(sidebarColor(t)).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(9).Padding(0, 6, 9, 6).Children(func() {
 			ui.Box(c).Size(11, 11).Radius(3).Gradient(ui.RGB(50, 115, 235), ui.RGB(14, 174, 162), 45)
 			ui.Text(c, "DiskKite").FontSize(18).Bold().TextColor(ink(t))
 			ui.Spacer(c)
-			ui.Text(c, "预览").FontSize(11).TextColor(hint(t)).Padding(3, 7).Background(rule(t)).Radius(9)
-		})
-		for n, title := range nativePages {
-			if n == 3 {
-				ui.Text(c, "扫描设置").FontSize(11).TextColor(hint(t)).Padding(9, 10, 3, 10)
+			badge := "原生预览"
+			if w < 960 {
+				badge = "预览"
 			}
-			row := ui.Row(c.Key(title)).Height(35).Shrink(0).Padding(0, 11).Gap(10).Radius(8).AlignItems(ui.Center).Label(title)
+			ui.Text(c, badge).MaxLines(1).FontSize(11).TextColor(hint(t)).Padding(3, 7).Background(rule(t)).Radius(9)
+		})
+		for _, n := range []int{checkupPage, healthPage, portPage, spacePage, largePage, projectPage, duplicatePage, cachePage, recoveryPage, referencePage} {
+			title := nativePages[n]
+			if n == spacePage || n == cachePage {
+				label := "文件与项目"
+				if n == cachePage {
+					label = "清理与设置"
+				}
+				ui.Text(c, label).FontSize(11).TextColor(hint(t)).Padding(9, 10, 3, 10)
+			}
+			row := ui.Row(c.Key(title)).Height(30).Shrink(0).Padding(0, 11).Gap(10).Radius(8).AlignItems(ui.Center).Label(title)
 			color := ink(t)
-			if n == a.page {
+			active := n == a.page || n == duplicatePage && a.deep()
+			if active {
 				color = accentBlue(t)
 				row.Background(color.Alpha(.09)).Border(1, color.Alpha(.20))
 			} else if row.Hovered() {
 				row.Background(t.Text.Alpha(.05))
 			}
 			row.OnClick(func() {
-				if n != a.page {
+				if !active {
 					a.navigate(n)
 				} else if n == 0 {
 					a.resetFilter()
 				}
 			}).Children(func() {
 				iconColor := hint(t)
-				if n == a.page {
+				if active {
 					iconColor = color
 				}
-				glyph(c, []string{"radar", "pulse", "ports", "folder"}[n], 16, iconColor)
+				glyph(c, []string{"radar", "pulse", "ports", "settings", "storage", "file", "clean", "trash", "ide", "grid"}[n], 16, iconColor)
 				ui.Text(c, title).FontSize(14).TextColor(color).FontWeight(570)
 			})
 		}
@@ -139,7 +151,7 @@ func (a *nativeDashboard) sidebar(c *ui.Context) {
 		}
 		ui.Box(c).Height(2)
 		ui.Button(c, "外观 · "+[]string{"跟随系统", "浅色", "深色"}[a.theme]).OnClick(func() { a.theme = (a.theme + 1) % 3 })
-		ui.Button(c, "打开完整界面").OnClick(a.openFull)
+
 	})
 	ui.Box(c).Width(1).Background(rule(t))
 }
@@ -147,10 +159,12 @@ func diskRing(c *ui.Context, v Volume, h float32) {
 	t := c.Theme()
 	colors := [3]ui.Color{ui.RGB(56, 114, 234), ui.RGB(142, 123, 227), ui.RGB(17, 166, 149)}
 	sizes := [3]int64{max(0, min(v.Data, v.Total-v.Available)), max(0, v.Total-v.Available-v.Data), max(0, v.Available)}
-	size := float32(134)
-	if h < 670 {
-		size = 94
+	if h < 694 {
+		ui.Text(c, "主磁盘可用  "+formatPrettyBytes(v.Available)).FontSize(12).TextColor(hint(t))
+		ui.Progress(c, 1-float64(v.Available)/float64(v.Total)).FillWidth()
+		return
 	}
+	size := min(float32(124), h-612)
 	ui.Column(c).Radius(13).Border(1, rule(t)).Background(panelColor(t)).Gap(7).Padding(12).Shrink(0).Children(func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			glyph(c, "drive", 15, accentBlue(t))
@@ -247,21 +261,21 @@ func (a *nativeDashboard) categoryCards(c *ui.Context) {
 	}
 	sort.SliceStable(cats, func(i, j int) bool { return a.value(cats[i].GradeTotals) > a.value(cats[j].GradeTotals) })
 	ui.Scroll(c.Key(a.grade)).Grow(1).Basis(0).MinHeight(0).Children(func() {
-		ui.Column(c).FillWidth().Gap(12).Children(func() {
+		ui.Column(c).FillWidth().Gap(10).Children(func() {
 			if len(cats) == 0 {
 				ui.Text(c, "当前等级没有文件")
 			}
 			for j := 0; j < len(cats); j += 2 {
-				ui.Row(c).Gap(12).Children(func() {
+				ui.Row(c).Gap(10).Children(func() {
 					for _, cat := range cats[j:min(j+2, len(cats))] {
 						look := visualKeys[cat.Key]
-						card := ui.Column(c.Key(cat.Key)).Grow(1).Basis(0).MinWidth(0).Padding(15).Gap(9).Background(panelColor(t)).Border(1, rule(t)).Radius(12).Label(cat.Title)
+						card := ui.Column(c.Key(cat.Key)).Grow(1).Basis(0).MinWidth(0).Padding(9, 14).Gap(5).Background(panelColor(t)).Border(1, rule(t)).Radius(12).Label(cat.Title)
 						if card.Hovered() {
 							card.Border(1, accentBlue(t)).Background(accentBlue(t).Alpha(.055))
 						}
-						card.OnClick(func() { a.category = cat.Key; a.query = ""; a.limit = 60 }).Children(func() {
+						card.OnClick(func() { a.resetFilter(); a.category = cat.Key }).Children(func() {
 							ui.Row(c).Gap(9).AlignItems(ui.Center).Children(func() {
-								ui.Box(c).Size(30, 30).Radius(8).Center().Background(look.color.Alpha(.14)).Children(func() { glyph(c, look.icon, 18, look.color) })
+								ui.Box(c).Size(26, 26).Radius(8).Center().Background(look.color.Alpha(.14)).Children(func() { glyph(c, look.icon, 18, look.color) })
 								ui.Text(c, cat.Title).MinWidth(0).Grow(1).MaxLines(1).Ellipsis("…").FontSize(14).Bold().TextColor(ink(t)).Tooltip(cat.Title)
 							})
 							ui.Text(c, formatPrettyBytes(a.value(cat.GradeTotals))).FontSize(22).Bold().TextColor(ink(t))
@@ -292,7 +306,7 @@ func (a *nativeDashboard) categoryCards(c *ui.Context) {
 						})
 					}
 					if j+1 == len(cats) {
-						ui.Box(c).Grow(1).Basis(0).Padding(15)
+						ui.Box(c).Grow(1).Basis(0).Padding(9, 14)
 					}
 				})
 			}

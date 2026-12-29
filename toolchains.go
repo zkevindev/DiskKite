@@ -439,7 +439,7 @@ func (d *Disk) Toolchains(ctx context.Context) (ToolchainReport, error) {
 }
 
 func confirmToolchains(ctx context.Context, items []ToolchainItem) (bool, error) {
-	parent := mygo.CallerWindow(ctx)
+	parent := confirmationWindow(ctx)
 	if parent == nil {
 		return false, errors.New("请通过应用窗口确认")
 	}

@@ -55,7 +55,7 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 	return d.spaceCheckup(ctx, nil)
 }
 
-// A native window can retain the read-only details from this same scan.
+// A native window can retain item IDs and details from this same scan.
 // Each worker writes a distinct field. The IPC and CLI reports stay path-free.
 func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (CheckupReport, error) {
 	if err := ctx.Err(); err != nil {
@@ -124,7 +124,13 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		r, _, err := scanContainers(ctx, d.home)
+		var r ContainerReport
+		var err error
+		if detail == nil {
+			r, _, err = scanContainers(ctx, d.home)
+		} else {
+			r, err = d.Containers(ctx)
+		}
 		if detail != nil && err == nil {
 			detail.images = r
 		}
@@ -163,7 +169,13 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		r, _, err := scanAIModels(ctx, d.home)
+		var r AIModelReport
+		var err error
+		if detail == nil {
+			r, _, err = scanAIModels(ctx, d.home)
+		} else {
+			r, err = d.AIModels(ctx)
+		}
 		if detail != nil && err == nil {
 			detail.agents = r
 		}
@@ -203,7 +215,13 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			r, _, err := scanXcode(ctx, d.home, 30)
+			var r XcodeReport
+			var err error
+			if detail == nil {
+				r, _, err = scanXcode(ctx, d.home, 30)
+			} else {
+				r, err = d.XcodeStorage(ctx, 30)
+			}
 			if detail != nil && err == nil {
 				detail.xcode = r
 			}
@@ -237,7 +255,13 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		r, err := d.Residuals(ctx)
+		var r FileReport
+		var err error
+		if detail == nil {
+			r, err = d.Residuals(ctx)
+		} else {
+			r, err = d.ReviewResiduals(ctx)
+		}
 		if detail != nil && err == nil {
 			detail.residuals = r
 		}
@@ -325,7 +349,13 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		r, _, err := scanIDECaches(ctx, d.home, d.protectedChecker())
+		var r IDECacheReport
+		var err error
+		if detail == nil {
+			r, _, err = scanIDECaches(ctx, d.home, d.protectedChecker())
+		} else {
+			r, err = d.IDECaches(ctx)
+		}
 		if detail != nil && err == nil {
 			detail.ide = r
 		}
@@ -362,7 +392,13 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		r, _, err := scanToolchains(ctx, d.home, d.protectedChecker())
+		var r ToolchainReport
+		var err error
+		if detail == nil {
+			r, _, err = scanToolchains(ctx, d.home, d.protectedChecker())
+		} else {
+			r, err = d.Toolchains(ctx)
+		}
 		if detail != nil && err == nil {
 			detail.tools = r
 		}
@@ -395,7 +431,13 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		r, _, err := scanAppCaches(ctx, d.home, d.protectedChecker())
+		var r AppCacheReport
+		var err error
+		if detail == nil {
+			r, _, err = scanAppCaches(ctx, d.home, d.protectedChecker())
+		} else {
+			r, err = d.AppCaches(ctx)
+		}
 		if detail != nil && err == nil {
 			detail.apps = r
 		}
@@ -428,7 +470,13 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		r, _, err := scanInstallers(ctx, d.home, d.protectedChecker())
+		var r InstallerReport
+		var err error
+		if detail == nil {
+			r, _, err = scanInstallers(ctx, d.home, d.protectedChecker())
+		} else {
+			r, err = d.Installers(ctx)
+		}
 		if detail != nil && err == nil {
 			detail.packages = r
 		}
@@ -467,7 +515,13 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		r, _, err := scanArchivesAndVMs(ctx, d.home, d.protectedChecker())
+		var r ArchiveReport
+		var err error
+		if detail == nil {
+			r, _, err = scanArchivesAndVMs(ctx, d.home, d.protectedChecker())
+		} else {
+			r, err = d.ArchivesAndVMs(ctx)
+		}
 		if detail != nil && err == nil {
 			detail.archives = r
 		}

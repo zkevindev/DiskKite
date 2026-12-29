@@ -21,6 +21,12 @@
   <a href="https://github.com/zkevindev/DiskKite/releases">Releases</a>
 </p>
 
+**Native UI development branch** · Run `go run .` to launch the MyGo native window. On macOS, `./packaging/preview.sh` builds a separate preview app. It shares local preferences and recovery storage with the stable app. Confirmed actions affect real files and processes.
+
+![Native DiskKite checkup with sample data](docs/images/native.jpg)
+
+The preview covers disk checkups, file and project scans, duplicate review, Git worktrees, storage trends, recovery, system status and listening ports. It currently uses Chinese labels. Run `go run -tags classic .` for the classic interface. The product description, screenshots and downloads below cover the stable v1.28.0 release.
+
 DiskKite is a cross-platform desktop disk space analyzer and safe cleanup utility built for everyday users and developers. Open **Space Checkup** to see reclaimable space across local AI models & agents, containers, developer caches, stale project artifacts, duplicate files, listening local ports, and macOS APFS hidden space.
 
 **Scanning never deletes files automatically.** Every cleanup shows full paths and clear reasoning before confirmation, with tiered safety boundaries.

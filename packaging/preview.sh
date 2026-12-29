@@ -12,7 +12,7 @@ stage=$(mktemp -d "$PWD/build/preview.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 app="$stage/DiskKite Preview.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.nativeDefault=1" -o "$app/Contents/MacOS/DiskKite" .
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$app/Contents/MacOS/DiskKite" .
 cp packaging/Info.plist "$app/Contents/"
 cp packaging/AppIcon.icns "$app/Contents/Resources/"
 plutil -replace CFBundleIdentifier -string io.github.zkevindev.diskkite.preview "$app/Contents/Info.plist"

@@ -218,7 +218,7 @@ func (d *Disk) saveBatch(files []cacheTicket, action string) (string, error) {
 }
 
 func confirmFileAction(ctx context.Context, action string, rows []FileRow) (bool, error) {
-	parent := mygo.CallerWindow(ctx)
+	parent := confirmationWindow(ctx)
 	if parent == nil {
 		return false, errors.New("只能在应用内确认")
 	}

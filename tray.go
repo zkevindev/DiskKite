@@ -15,8 +15,6 @@ import (
 )
 
 var (
-	navEvent = mygo.NewEvent[string]("diskkite:navigate")
-
 	trayMu      sync.Mutex
 	appTray     *mygo.Tray
 	mainWin     *mygo.Window
@@ -143,7 +141,7 @@ func buildTrayMenu(d *Disk, s Settings) (*mygo.Menu, string) {
 			if win != nil {
 				win.Show()
 				win.Focus()
-				navEvent.Emit(win, target)
+				navigateFromTray(win, target)
 			}
 		}
 	}

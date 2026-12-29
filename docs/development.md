@@ -6,15 +6,15 @@
 
 ## 开发环境
 
-项目使用 Go 和 [MyGo](https://github.com/egoist/mygo)，界面由 Go 嵌入 HTML、CSS 和 JavaScript。请使用 Go 1.27.3 或更高版本。版本下限见 [go.mod](../go.mod) 和 [MyGo v0.9.2 的 go.mod](https://github.com/egoist/mygo/blob/v0.9.2/go.mod#L3)。
+项目使用 Go 和 [MyGo](https://github.com/egoist/mygo)，原生开发分支使用 MyGo 的 `ui.View` 构建窗口。请使用 Go 1.27.3 或更高版本。版本下限见 [go.mod](../go.mod) 和 [MyGo v0.9.2 的 go.mod](https://github.com/egoist/mygo/blob/v0.9.2/go.mod#L3)。
 
 在仓库根目录运行 `go version`，可以看到实际使用的工具链。启用 [Go 自动工具链选择](https://go.dev/doc/toolchain) 时，较旧的 Go 可按需下载兼容版本。首次构建可能需要联网下载依赖。
 
 | 平台 | 图形界面和打包依赖 |
 | --- | --- |
 | macOS 15 及以上 | 构建应用包时使用系统的 `codesign` 工具 |
-| Windows | 图形界面使用 WebView2 |
-| Linux | 图形界面使用 GTK 3 和 WebKitGTK 4.1 或 4.0 |
+| Windows | 经典界面使用 WebView2 |
+| Linux | 经典界面使用 GTK 3 和 WebKitGTK 4.1 或 4.0 |
 
 ## 测试与编译
 
@@ -25,7 +25,7 @@ go test -count=1 ./...
 go build .
 ```
 
-默认构建当前系统的可执行文件。界面脚本无需单独打包。使用 Node.js 可检查嵌入前后的脚本语法。
+默认构建当前系统的可执行文件。只有经典构建会嵌入界面脚本。使用 Node.js 可检查这些脚本的语法。
 
 ```sh
 node --check web/app.js
@@ -79,8 +79,22 @@ open build/DiskKite.app
 
 ## 原生 UI 预览
 
-在 `feature/native-ui` 分支执行 `go run . --native` 打开 MyGo 原生界面。正常启动仍使用完整界面。macOS 可运行 `./packaging/preview.sh` 生成独立的 `build/DiskKite Preview.app`，双击默认进入原生界面。预览应用采用独立的 Bundle ID，与正式版共享 DiskKite 本机配置，版本号沿用基础版本。
+在 `feature/native-ui` 分支执行 `go run .` 或 `go run . --native`。默认构建只加载 MyGo 原生窗口，复用 `web/symbols.css` 中的 SVG 图标。执行 `go list -f '{{.EmbedFiles}}' .` 可以核对嵌入资源。要对照经典版的行为，请单独执行 `go run -tags classic .`。
 
-原生界面支持空间体检、三级建议、分类明细、文本搜索、系统状态、端口查看、项目引用目录和临时外观选择。扫描在后台执行，取消或关闭窗口会使旧结果失效。明细只驻留在原生窗口内存中。项目引用目录会保存至本机，下次扫描生效。
+macOS 可运行 `./packaging/preview.sh` 生成 `build/DiskKite Preview.app`。预览应用采用独立的 Bundle ID，与正式版共享配置、空间趋势基准和回收区。扫描不会自动清理。确认移动、恢复、移除工作树或结束进程时，操作会在本机真实执行。
 
-清理、恢复和进程操作从「打开完整界面」进入，使用原有核对与确认流程。原生预览不会自动发起这些操作。两个窗口可独立刷新，清理后请重新体检。当前原生预览使用中文和二进制容量单位。
+### 原生界面核对清单
+
+- 空间体检可按等级筛选。切换等级、搜索、导航或重新扫描应清空勾选。受保护的内容不可勾选。
+- 空间分析可逐级浏览所选目录。大文件和重复副本移入回收区，重复文件每组锁定一份保留文件。清理项目产物使用系统回收站。Git 工作树移除由 Git 直接执行。
+- 深度分析包含重复文件、Git 工作树和空间趋势。替换目录、项目或应用基准前需确认。比较期间如原基准发生变化，需重新扫描。
+- 监听端口按进程、协议与端口合并绑定地址。展开查看全部地址，提交退出请求前核验进程和端口集合。命令行报告保持只读。
+- 进一步迁移的范围包括按应用分析、重复文件写时复制去重、清理预设、保护规则编辑、历史记录、设置和多语言。正式版发布前还需在三平台实测原生交互。
+
+使用示例数据生成文档截图，不读取用户目录或真实进程。先创建输出目录，再按需运行以下命令。
+
+```sh
+mkdir -p build/views
+DISKKITE_SHOWCASE_JPEG=docs/images/native.jpg go test -count=1 -run '^TestNativeShowcase$' .
+DISKKITE_NATIVE_PREVIEWS=build/views go test -count=1 -run '^TestNativePagePreviews$' .
+```

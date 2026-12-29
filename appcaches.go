@@ -379,7 +379,7 @@ func (d *Disk) AppCaches(ctx context.Context) (AppCacheReport, error) {
 }
 
 func confirmAppCaches(ctx context.Context, items []AppCacheItem, mode string) (bool, error) {
-	parent := mygo.CallerWindow(ctx)
+	parent := confirmationWindow(ctx)
 	if parent == nil {
 		return false, errors.New("请通过应用窗口确认")
 	}

@@ -587,7 +587,7 @@ func (d *Disk) Worktrees(ctx context.Context) (WorktreeReport, error) {
 }
 
 func confirmWorktree(ctx context.Context, w Worktree) (bool, error) {
-	parent := mygo.CallerWindow(ctx)
+	parent := confirmationWindow(ctx)
 	if parent == nil {
 		return false, errors.New("请通过应用窗口确认")
 	}
@@ -601,7 +601,7 @@ func confirmWorktree(ctx context.Context, w Worktree) (bool, error) {
 }
 
 func confirmPruneWorktree(ctx context.Context, w Worktree) (bool, error) {
-	parent := mygo.CallerWindow(ctx)
+	parent := confirmationWindow(ctx)
 	if parent == nil {
 		return false, errors.New("请通过应用窗口确认")
 	}

@@ -351,7 +351,7 @@ func (d *Disk) OpenLocalPort(port int, address string) error {
 }
 
 func (d *Disk) confirmPort(ctx context.Context, rows []PortRow) (bool, error) {
-	win := mygo.CallerWindow(ctx)
+	win := confirmationWindow(ctx)
 	if win == nil {
 		return false, errors.New("请通过应用窗口确认")
 	}
