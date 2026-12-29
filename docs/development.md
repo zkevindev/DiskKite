@@ -14,7 +14,7 @@
 | --- | --- |
 | macOS 15 及以上 | 构建应用包时使用系统的 `codesign` 工具 |
 | Windows | 经典界面使用 WebView2 |
-| Linux | 经典界面使用 GTK 3 和 WebKitGTK 4.1 或 4.0 |
+| Linux | 原生界面使用 GTK 3，经典构建还需要 WebKitGTK 4.1 或 4.0 |
 
 ## 测试与编译
 
@@ -67,14 +67,14 @@ open build/DiskKite.app
 
 ## 发行打包
 
-在 macOS 上运行 [打包脚本](../packaging/release.sh)，可以在 `build/v1.28.0/` 生成三平台、两种架构的压缩包及 SHA-256 校验清单。此命令仅写入本地文件。
+在 macOS 上运行 [打包脚本](../packaging/release.sh)，可以在 `build/v1.29.0/` 生成三平台、两种架构的压缩包及 SHA-256 校验清单。此命令仅写入本地文件。
 
 ```sh
-./packaging/release.sh v1.28.0
-(cd build/v1.28.0 && shasum -a 256 -c SHA256SUMS.txt)
+./packaging/release.sh v1.29.0
+(cd build/v1.29.0 && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-发布新版本时，同步更新 [应用版本](../packaging/Info.plist)、[发布说明](../packaging/notes.md)、[Homebrew Cask](../Casks/diskkite.rb) 和 [首页下载链接](../README.md#下载安装)。推送形如 `v1.28.0` 的标签会触发 [GitHub Actions 工作流](../.github/workflows/build.yml)。三平台测试和命令行检查通过后，工作流打包并创建 GitHub Release。带预发布后缀的版本会标记为预发布。
+发布新版本时，同步更新 [应用版本](../packaging/Info.plist)、[发布说明](../packaging/notes.md)、[Homebrew Cask](../Casks/diskkite.rb) 和 [首页下载链接](../README.md#下载安装)。推送形如 `v1.29.0` 的标签会触发 [GitHub Actions 工作流](../.github/workflows/build.yml)。三平台测试和命令行检查通过后，工作流打包并创建 GitHub Release。带预发布后缀的版本会标记为预发布。
 
 发布后请核对标签对应的提交、六个压缩包和 `SHA256SUMS.txt`，确认首页各平台链接指向同一版本。
 
