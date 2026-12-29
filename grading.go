@@ -20,6 +20,7 @@ type inspectKey struct{}
 type inspection struct {
 	opened    func() (func(string) bool, error)
 	project   string
+	pins      func() ([]projectPin, int)
 	protected func(string) bool
 }
 
@@ -38,6 +39,7 @@ func (d *Disk) inspectionContext(ctx context.Context) context.Context {
 	// cache directories. Cleanup always takes a new snapshot after confirmation.
 	_, _ = state.opened()
 	state.project = d.projects.root.current()
+	state.pins = sync.OnceValues(func() ([]projectPin, int) { return projectPins(ctx, d.home, state.project) })
 	state.protected = d.protectedChecker()
 	return context.WithValue(ctx, inspectKey{}, state)
 }
@@ -67,6 +69,24 @@ func agentGrade(ctx context.Context, home string, item *AIModelItem) string {
 		return keep
 	}
 	base := filepath.Base(item.Path)
+	if item.Provider == "Gemini" && base == "update.dmg" {
+		return gradeGemini(item, installedGemini(ctx, home), mountedImagePaths(ctx))
+	}
+	if item.Provider == "Codex" && base == ".tmp" && nestedRepository(ctx, item.Path) {
+		item.Eligible = false
+		item.Reason = "插件目录含 Git 仓库或无法完整核实，已保护"
+		return keep
+	}
+	if base == "_npx" {
+		refs := playwrightReferences(ctx, home)
+		for _, client := range refs.clients {
+			if contains(item.Path, client) {
+				item.Eligible = false
+				item.Reason = "Playwright 客户端仍位于此目录，已保护"
+				return keep
+			}
+		}
+	}
 	if item.Provider == "Cursor Agent" && filepath.Base(filepath.Dir(item.Path)) == "versions" {
 		versions := filepath.Join(home, ".local/share/cursor-agent/versions")
 		target, err := filepath.EvalSymlinks(filepath.Join(home, ".local/bin/cursor-agent"))

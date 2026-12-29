@@ -1686,11 +1686,12 @@ async function exportCheckup(fmt) {
 $("exportCheckupMd").onclick = () => exportCheckup("markdown");
 $("exportCheckupJson").onclick = () => exportCheckup("json");
 
+let referenceMode = false;
 function renderProtectedDialog(paths) {
   const list = $("protectedList");
   list.replaceChildren();
   if (!paths.length) {
-    list.append(element("div", "placeholder", "尚未添加永久保护路径。点击下方「添加目录…」保护重要目录。"));
+    list.append(element("div", "placeholder", referenceMode ? tr("暂无额外目录，仍会检查常用项目目录。","No additional roots. Common project folders are still checked.") : "尚未添加永久保护路径。点击下方「添加目录…」保护重要目录。"));
     return;
   }
   for (const p of paths) {
@@ -1701,7 +1702,7 @@ function renderProtectedDialog(paths) {
     const rm = element("button", "subtle", "移除");
     rm.onclick = async () => {
       try {
-        const next = await call("RemoveProtectedPath", p);
+        const next = await call(referenceMode ? "RemoveReferenceRoot" : "RemoveProtectedPath", p);
         renderProtectedDialog(next);
         if (view === "settings") loadSettingsView();
       } catch (error) { showError(error); }
@@ -1711,15 +1712,23 @@ function renderProtectedDialog(paths) {
   }
 }
 
-$("setManageProtected").onclick = async () => {
+$("setManageProtected").onclick = () => openPathsDialog(false);
+$("setReferenceRoots").onclick = () => openPathsDialog(true);
+async function openPathsDialog(refs) {
   try {
-    renderProtectedDialog(await call("ProtectedPaths"));
+    const paths = await call(refs ? "ReferenceRoots" : "ProtectedPaths");
+    referenceMode = refs;
+    $("protectedTitle").textContent = refs ? tr("项目引用目录","Project reference folders") : tr("永久保护路径","Protected paths");
+    $("protectedDialog").querySelector(".note").textContent = refs ?
+      tr("最多添加 12 个代码目录。只读取项目声明和虚拟环境路径，不会执行项目代码。移除目录只会停止额外检查。","Add up to 12 code folders. Only manifests and environment paths are inspected. Removing a folder stops the extra checks.") :
+      tr("已保护的目录及其子目录会在清理时自动锁定。","Protected folders and their contents are locked during cleanup.");
+    renderProtectedDialog(paths);
     $("protectedDialog").showModal();
   } catch (error) { showError(error); }
 };
 $("addProtectedBtn").onclick = async () => {
   try {
-    const next = await call("ChooseProtectedPath");
+    const next = await call(referenceMode ? "ChooseReferenceRoot" : "ChooseProtectedPath");
     renderProtectedDialog(next);
     if (view === "settings") loadSettingsView();
   } catch (error) { showError(error); }

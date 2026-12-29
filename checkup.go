@@ -304,9 +304,13 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 			return
 		}
 		ready := 0
+		var suggested int64
 		for _, item := range r.Items {
 			if item.Eligible {
 				ready++
+				if item.Level == recommended {
+					suggested += item.Bytes
+				}
 			}
 		}
 		sub := "未发现 JetBrains、Playwright、编辑器或 Gradle 缓存"
@@ -316,7 +320,7 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		slots[7] = slot{
 			ok: true, warnings: r.Warnings,
 			cat: CheckupCategory{
-				Key: "idecaches", Title: "IDE 与测试工具缓存", Subtitle: sub,
+				GradeTotals: GradeTotals{RecommendedBytes: suggested}, Key: "idecaches", Title: "IDE 与测试工具缓存", Subtitle: sub,
 				TargetView: "insights", TargetMode: "idecaches",
 				ActionableBytes: r.EligibleBytes, TotalBytes: r.Bytes,
 				Count: ready, ActionLabel: "去核对缓存",

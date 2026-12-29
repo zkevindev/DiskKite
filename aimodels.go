@@ -714,7 +714,7 @@ func scanLocalAIAgents(ctx context.Context, home string) ([]aiModelTicket, int) 
 
 	// 6. Gemini / Antigravity / Kiro / Trae / Aider / Cline / Roo Code / Desktop AI Apps
 	targets = append(targets,
-		dirTarget{"agent-cache", "Gemini", "桌面端缓存 (com.google.GeminiMacOS)", "Library/Caches/com.google.GeminiMacOS", filepath.Join(cacheBase, "com.google.GeminiMacOS"), "Agent 应用缓存 · 可移入回收站", true},
+		dirTarget{"agent-cache", "Gemini", "其他桌面缓存", "不含单列的更新镜像", filepath.Join(cacheBase, "com.google.GeminiMacOS"), "包含用户缓存，仅允许单独核对更新镜像", false},
 		dirTarget{"agent-data", "Gemini", "本地代理数据 (~/.gemini)", "~/.gemini（含配置与会话）", filepath.Join(home, ".gemini"), "含对话历史与配置（只读保护）", false},
 		dirTarget{"agent-data", "Antigravity", "本地代理数据 (~/.antigravity_cockpit)", "~/.antigravity_cockpit", filepath.Join(home, ".antigravity_cockpit"), "Agent 运行数据（只读保护）", false},
 		dirTarget{"agent-data", "Local Agents", "共享代理与技能 (~/.agents)", "~/.agents", filepath.Join(home, ".agents"), "含本地技能与配置（只读保护）", false},
@@ -793,6 +793,16 @@ func scanLocalAIAgents(ctx context.Context, home string) ([]aiModelTicket, int) 
 		}
 		seen[cleanPath] = true
 		t, ok, w := inspectAIDir(ctx, tg.kind, tg.provider, tg.name, tg.detail, cleanPath, tg.eligible, tg.reason)
+		if ok && tg.provider == "Gemini" && tg.kind == "agent-cache" {
+			updates, uw := geminiUpdates(ctx, filepath.Join(cleanPath, "Updates"))
+			warnings += uw
+			for _, update := range updates {
+				t.item.Bytes = max(0, t.item.Bytes-update.item.Bytes)
+				t.item.ExclusiveBytes = max(0, t.item.ExclusiveBytes-update.item.ExclusiveBytes)
+				out = append(out, update)
+			}
+			ok = t.item.Bytes > 0
+		}
 		warnings += w
 		if ok {
 			out = append(out, t)

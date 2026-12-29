@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/zkevindev/DiskKite/internal/scan"
-	"io"
+
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -36,6 +36,9 @@ func matchesPin(p projectPin, i ToolchainItem) bool {
 		return false
 	}
 	v := strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(i.Version, "cpython-"), "go"), "v")
+	if p.version == "*" && p.tool == "rust" {
+		return true
+	}
 	if p.version == "" {
 		return false
 	}
@@ -100,14 +103,23 @@ func parsePins(name, content string) []projectPin {
 	return pins
 }
 func projectPins(ctx context.Context, home, selected string) ([]projectPin, int) {
-	roots := []string{selected}
+	extra, err := (&Disk{home: home}).ReferenceRoots()
+	pins, warnings := rustOverrides(home)
+	if err != nil {
+		warnings++
+	}
+	roots := append([]string{selected}, extra...)
+	explicit := len(roots)
 	for _, dir := range []string{"work", "Projects", "Developer", "code", "src", "repos", "github", "go/src", "Documents/GitHub"} {
 		roots = append(roots, filepath.Join(home, dir))
 	}
-	var pins []projectPin
 	visited := map[string]bool{}
-	warnings, entries, files := 0, 0, 0
-	for _, root := range roots {
+	for index, root := range roots {
+		entries, files := 0, 0
+		if index < explicit && root != "" && scan.CheckPath(root) != nil {
+			warnings++
+			continue
+		}
 		if root == "" || scan.CheckPath(root) != nil {
 			continue
 		}
@@ -133,41 +145,41 @@ func projectPins(ctx context.Context, home, selected string) ([]projectPin, int)
 				}
 				if path != root {
 					rel, _ := filepath.Rel(root, path)
-					if strings.Count(rel, string(os.PathSeparator)) >= 6 || strings.HasPrefix(name, ".") && name != ".venv" {
+					if strings.Count(rel, string(os.PathSeparator)) >= 9 || strings.HasPrefix(name, ".") && name != ".venv" && name != ".github" {
 						return filepath.SkipDir
 					}
 					switch name {
-					case "node_modules", "target", "build", "dist", "vendor", "Pods", "__pycache__", "DerivedData", ".git", "site-packages":
+					case "node_modules", "target", "build", "dist", "vendor", "Pods", "__pycache__", "DerivedData", ".git", "site-packages", "__tests__", "out", "bin", "obj", "venv-cache":
 						return filepath.SkipDir
 					}
 				}
 				visited[path] = true
 				return nil
 			}
-			if _, ok := pinFiles[name]; !ok || !d.Type().IsRegular() {
+			if _, ok := pinFiles[name]; !ok && !imageFile(name) || !d.Type().IsRegular() {
 				return nil
 			}
 			files++
-			if scan.CheckPath(path) != nil {
-				return nil
-			}
-			f, e := os.Open(path)
+			b, e := smallFile(path, 128<<10)
 			if e != nil {
 				warnings++
 				return nil
 			}
-			b, e := io.ReadAll(io.LimitReader(f, 128<<10))
-			f.Close()
-			if e != nil || len(b) >= 128<<10 {
-				warnings++
-				return nil
+			if imageFile(name) {
+				pins = append(pins, imagePins(name, string(b))...)
+			} else {
+				if name == "pyvenv.cfg" {
+					pins = append(pins, pythonPins(path)...)
+				}
+				pins = append(pins, parsePins(name, string(b))...)
 			}
-			pins = append(pins, parsePins(name, string(b))...)
 			return nil
 		})
 		if err != nil {
 			warnings++
-			break
+			if ctx.Err() != nil {
+				break
+			}
 		}
 	}
 	return pins, warnings

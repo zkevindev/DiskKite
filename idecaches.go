@@ -249,6 +249,12 @@ func scanEditors(ctx context.Context, appSupportBase string, protected func(stri
 			if _, err := os.Lstat(p); err != nil {
 				continue
 			}
+			if editor == "Cursor" && sub.dir == "CachedData" {
+				versions, w := scanCursorCommits(ctx, p, protected)
+				warnings += w
+				out = append(out, versions...)
+				continue
+			}
 			t, ok, w := inspectIDEDir(ctx, editor, sub.name, "编辑器可重建缓存", p, true, "编辑器缓存 · 可移入回收站", protected)
 			warnings += w
 			if ok {
@@ -382,17 +388,17 @@ func scanIDECaches(ctx context.Context, home string, protected func(string) bool
 		warnings += part.w
 	}
 	state := newInspection(ctx)
+	evidence := currentIDE(ctx, home)
+	if evidence.pw.partial {
+		warnings++
+	}
 
 	for j := range tickets {
 		if ctx.Err() != nil {
 			return IDECacheReport{}, nil, ctx.Err()
 		}
 		i := &tickets[j].item
-		if i.Eligible && strings.Contains(filepath.ToSlash(i.Path), "/User/workspaceStorage/") {
-			i.Eligible = false
-			i.Reason = "工作区状态可能包含恢复数据，已保护"
-		}
-		grade := review
+		grade := evidence.grade(i)
 		i.Level = state.assess(i.Path, &i.Eligible, &i.Reason, grade)
 	}
 	if ctx.Err() != nil {
@@ -508,8 +514,14 @@ func (d *Disk) TrashIDECaches(ctx context.Context, ids []string) (ProjectResult,
 	}
 	out.Moved = []string{}
 	out.Skipped = []string{}
+	evidence := currentIDE(ctx, d.home)
 	for _, ticket := range chosen {
 		p := ticket.item.Path
+		grade := evidence.grade(&ticket.item)
+		if !ticket.item.Eligible || ticket.item.Level == recommended && grade != recommended {
+			out.Skipped = append(out.Skipped, p)
+			continue
+		}
 		if ctx.Err() != nil || !contains(d.home, p) || scan.CheckPath(p) != nil || hasGitDir(p) || (protected != nil && protected(p)) {
 			out.Skipped = append(out.Skipped, p)
 			continue

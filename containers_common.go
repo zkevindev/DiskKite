@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -16,12 +17,13 @@ type dockerDFResponse struct {
 		Reclaimable *int64 `json:"Reclaimable"`
 	} `json:"ImageUsage"`
 	Images []struct {
-		ID         string   `json:"Id"`
-		RepoTags   []string `json:"RepoTags"`
-		Created    int64    `json:"Created"`
-		Size       int64    `json:"Size"`
-		SharedSize *int64   `json:"SharedSize"`
-		Containers int64    `json:"Containers"`
+		ID          string `json:"Id"`
+		RepoDigests []string
+		RepoTags    []string `json:"RepoTags"`
+		Created     int64    `json:"Created"`
+		Size        int64    `json:"Size"`
+		SharedSize  *int64   `json:"SharedSize"`
+		Containers  int64    `json:"Containers"`
 	} `json:"Images"`
 	Containers []struct {
 		ID         string   `json:"Id"`
@@ -44,10 +46,54 @@ type dockerDFResponse struct {
 }
 
 func scanContainers(ctx context.Context, home string) (ContainerReport, []containerTicket, error) {
-	return scanContainerEngines(ctx, discoverContainerEngines(home))
+	engines := discoverContainerEngines(home)
+	if len(engines) == 0 {
+		return scanContainerEngines(ctx, engines)
+	}
+	pins, w := referencePins(ctx, home)
+	r, ts, e := scanWithReferences(ctx, engines, pins)
+	r.Warnings += w
+	return r, ts, e
 }
 
 func scanContainerEngines(ctx context.Context, engines []ContainerEngine) (ContainerReport, []containerTicket, error) {
+	return scanWithReferences(ctx, engines, nil)
+}
+
+func validTags(tags []string) []string {
+	var result []string
+	for _, t := range tags {
+		if t != "" && t != "<none>:<none>" {
+			result = append(result, t)
+		}
+	}
+	slices.Sort(result)
+	return slices.Compact(result)
+}
+
+func imageProtection(tags, digests []string, pins []projectPin) string {
+	for _, pin := range pins {
+		if pin.tool != "image" {
+			continue
+		}
+		for _, s := range tags {
+			if pin.version == imageKey(s) {
+				return "项目配置引用 " + s + "，已保护"
+			}
+		}
+		for _, s := range digests {
+			if pin.version == imageKey(s) {
+				return "项目按摘要引用此镜像，已保护"
+			}
+		}
+	}
+	if len(tags) > 1 {
+		return fmt.Sprintf("同一镜像有 %d 个标签，已保护", len(tags))
+	}
+	return ""
+}
+
+func scanWithReferences(ctx context.Context, engines []ContainerEngine, pins []projectPin) (ContainerReport, []containerTicket, error) {
 	report := ContainerReport{ReadOnly: true, Engines: engines, Items: []ContainerItem{}}
 	var tickets []containerTicket
 	for _, eng := range engines {
@@ -131,12 +177,24 @@ func scanContainerEngines(ctx context.Context, engines []ContainerEngine) (Conta
 		// deletion. A daemon can also estimate space shared by several idle
 		// images if ALL of them are deleted. Keep that estimate per engine.
 		var exclusive, unused, allExclusive int64
+		constrained := false
 		seen := make(map[string]bool)
+		aliases := make(map[string][]string)
+		digests := make(map[string][]string)
+		for _, img := range df.Images {
+			aliases[img.ID] = append(aliases[img.ID], img.RepoTags...)
+			digests[img.ID] = append(digests[img.ID], img.RepoDigests...)
+			if img.Containers > 0 {
+				usedImages[img.ID] = true
+			}
+		}
 		for _, img := range df.Images {
 			if img.ID == "" || seen[img.ID] {
 				continue
 			}
 			seen[img.ID] = true
+			img.RepoTags = aliases[img.ID]
+			img.RepoDigests = digests[img.ID]
 			name := ""
 			dangling := true
 			for _, tag := range img.RepoTags {
@@ -155,9 +213,18 @@ func scanContainerEngines(ctx context.Context, engines []ContainerEngine) (Conta
 			}
 			referenced := img.Containers > 0 || usedImages[img.ID]
 			eligible := !referenced
-			reason := "未使用镜像 · 可移除"
+			tags := validTags(img.RepoTags)
+			reason := "暂无容器引用 · 请核对是否需要离线使用"
+			if len(img.RepoDigests) == 0 {
+				reason = "无仓库摘要 · 请确认能重新构建"
+			}
 			if dangling && eligible {
 				reason = "悬空镜像 · 可移除"
+			}
+			if protection := imageProtection(tags, img.RepoDigests, pins); eligible && protection != "" {
+				reason = protection
+				eligible = false
+				constrained = true
 			}
 			if referenced {
 				reason = "容器引用中（受保护）"
@@ -171,6 +238,9 @@ func scanContainerEngines(ctx context.Context, engines []ContainerEngine) (Conta
 			} else {
 				detail += " · 共享层大小未知，单项按 0 估算"
 			}
+			if len(tags) > 1 {
+				detail += " · " + strings.Join(tags, " / ")
+			}
 			allExclusive += unique
 			if eligible {
 				unused += size
@@ -180,6 +250,7 @@ func scanContainerEngines(ctx context.Context, engines []ContainerEngine) (Conta
 				item: ContainerItem{
 					Engine:     eng.Name,
 					Kind:       "image",
+					Tags:       tags,
 					Name:       name,
 					Detail:     detail,
 					Bytes:      unique,
@@ -192,6 +263,10 @@ func scanContainerEngines(ctx context.Context, engines []ContainerEngine) (Conta
 			})
 		}
 		total, reclaimable := df.imageTotals(allExclusive, exclusive, unused)
+		// Engine estimates assume all idle images will be removed, including protected ones.
+		if constrained {
+			reclaimable = min(reclaimable, exclusive)
+		}
 		report.Bytes += total
 		report.EligibleBytes += reclaimable
 	}
@@ -202,7 +277,12 @@ func scanContainerEngines(ctx context.Context, engines []ContainerEngine) (Conta
 		}
 		return tickets[i].item.Bytes > tickets[j].item.Bytes
 	})
-	for _, t := range tickets {
+	for n := range tickets {
+		t := &tickets[n]
+		t.item.Level = review
+		if !t.item.Eligible {
+			t.item.Level = keep
+		}
 		report.Items = append(report.Items, t.item)
 		if t.item.Kind == "image" {
 			continue
@@ -281,6 +361,13 @@ func executeContainerClean(ctx context.Context, ticket containerTicket) (int64, 
 			if c.ImageID == ticket.refID {
 				return 0, "镜像已被容器引用，已跳过保护", true
 			}
+		}
+		var current struct {
+			RepoTags, RepoDigests []string
+			ID                    string
+		}
+		if err := dockerSocketRequest(reqCtx, ticket.socket, "GET", "images/"+url.PathEscape(ticket.refID)+"/json", &current); err != nil || current.ID != ticket.refID || !slices.Equal(validTags(current.RepoTags), ticket.item.Tags) || imageProtection(ticket.item.Tags, current.RepoDigests, ticket.pins) != "" {
+			return 0, "镜像标签或项目引用已变化，已跳过", true
 		}
 		if err := dockerSocketRequest(reqCtx, ticket.socket, "DELETE", "images/"+url.PathEscape(ticket.refID)+"?force=false&noprune=false", nil); err != nil {
 			return 0, err.Error(), true

@@ -21,6 +21,7 @@ type containerTicket struct {
 	item   ContainerItem
 	socket string
 	refID  string
+	pins   []projectPin
 }
 
 type ContainerEngine struct {
@@ -29,15 +30,17 @@ type ContainerEngine struct {
 }
 
 type ContainerItem struct {
-	ID         string `json:"id,omitempty"`
-	Engine     string `json:"engine"`
-	Kind       string `json:"kind"` // "build-cache", "container", "image"
-	Name       string `json:"name"`
-	Detail     string `json:"detail"`
-	Bytes      int64  `json:"bytes"`
-	ModifiedAt int64  `json:"modifiedAt"`
-	Eligible   bool   `json:"eligible"`
-	Reason     string `json:"reason"`
+	Level      string   `json:"level"`
+	Tags       []string `json:"tags,omitempty"`
+	ID         string   `json:"id,omitempty"`
+	Engine     string   `json:"engine"`
+	Kind       string   `json:"kind"` // "build-cache", "container", "image"
+	Name       string   `json:"name"`
+	Detail     string   `json:"detail"`
+	Bytes      int64    `json:"bytes"`
+	ModifiedAt int64    `json:"modifiedAt"`
+	Eligible   bool     `json:"eligible"`
+	Reason     string   `json:"reason"`
 }
 
 type ContainerReport struct {
@@ -60,7 +63,7 @@ func (d *Disk) Containers(ctx context.Context) (ContainerReport, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.tickets = nil
-	report, tickets, err := scanContainers(ctx, d.home)
+	report, tickets, err := scanContainers(d.inspectionContext(ctx), d.home)
 	if err != nil {
 		return ContainerReport{}, err
 	}
@@ -144,11 +147,19 @@ func (d *Disk) CleanContainers(ctx context.Context, ids []string) (ContainerOutc
 	}
 	defer d.moving.Store(false)
 	out.Results = make([]Outcome, 0, len(chosen))
+	var pins []projectPin
+	for _, t := range chosen {
+		if t.item.Kind == "image" {
+			pins, _ = projectPins(ctx, d.home, d.projects.root.current())
+			break
+		}
+	}
 	for _, ticket := range chosen {
 		if ctx.Err() != nil {
 			out.Results = append(out.Results, Outcome{Name: ticket.item.Name, Detail: "操作已中断", Incomplete: true})
 			continue
 		}
+		ticket.pins = pins
 		reclaimed, detail, incomplete := executeContainerClean(ctx, ticket)
 		out.Reclaimed += reclaimed
 		out.Results = append(out.Results, Outcome{Name: ticket.item.Engine + " · " + ticket.item.Name, Detail: detail, Incomplete: incomplete})

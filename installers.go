@@ -71,7 +71,7 @@ func mountedImagePaths(ctx context.Context) map[string]bool {
 	}
 	raw, err := exec.CommandContext(ctx, "/usr/bin/hdiutil", "info").Output()
 	if err != nil {
-		return out
+		return nil
 	}
 	for line := range strings.SplitSeq(string(raw), "\n") {
 		line = strings.TrimSpace(line)
@@ -127,7 +127,10 @@ func scanInstallers(ctx context.Context, home string, protected func(string) boo
 		if r, err := filepath.EvalSymlinks(cleanFull); err == nil {
 			resolvedFull = filepath.Clean(r)
 		}
-		if mounted[cleanFull] || mounted[resolvedFull] {
+		if mounted == nil && (ext == ".dmg" || ext == ".iso") {
+			eligible = false
+			reason = "无法核实挂载状态"
+		} else if mounted[cleanFull] || mounted[resolvedFull] {
 			eligible = false
 			reason = "镜像当前已挂载（请先推出）"
 		} else if protected != nil && protected(full) {
@@ -313,7 +316,7 @@ func (d *Disk) TrashInstallers(ctx context.Context, ids []string) (ProjectResult
 	for _, ticket := range chosen {
 		p := ticket.item.Path
 		cleanP := filepath.Clean(p)
-		if ctx.Err() != nil || !contains(d.home, p) || scan.CheckPath(p) != nil || mounted[cleanP] || (protected != nil && protected(p)) {
+		if ctx.Err() != nil || !contains(d.home, p) || scan.CheckPath(p) != nil || mounted == nil || mounted[cleanP] || (protected != nil && protected(p)) {
 			out.Skipped = append(out.Skipped, p)
 			continue
 		}

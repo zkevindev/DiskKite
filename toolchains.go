@@ -383,7 +383,7 @@ func scanToolchains(ctx context.Context, home string, protected func(string) boo
 	appendPart(scanHomebrewOldKegs(ctx, protected))
 
 	state := newInspection(ctx)
-	pins, pinWarnings := projectPins(ctx, home, state.project)
+	pins, pinWarnings := referencePins(ctx, home)
 	warnings += pinWarnings
 	for j := range tickets {
 		if ctx.Err() != nil {

@@ -90,6 +90,10 @@ func TestContainersScanAndGuardedCleanup(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(list)
 	})
 	mux.HandleFunc("/images/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "GET" && r.URL.Path == "/images/sha256:img-unused/json" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"Id": "sha256:img-unused", "RepoTags": []string{"old:1.0"}})
+			return
+		}
 		if r.Method != "DELETE" || r.URL.RawQuery != "force=false&noprune=false" {
 			http.Error(w, "bad", 400)
 			return
