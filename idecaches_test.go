@@ -60,7 +60,7 @@ func TestIDECachesScanAndSafeTrash(t *testing.T) {
 		if strings.Contains(item.Name, "alive-project") {
 			t.Fatal("active workspaceStorage should not be listed", item)
 		}
-		if strings.Contains(item.Name, "deleted-project") && item.ID != "" {
+		if strings.Contains(item.Name, "deleted-project") && item.ID == "" && !item.Eligible && item.Level == keep {
 			foundOrphan = true
 		}
 		if item.Category == "Android AVD" && !item.Eligible && item.ID == "" {

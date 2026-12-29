@@ -42,6 +42,18 @@ async function runInsightAction(busyText, rpcMethod, ids, onSuccess) {
   onSuccess(result);
 }
 
+const gradedModes = new Set(["aimodels","idecaches","toolchains","appcaches","installers","archives","docker","residuals","xcode"]);
+function markGrade(row, item) {
+  const level = item.id ? item.level || "review" : "keep";
+  row.dataset.grade = level;
+  const name = row.querySelector?.(".identity .name");
+  if (!name) return;
+  const badge = element("span", "grade-tag " + level, gradeLabel(level));
+  if (insightMode === "installers") name.querySelector(".tagPill")?.remove();
+  name.prepend(badge);
+  row.title = gradeLabel(level) + (item.reason ? " · " + localizeReason(item.reason) : "") + (item.path ? "\n" + item.path : "");
+}
+
 // Generic controller for reviewable Deep Analysis tables (residuals, projects, AI, IDE, Xcode, containers, toolchains, installers, archives).
 function createInsightTable(spec) {
   let report;
@@ -83,6 +95,7 @@ function createInsightTable(spec) {
     const ready = items.filter(item => item.id);
     const visible = spec.filterItems ? spec.filterItems(data, ready) : items;
     spec.summary(data, ready);
+    $("insightDetail").dataset.original = "";
     if (!visible.length) {
       return placeholder("insightRows", spec.emptyText(data));
     }
@@ -102,6 +115,7 @@ function createInsightTable(spec) {
         row.append(element("i", "i-lock"));
       }
       spec.renderRow(item, row);
+      if (gradedModes.has(spec.mode)) markGrade(row, item);
       list.append(row);
     }
   }
@@ -214,13 +228,28 @@ function applyInsightFilterAndSort() {
     if (sortBy === "name") return parseName(a).localeCompare(parseName(b));
     return parseBytes(b) - parseBytes(a);
   });
-  let shown = 0;
+  list.querySelector(".grade-empty")?.remove();
+  let shown = 0, shownBytes = 0;
+  const grade = $("gradeFilter").value;
   for (const row of rows) {
-    const match = !q || row.textContent.toLowerCase().includes(q) || (row.title || "").toLowerCase().includes(q);
+    const match = (!grade || row.dataset.grade === grade) &&
+      (!q || row.textContent.toLowerCase().includes(q) || (row.title || "").toLowerCase().includes(q));
+    const check = row.querySelector("input[type=checkbox]");
+    if (!match && check?.checked) {
+      check.checked = false;
+      check.dispatchEvent(new Event("change"));
+    }
     row.hidden = !match;
-    if (match) shown++;
+    if (match) { shown++; shownBytes += parseBytes(row); }
     list.append(row);
   }
+  if (gradedModes.has(insightMode)) {
+    const detail = $("insightDetail");
+    if (!detail.dataset.original) detail.dataset.original = detail.textContent;
+    detail.textContent = (grade || q) ? (grade ? gradeLabel(grade) : tr("筛选结果", "Filtered")) +
+      " · " + shown + tr(" 项 · ", " items · ") + format(shownBytes) : detail.dataset.original;
+  }
+  if (!shown) list.append(element("div","placeholder grade-empty",tr("没有符合筛选条件的项目","No matching items")));
   syncSelectAllUI();
 }
 
@@ -235,7 +264,7 @@ function setInsightBusy(active) {
   if (active && !$("insightCatalog").hidden) toggleInsightCatalog(false);
   $("insightToggle").disabled = active;
   for (const button of $("insightModes").children) button.disabled = active;
-  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "selectAllDuplicates", "duplicateMinimum", "recordSpace", "takeTimelineBtn", "timelineFrom", "timelineTo", "chooseProjects", "projectOnly", "xcodeOnly", "dockerOnly", "ideOnly", "toolchainOnly", "aiKindGroup", "appCacheGroup", "insightSearch", "insightSort", "insightSelectAll", "insightHeaderAll"]) {
+  for (const id of ["insights", ...insightModes, "chooseRepo", "chooseDuplicates", "selectAllDuplicates", "duplicateMinimum", "recordSpace", "takeTimelineBtn", "timelineFrom", "timelineTo", "chooseProjects", "projectOnly", "xcodeOnly", "dockerOnly", "ideOnly", "toolchainOnly", "aiKindGroup", "appCacheGroup", "insightSearch", "gradeFilter", "insightSort", "insightSelectAll", "insightHeaderAll"]) {
     if ($(id)) $(id).disabled = active;
   }
   for (const button of $("projectAges").children) button.disabled = active;
@@ -293,6 +322,15 @@ function openInsight(mode) {
   $("excludeButton").hidden = mode !== "duplicates";
   $("insightSearch").value = "";
   $("insightSort").value = "bytes";
+  const grades = $("gradeFilter");
+  grades.hidden = !gradedModes.has(mode);
+  grades.value = grades.hidden ? "" : pendingGrade;
+  pendingGrade = "";
+  if (grades.value) {
+    for (const id of ["dockerOnly", "toolchainOnly", "ideOnly", "xcodeOnly"]) $(id).checked = false;
+    $("aiKindGroup").value = $("appCacheGroup").value = "all";
+  }
+  for (const opt of grades.options) opt.textContent = opt.value ? gradeLabel(opt.value) : tr("全部建议","All grades");
   $("insightFilterBar").hidden = !filterableModes.has(mode);
   $("insightHeaderAllWrap").hidden = true;
   $("timelineBar").hidden = !viewingTimeline();
@@ -1447,7 +1485,7 @@ createInsightTable({
     const meta = element("div", "projectMeta");
     meta.append(element("span", item.id ? "ready" : "", localizeReason(item.reason)), element("time", "", dateTime(item.modifiedAt)));
     row.append(text, meta, element("span", "value", format(item.bytes)));
-    if (item.command && !item.id) row.append(buildCopyCmdButton(item.command, "复制命令"));
+    if (item.command && !item.id && !item.active && item.manager === "Homebrew") row.append(buildCopyCmdButton(item.command, "复制命令"));
     row.append(revealButton(item.path));
   },
   review: {
@@ -1490,6 +1528,7 @@ function updateAppCacheCount() {
 
 function showAppCaches(report) {
   appCacheReport = report;
+  $("insightDetail").dataset.original = "";
   appCacheTrashChecks.clear();
   appCacheEvictChecks.clear();
   updateAppCacheCount();
@@ -1533,6 +1572,7 @@ function showAppCaches(report) {
       row.append(quickLookButton(item.path));
     }
     row.append(revealButton(item.path));
+    markGrade(row, item);
     list.append(row);
   }
 }
@@ -1714,6 +1754,17 @@ $("takeTimelineBtn").onclick = async () => {
 
 // Unified live filter, sort, and select-all for Deep Analysis lists
 $("insightSearch").oninput = () => applyInsightFilterAndSort();
+$("gradeFilter").onchange = () => {
+  if ($("gradeFilter").value === "keep") {
+    for (const id of ["dockerOnly", "toolchainOnly", "ideOnly", "xcodeOnly"]) {
+      if ($(id).checked) {
+        $(id).checked = false;
+        if (!$(id).closest("[hidden]")) $(id).onchange?.();
+      }
+    }
+  }
+  applyInsightFilterAndSort();
+};
 $("insightSort").onchange = () => applyInsightFilterAndSort();
 $("insightSelectAll").onclick = () => toggleSelectAllVisible();
 $("insightHeaderAll").onchange = () => toggleSelectAllVisible($("insightHeaderAll").checked);

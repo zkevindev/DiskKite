@@ -75,6 +75,7 @@ func printPretty(w io.Writer, report any) bool {
 		fmt.Fprintf(tw, "DiskKite Space Checkup (read-only)\n")
 		fmt.Fprintf(tw, "Volume Free:\t%s / %s\n", formatPrettyBytes(int64(r.Volume.Available)), formatPrettyBytes(int64(r.Volume.Total)))
 		fmt.Fprintf(tw, "Reclaimable:\t%s\tHidden/Pending:\t%s\n", formatPrettyBytes(r.ActionableBytes), formatPrettyBytes(r.HiddenBytes))
+		fmt.Fprintf(tw, "Recommended:\t%s\tReview:\t%s\tKeep:\t%s\n", formatPrettyBytes(r.RecommendedBytes), formatPrettyBytes(r.ReviewBytes), formatPrettyBytes(r.KeepBytes))
 		if r.LedgerRuns > 0 {
 			fmt.Fprintf(tw, "Lifetime Freed:\t%s (%d runs)\n", formatPrettyBytes(r.LedgerBytes), r.LedgerRuns)
 		}

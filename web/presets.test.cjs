@@ -68,3 +68,14 @@ test("recent caches are visible only in developer presets and never trigger clea
   assert.equal(nodes.recentCaches.hidden, true);
   assert.equal(nodes.recentCaches.onclick, null);
 });
+
+test("checkup grades separate protected bytes from reviewable totals", () => {
+  const source = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  const ctx = vm.createContext({tr: zh => zh});
+  vm.runInContext(source.slice(source.indexOf("function gradeLabel("),source.indexOf("function renderGrades(")),ctx);
+  const cats = [{recommendedBytes:22,reviewBytes:8,keepBytes:150},{reviewBytes:5},{keepBytes:17}];
+  assert.equal(ctx.gradeBytes(cats, "recommended"),22);
+  assert.equal(ctx.gradeBytes(cats, "review"),13);
+  assert.equal(ctx.gradeBytes(cats, "keep"),167);
+  assert.equal(ctx.gradeLabel("keep"),"建议保留");
+});

@@ -34,6 +34,7 @@ type appCacheTicket struct {
 }
 
 type AppCacheItem struct {
+	Level      string `json:"level"`
 	ID         string `json:"id,omitempty"`
 	Group      string `json:"group"` // "browser", "messenger", "logs", "icloud"
 	App        string `json:"app"`
@@ -322,6 +323,20 @@ func scanAppCaches(ctx context.Context, home string, protected func(string) bool
 	appendPart(scanUserLogsAndCrashes(ctx, home, protected))
 	appendPart(scanICloudLocalFiles(ctx, home, protected))
 
+	state := newInspection(ctx)
+
+	for j := range tickets {
+		if ctx.Err() != nil {
+			return AppCacheReport{}, nil, ctx.Err()
+		}
+		i := &tickets[j].item
+
+		grade := review
+		i.Level = state.assess(i.Path, &i.Eligible, &i.Reason, grade)
+	}
+	if ctx.Err() != nil {
+		return AppCacheReport{}, nil, ctx.Err()
+	}
 	sort.SliceStable(tickets, func(i, j int) bool {
 		if tickets[i].item.Eligible != tickets[j].item.Eligible {
 			return tickets[i].item.Eligible

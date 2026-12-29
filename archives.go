@@ -25,11 +25,13 @@ type archiveState struct {
 }
 
 type archiveTicket struct {
-	item  ArchiveItem
-	stamp scan.Stamp
+	folder string
+	item   ArchiveItem
+	stamp  scan.Stamp
 }
 
 type ArchiveItem struct {
+	Level      string `json:"level"`
 	ID         string `json:"id,omitempty"`
 	Kind       string `json:"kind"` // "archive" or "vm"
 	Name       string `json:"name"`
@@ -149,6 +151,7 @@ func scanArchivesAndVMs(ctx context.Context, home string, protected func(string)
 				reason = "已加入永久保护"
 			}
 			tickets = append(tickets, archiveTicket{
+				folder: filepath.Join(dir, matchedDir),
 				item: ArchiveItem{
 					Kind:       "archive",
 					Name:       e.Name(),
@@ -269,6 +272,20 @@ func scanArchivesAndVMs(ctx context.Context, home string, protected func(string)
 		}
 	}
 
+	state := newInspection(ctx)
+
+	for j := range tickets {
+		if ctx.Err() != nil {
+			return ArchiveReport{}, nil, ctx.Err()
+		}
+		i := &tickets[j].item
+
+		grade := archiveGrade(ctx, &tickets[j])
+		i.Level = state.assess(i.Path, &i.Eligible, &i.Reason, grade)
+	}
+	if ctx.Err() != nil {
+		return ArchiveReport{}, nil, ctx.Err()
+	}
 	sort.SliceStable(tickets, func(i, j int) bool {
 		if tickets[i].item.Eligible != tickets[j].item.Eligible {
 			return tickets[i].item.Eligible
@@ -387,6 +404,10 @@ func (d *Disk) TrashArchives(ctx context.Context, ids []string) (ProjectResult, 
 		}
 		stamp, err := scan.Identify(p, false)
 		if err != nil || stamp != ticket.stamp || (busy != nil && busy(p)) {
+			out.Skipped = append(out.Skipped, p)
+			continue
+		}
+		if ticket.item.Level == recommended && (archiveGrade(ctx, &ticket) != recommended || !ticket.item.Eligible || ctx.Err() != nil) {
 			out.Skipped = append(out.Skipped, p)
 			continue
 		}

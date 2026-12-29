@@ -182,6 +182,11 @@ func scanXcode(ctx context.Context, home string, days int) (XcodeReport, []xcode
 	if err := ctx.Err(); err != nil {
 		return XcodeReport{}, nil, err
 	}
+	state := newInspection(ctx)
+	for j := range tickets {
+		i := &tickets[j].item
+		i.Level = state.assess(i.Path, &i.Eligible, &i.Reason, review)
+	}
 	sort.SliceStable(tickets, func(i, j int) bool {
 		if tickets[i].item.Eligible != tickets[j].item.Eligible {
 			return tickets[i].item.Eligible

@@ -15,7 +15,13 @@ type RecentCache struct {
 	Bytes int64  `json:"bytes"`
 }
 
+type GradeTotals struct {
+	RecommendedBytes int64 `json:"recommendedBytes"`
+	ReviewBytes      int64 `json:"reviewBytes"`
+	KeepBytes        int64 `json:"keepBytes"`
+}
 type CheckupCategory struct {
+	GradeTotals
 	RecentCaches    []RecentCache `json:"recentCaches,omitempty"`
 	Key             string        `json:"key"`
 	Title           string        `json:"title"`
@@ -31,6 +37,7 @@ type CheckupCategory struct {
 }
 
 type CheckupReport struct {
+	GradeTotals
 	ReadOnly        bool              `json:"readOnly"`
 	ScannedAt       int64             `json:"scannedAt"`
 	Volume          Volume            `json:"volume"`
@@ -50,6 +57,7 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
+	ctx = d.inspectionContext(ctx)
 
 	vol, err := d.Volume()
 	if err != nil {
@@ -152,9 +160,15 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		if len(r.Items) > 0 {
 			sub = fmt.Sprintf("共 %d 项（模型与本地 Agent）· 其中 %d 项可核对移到回收站", len(r.Items), ready)
 		}
+		var suggested int64
+		for _, it := range r.Items {
+			if it.Level == recommended && it.Eligible {
+				suggested += it.ExclusiveBytes
+			}
+		}
 		slots[2] = slot{
 			ok: true, warnings: r.Warnings,
-			cat: CheckupCategory{
+			cat: CheckupCategory{GradeTotals: GradeTotals{RecommendedBytes: suggested},
 				Key: "aimodels", Title: "AI 模型与本地 Agent", Subtitle: sub,
 				TargetView: "insights", TargetMode: "aimodels",
 				ActionableBytes: r.EligibleBytes, TotalBytes: r.Bytes,
@@ -389,9 +403,15 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		if len(r.Items) > 0 {
 			sub = fmt.Sprintf("发现 %d 个 .dmg/.pkg 等安装包 · 其中 %d 个可移入回收站", len(r.Items), ready)
 		}
+		var suggested int64
+		for _, it := range r.Items {
+			if it.Level == recommended && it.Eligible {
+				suggested += it.Bytes
+			}
+		}
 		slots[10] = slot{
 			ok: true, warnings: r.Warnings,
-			cat: CheckupCategory{
+			cat: CheckupCategory{GradeTotals: GradeTotals{RecommendedBytes: suggested},
 				Key: "installers", Title: "遗留安装包", Subtitle: sub,
 				TargetView: "insights", TargetMode: "installers",
 				ActionableBytes: r.EligibleBytes, TotalBytes: r.Bytes,
@@ -419,9 +439,15 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		if len(r.Items) > 0 {
 			sub = fmt.Sprintf("共 %d 项 · 其中 %d 个已解压压缩包可核对移入回收站", len(r.Items), ready)
 		}
+		var suggested int64
+		for _, it := range r.Items {
+			if it.Level == recommended && it.Eligible {
+				suggested += it.Bytes
+			}
+		}
 		slots[11] = slot{
 			ok: true, warnings: r.Warnings,
-			cat: CheckupCategory{
+			cat: CheckupCategory{GradeTotals: GradeTotals{RecommendedBytes: suggested},
 				Key: "archives", Title: "已解压压缩包与镜像", Subtitle: sub,
 				TargetView: "insights", TargetMode: "archives",
 				ActionableBytes: r.EligibleBytes, TotalBytes: r.Bytes,
@@ -448,6 +474,13 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		report.Warnings += s.warnings
 		if !s.ok {
 			continue
+		}
+		if !s.cat.InfoOnly {
+			s.cat.ReviewBytes = max(0, s.cat.ActionableBytes-s.cat.RecommendedBytes)
+			s.cat.KeepBytes = max(0, s.cat.TotalBytes-s.cat.ActionableBytes)
+			report.RecommendedBytes += s.cat.RecommendedBytes
+			report.ReviewBytes += s.cat.ReviewBytes
+			report.KeepBytes += s.cat.KeepBytes
 		}
 		report.Categories = append(report.Categories, s.cat)
 		if s.cat.InfoOnly {

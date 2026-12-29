@@ -53,6 +53,7 @@ brew install --cask zkevindev/diskkite/diskkite
 
 ### 1. Space Checkup, Menu Bar & Daily Guard
 
+- **Cleanup recommendations**. Filter by Recommended, Review or Keep. Inspect the evidence behind each decision, including file usage, version matches, archive contents and project references. Protected items stay locked. You choose what to remove.
 - **One-Click Space Checkup & Batch Presets**: Parallel read-only scan across 12 storage categories, built-in & custom cleanup presets with **one-click batch review & Trash cleanup**, lifetime reclaimed **Cleanup Ledger**, and sanitized Markdown / JSON report export.
 - **Multi-Volume & Per-App Analysis**: Switch between built-in and external drives from the sidebar; inspect via List, Treemap, and File Type ring views with clickable **path breadcrumbs**, session scan cache, and one-click **Protect Folder**; break down macOS apps by bundle, data, shared containers, and logs with safe uninstall.
 - **System Status & Safe Maintenance**: Real-time read-only CPU load, memory pressure, battery health/cycles, and user `LaunchAgents`; safe Quick Look cache refresh plus copyable admin maintenance commands.

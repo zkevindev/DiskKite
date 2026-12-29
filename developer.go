@@ -53,6 +53,7 @@ func cacheRoots(home, platform string) []Item {
 }
 
 type DeveloperGroup struct {
+	BusyCount   int                     `json:"busyCount,omitempty"`
 	RecentBytes int64                   `json:"recentBytes"`
 	Kind        string                  `json:"kind"`
 	Name        string                  `json:"name"`
@@ -86,6 +87,8 @@ func (d *Disk) scanDeveloper(ctx context.Context, kind string, days int, accept 
 	}
 	result := DeveloperReport{ReadOnly: true, Groups: []DeveloperGroup{}}
 	now := time.Now()
+	state := newInspection(d.inspectionContext(ctx))
+	busy, busyErr := state.opened()
 	matched := false
 	for _, item := range d.safeCaches() {
 		if err := ctx.Err(); err != nil {
@@ -131,6 +134,13 @@ func (d *Disk) scanDeveloper(ctx context.Context, kind string, days int, accept 
 					return
 				}
 				path := filepath.Join(item.Path, filepath.FromSlash(rel))
+				if busyErr == nil && busy != nil && busy(path) {
+					group.BusyCount++
+					return
+				}
+				if state.protected != nil && state.protected(path) {
+					return
+				}
 				ticket, err := d.candidate(item, path, now, days, parents)
 				if err != nil {
 					group.Warnings++

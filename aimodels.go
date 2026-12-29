@@ -36,6 +36,7 @@ type aiModelTicket struct {
 }
 
 type AIModelItem struct {
+	Level          string `json:"level"`
 	ID             string `json:"id,omitempty"`
 	Kind           string `json:"kind,omitempty"` // "model" | "agent-cache" | "agent-data"
 	Provider       string `json:"provider"`
@@ -826,6 +827,20 @@ func scanAIModels(ctx context.Context, home string) (AIModelReport, []aiModelTic
 		tickets = append(tickets, list...)
 		warnings += w
 	}
+	state := newInspection(ctx)
+
+	for j := range tickets {
+		if ctx.Err() != nil {
+			return AIModelReport{}, nil, ctx.Err()
+		}
+		i := &tickets[j].item
+
+		grade := agentGrade(ctx, home, i)
+		i.Level = state.assess(i.Path, &i.Eligible, &i.Reason, grade)
+	}
+	if ctx.Err() != nil {
+		return AIModelReport{}, nil, ctx.Err()
+	}
 	sort.SliceStable(tickets, func(i, j int) bool {
 		if tickets[i].item.Eligible != tickets[j].item.Eligible {
 			return tickets[i].item.Eligible
@@ -851,7 +866,7 @@ func (d *Disk) AIModels(ctx context.Context) (AIModelReport, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.tickets = nil
-	report, tickets, err := scanAIModels(ctx, d.home)
+	report, tickets, err := scanAIModels(d.inspectionContext(ctx), d.home)
 	if err != nil {
 		return AIModelReport{}, err
 	}
@@ -863,6 +878,7 @@ func (d *Disk) AIModels(ctx context.Context) (AIModelReport, error) {
 		s.visible[t.item.Path] = true
 		if t.item.Eligible && protected != nil && protected(t.item.Path) {
 			report.Items[i].Eligible = false
+			report.Items[i].Level = keep
 			report.Items[i].Reason = "已加入永久保护"
 			continue
 		}
@@ -951,6 +967,11 @@ func (d *Disk) TrashAIModels(ctx context.Context, ids []string) (ProjectResult, 
 	protected := d.protectedChecker()
 	for _, ticket := range chosen {
 		if ctx.Err() != nil || (protected != nil && protected(ticket.item.Path)) {
+			out.Skipped = append(out.Skipped, ticket.item.Path)
+			continue
+		}
+		grade := agentGrade(ctx, d.home, &ticket.item)
+		if !ticket.item.Eligible || (ticket.item.Level == recommended && grade != recommended) || ctx.Err() != nil {
 			out.Skipped = append(out.Skipped, ticket.item.Path)
 			continue
 		}

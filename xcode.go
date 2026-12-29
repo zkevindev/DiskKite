@@ -27,6 +27,7 @@ type xcodeTicket struct {
 }
 
 type XcodeItem struct {
+	Level      string `json:"level"`
 	ID         string `json:"id,omitempty"`
 	Category   string `json:"category"`
 	Name       string `json:"name"`
@@ -57,7 +58,7 @@ func (d *Disk) XcodeStorage(ctx context.Context, days int) (XcodeReport, error) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.tickets = nil
-	report, tickets, err := scanXcode(ctx, d.home, days)
+	report, tickets, err := scanXcode(d.inspectionContext(ctx), d.home, days)
 	if err != nil {
 		return XcodeReport{}, err
 	}

@@ -215,43 +215,43 @@ func main() {
 			if homeErr != nil {
 				log.Fatal(homeErr)
 			}
-			report, _, err = scanAIModels(ctx, home)
+			report, _, err = scanAIModels((&Disk{home: home}).inspectionContext(ctx), home)
 		} else if *ideCaches {
 			home, homeErr := os.UserHomeDir()
 			if homeErr != nil {
 				log.Fatal(homeErr)
 			}
-			report, _, err = scanIDECaches(ctx, home, nil)
+			report, _, err = scanIDECaches((&Disk{home: home}).inspectionContext(ctx), home, nil)
 		} else if *toolchains {
 			home, homeErr := os.UserHomeDir()
 			if homeErr != nil {
 				log.Fatal(homeErr)
 			}
-			report, _, err = scanToolchains(ctx, home, nil)
+			report, _, err = scanToolchains((&Disk{home: home}).inspectionContext(ctx), home, nil)
 		} else if *appCaches {
 			home, homeErr := os.UserHomeDir()
 			if homeErr != nil {
 				log.Fatal(homeErr)
 			}
-			report, _, err = scanAppCaches(ctx, home, nil)
+			report, _, err = scanAppCaches((&Disk{home: home}).inspectionContext(ctx), home, nil)
 		} else if *installers {
 			home, homeErr := os.UserHomeDir()
 			if homeErr != nil {
 				log.Fatal(homeErr)
 			}
-			report, _, err = scanInstallers(ctx, home, nil)
+			report, _, err = scanInstallers((&Disk{home: home}).inspectionContext(ctx), home, nil)
 		} else if *archives {
 			home, homeErr := os.UserHomeDir()
 			if homeErr != nil {
 				log.Fatal(homeErr)
 			}
-			report, _, err = scanArchivesAndVMs(ctx, home, nil)
+			report, _, err = scanArchivesAndVMs((&Disk{home: home}).inspectionContext(ctx), home, nil)
 		} else if *xcode {
 			home, homeErr := os.UserHomeDir()
 			if homeErr != nil {
 				log.Fatal(homeErr)
 			}
-			report, _, err = scanXcode(ctx, home, 30)
+			report, _, err = scanXcode((&Disk{home: home}).inspectionContext(ctx), home, 30)
 		} else if *containers {
 			home, homeErr := os.UserHomeDir()
 			if homeErr != nil {

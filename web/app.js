@@ -979,12 +979,48 @@ function renderRecentCaches(categories) {
   banner.onclick = () => { if (!busy) return switchView(tools ? "cleanup" : "safe"); };
 }
 
+let checkupGrade = "";
+let pendingGrade = "";
+function gradeLabel(level) {
+  if (level === "recommended") return tr("推荐清理", "Recommended");
+  if (level === "keep") return tr("建议保留", "Keep");
+  return tr("需人工确认", "Review manually");
+}
+
+function gradeBytes(categories, level) {
+  return categories.reduce((total, cat) => total + (cat[level + "Bytes"] || 0), 0);
+}
+
+function renderGrades(categories) {
+  const strip = $("gradeStrip");
+  strip.hidden = false;
+  strip.replaceChildren();
+  if (!gradeBytes(categories, checkupGrade)) checkupGrade = "";
+  for (const level of ["recommended", "review", "keep"]) {
+    const size = gradeBytes(categories, level);
+    const button = element("button", "grade " + level);
+    button.setAttribute("aria-pressed", String(level === checkupGrade));
+    button.disabled = !size;
+    button.append(element("span", "", gradeLabel(level)), element("strong", "", format(size)));
+    button.title = level === "keep"
+      ? tr("只读及受保护的占用，不计入可核对释放", "Protected space, excluded from reclaimable totals")
+      : tr("按建议筛选下方分类，再次点击取消筛选", "Filter categories below. Click again to reset.");
+    button.onclick = () => {
+      if (busy) return;
+      checkupGrade = checkupGrade === level ? "" : level;
+      renderCheckup(checkupReport);
+    };
+    strip.append(button);
+  }
+}
+
 function renderCheckup(data) {
   checkupReport = data;
   showVolume(data.volume);
   const preset = activePresetID === "all" ? null : presetsList.find(p => p.id === activePresetID);
   const visibleCats = preset ? data.categories.filter(c => preset.keys.includes(c.key)) : data.categories;
-  renderRecentCaches(visibleCats);
+  renderGrades(visibleCats);
+  renderRecentCaches(checkupGrade && checkupGrade !== "keep" ? [] : visibleCats);
   const shownActionable = preset
     ? visibleCats.reduce((sum, c) => sum + (c.infoOnly ? 0 : c.actionableBytes), 0)
     : data.actionableBytes;
@@ -996,7 +1032,7 @@ function renderCheckup(data) {
     ? tr("方案「" + preset.name + "」命中 " + activeCount + " 类", "Preset matched " + activeCount + " categories")
     : (activeCount ? tr(activeCount + " 类项目有可核对空间", activeCount + " categories with reviewable space") : tr("各类可清理项目已较为整洁", "All reclaimable categories look clean"));
   if ($("reviewPresetBtn")) {
-    $("reviewPresetBtn").disabled = busy || shownActionable <= 0;
+    $("reviewPresetBtn").disabled = busy || shownActionable <= 0 || !!checkupGrade;
   }
 
   const [hNum, hUnit] = format(data.hiddenBytes).split(" ");
@@ -1040,7 +1076,8 @@ function renderCheckup(data) {
   const grid = $("checkupCards");
   grid.replaceChildren();
   for (const cat of visibleCats) {
-    const val = cat.infoOnly ? cat.totalBytes : cat.actionableBytes;
+    const val = checkupGrade ? cat[checkupGrade + "Bytes"] : cat.infoOnly ? cat.totalBytes : cat.actionableBytes;
+    if (checkupGrade && !val) continue;
     const loc = localizeCheckupCard(cat);
     const card = element("button", "checkup-card");
     card.dataset.key = cat.key;
@@ -1051,10 +1088,17 @@ function renderCheckup(data) {
     titleBox.append(element("b", "", loc.title));
     const badge = element("span", "checkup-card-badge" + (cat.infoOnly ? " info" : ""),
       cat.infoOnly ? tr("诊断 / 暂存", "Info") : val > 0 ? tr("可核对", "Review") : tr("整洁", "Clean"));
+    if (checkupGrade) {
+      badge.className = "grade-tag " + checkupGrade;
+      badge.textContent = gradeLabel(checkupGrade);
+    }
     top.append(icon, titleBox, badge);
 
     const sizeEl = element("div", "checkup-card-size" + (val === 0 ? " zero" : ""), val > 0 ? format(val) : tr("暂无可释放项", "Nothing to reclaim"));
-    const subEl = element("div", "checkup-card-sub", loc.subtitle);
+    const subEl = element("div", "checkup-card-sub", !checkupGrade ? loc.subtitle :
+      checkupGrade === "keep" ? tr("已排除在可核对释放之外", "Excluded from reclaimable space") :
+      checkupGrade === "recommended" ? tr("已找到可核对的依据，操作前请确认", "Check the evidence before removal") :
+      tr("请确认依赖和备份需求后再处理", "Check for dependencies or backup needs"));
     const foot = element("div", "checkup-card-foot");
     const extra = !cat.infoOnly && cat.totalBytes > cat.actionableBytes ? tr("总占用 ", "Total ") + format(cat.totalBytes) : "";
     foot.append(element("span", "note", extra), element("span", "", loc.actionLabel + " ›"));
@@ -1069,6 +1113,7 @@ function renderCheckup(data) {
 async function jumpFromCheckup(cat) {
   if (busy) return;
   if (cat.targetView === "insights") {
+    pendingGrade = checkupGrade;
     return goToInsight(cat.targetMode || insightMode, cat.targetSub);
   }
   return switchView(cat.targetView);
@@ -1078,6 +1123,7 @@ async function runCheckup() {
   if (busy) return;
   pendingScan = new AbortController();
   setBusy(true, "正在并行执行空间体检…");
+  $("gradeStrip").hidden = true;
   $("recentCaches").hidden = true;
   $("checkupCards").replaceChildren(element("div", "placeholder", "正在汇总开发缓存、容器镜像、AI 模型、Xcode、残留与隐形空间…"));
   try {

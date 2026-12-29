@@ -128,24 +128,20 @@ function updatePresetReviewSummary() {
 function renderPresetReviewDialog(report) {
   presetReviewReport = report;
   presetReviewSelected = new Set();
-  for (const grp of report.groups || []) {
-    for (const item of grp.items || []) {
-      presetReviewSelected.add(item.id);
-    }
-  }
+  // Require explicit selection, including recommended items.
   const title = isEn() && report.presetNameEn ? report.presetNameEn : report.presetName;
   $("presetReviewTitle").textContent = tr("聚合核对 · " + title, "Batch Review · " + title);
   $("presetReviewSubtitle").textContent = report.totalCount
     ? tr(
-        "共发现 " + report.totalCount + " 项可安全移入系统回收站（总计 " + format(report.totalBytes) + "），清空前均可恢复。",
-        "Found " + report.totalCount + " Trash-safe items (" + format(report.totalBytes) + " total). Recoverable until OS Trash is emptied."
+        "共发现 " + report.totalCount + " 项可逐一核对后移入系统回收站（总计 " + format(report.totalBytes) + "），清空前均可恢复。",
+        "Found " + report.totalCount + " reviewable items (" + format(report.totalBytes) + " total). Recoverable until OS Trash is emptied."
       )
-    : tr("当前方案下暂无可直接移入系统回收站的项目。", "No Trash-safe items found under this preset.");
+    : tr("当前方案下暂无可直接移入系统回收站的项目。", "No reviewable items found under this preset.");
 
   const list = $("presetReviewList");
   list.replaceChildren();
   if (!report.groups || !report.groups.length) {
-    list.append(element("div", "empty preset-review-empty", tr("所有可移入回收站的模块均已整洁。", "All Trash-safe categories in this preset look clean.")));
+    list.append(element("div", "empty preset-review-empty", tr("所有可移入回收站的模块均已整洁。", "All reviewable categories in this preset look clean.")));
   } else {
     for (const grp of report.groups) {
       const section = element("div", "preset-group");
@@ -153,7 +149,7 @@ function renderPresetReviewDialog(report) {
       const label = element("label", "preset-group-toggle");
       const gChk = element("input");
       gChk.type = "checkbox";
-      gChk.checked = true;
+      gChk.checked = false;
       gChk.dataset.groupMaster = grp.key;
       gChk.onchange = () => {
         for (const item of grp.items) {
@@ -174,7 +170,7 @@ function renderPresetReviewDialog(report) {
         const row = element("div", "preset-item");
         const chk = element("input");
         chk.type = "checkbox";
-        chk.checked = true;
+        chk.checked = false;
         chk.dataset.itemId = item.id;
         chk.onchange = () => {
           if (chk.checked) presetReviewSelected.add(item.id);
@@ -183,7 +179,8 @@ function renderPresetReviewDialog(report) {
         };
         const info = element("div", "preset-item-info");
         const top = element("div", "preset-item-top");
-        top.append(element("span", "name", item.name));
+        top.append(element("span", "grade-tag " + item.level, gradeLabel(item.level)), element("span", "name", item.name));
+        top.title = item.reason || "";
         if (item.subtitle) top.append(element("span", "preset-item-tag", item.subtitle));
         const pathEl = element("div", "path", item.path);
         pathEl.title = item.path;

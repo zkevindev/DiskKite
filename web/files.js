@@ -61,9 +61,10 @@ function renderDeveloper() {
     const icon = element("span","icon");
     icon.append(element("i","i-"+group.kind));
     const meta = element("span","meta");
-    const reason = eligible ? group.current.count + " 个候选文件" :
+    const reason = eligible ? "需人工确认 · " + group.current.count + " 个候选文件" :
+      group.busyCount ? "建议保留 · 文件正在使用" :
       group.warnings ? "部分文件无法核实" : group.recognized.count ? "未满 " + devAge + " 天" : "未识别到缓存文件";
-    meta.append(element("span","name",group.name),element("span","path",reason));
+    meta.append(element("span","name",group.name),element("span","path",reason + (eligible && group.busyCount ? " · 跳过 " + group.busyCount + " 个占用文件" : "")));
     row.append(icon,meta,element("span","updated",dateTime(group.modifiedAt)),
       element("span","value",format(group.recognized.bytes)),
       element("span","value devAmount",eligible ? format(group.current.bytes) : "—"),

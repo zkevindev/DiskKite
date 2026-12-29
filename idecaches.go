@@ -35,6 +35,7 @@ type ideCacheTicket struct {
 }
 
 type IDECacheItem struct {
+	Level      string `json:"level"`
 	ID         string `json:"id,omitempty"`
 	Category   string `json:"category"`
 	Name       string `json:"name"`
@@ -379,6 +380,23 @@ func scanIDECaches(ctx context.Context, home string, protected func(string) bool
 		}
 		tickets = append(tickets, part.list...)
 		warnings += part.w
+	}
+	state := newInspection(ctx)
+
+	for j := range tickets {
+		if ctx.Err() != nil {
+			return IDECacheReport{}, nil, ctx.Err()
+		}
+		i := &tickets[j].item
+		if i.Eligible && strings.Contains(filepath.ToSlash(i.Path), "/User/workspaceStorage/") {
+			i.Eligible = false
+			i.Reason = "工作区状态可能包含恢复数据，已保护"
+		}
+		grade := review
+		i.Level = state.assess(i.Path, &i.Eligible, &i.Reason, grade)
+	}
+	if ctx.Err() != nil {
+		return IDECacheReport{}, nil, ctx.Err()
 	}
 	sort.SliceStable(tickets, func(i, j int) bool {
 		if tickets[i].item.Eligible != tickets[j].item.Eligible {

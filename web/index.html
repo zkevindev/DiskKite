@@ -44,7 +44,7 @@
     <div class="privacy">
       <span><i class="i-lock"></i>仅在本机处理</span>
       <div class="privacy-actions">
-        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.27.0</button>
+        <button id="versionBadge" class="version-badge" title="点击检查新版本">v1.28.0</button>
         <button id="settingsBtn" class="settings-trigger" aria-pressed="false" title="偏好设置" aria-label="偏好设置"><i class="i-settings"></i></button>
       </div>
     </div>
@@ -97,6 +97,7 @@
         <button id="addPresetBtn" class="subtle preset-add">+ 自定义方案…</button>
       </div>
       <div class="scroll" id="checkupBody">
+        <div id="gradeStrip" class="grade-strip" role="group" aria-label="按清理建议筛选" hidden></div>
         <button id="recentCaches" class="recent-caches" hidden>
           <span><strong id="recentCacheTitle"></strong><span class="note" id="recentCacheDetail"></span></span>
           <span id="recentCacheLink"></span>
@@ -405,7 +406,7 @@
           <div class="settings-card">
             <div class="setting-row">
               <div class="setting-info">
-                <strong id="setAboutVersion">DiskKite v1.27.0</strong>
+                <strong id="setAboutVersion">DiskKite v1.28.0</strong>
                 <span class="note" id="setUpdateStatus">本机分析 · 无需登录 · 无需 API 密钥</span>
               </div>
               <div class="setting-actions">
@@ -512,6 +513,12 @@
         <button id="growthAction" class="primary" hidden>记录基准…</button>
         <div id="insightFilterBar" class="insight-filter-bar" hidden>
           <div class="search"><i class="i-search"></i><input id="insightSearch" type="search" placeholder="筛选结果" aria-label="按名称、路径或标签筛选"></div>
+          <select id="gradeFilter" aria-label="清理建议" hidden>
+            <option value="">全部建议</option>
+            <option value="recommended">推荐清理</option>
+            <option value="review">需人工确认</option>
+            <option value="keep">建议保留</option>
+          </select>
           <select id="insightSort" aria-label="排序方式">
             <option value="bytes">按大小降序</option>
             <option value="time">按最近修改</option>

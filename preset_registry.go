@@ -46,15 +46,18 @@ type presetModuleSpec struct {
 }
 
 type presetScannedItem struct {
-	innerID    string
-	name       string
-	subtitle   string
-	path       string
-	bytes      int64
-	modifiedAt int64
+	level, reason string
+	innerID       string
+	name          string
+	subtitle      string
+	path          string
+	bytes         int64
+	modifiedAt    int64
 }
 
 type PresetReviewItem struct {
+	Level      string `json:"level"`
+	Reason     string `json:"reason"`
 	ID         string `json:"id"`
 	Module     string `json:"module"`
 	Name       string `json:"name"`
@@ -165,7 +168,7 @@ func presetModuleSpecs() []presetModuleSpec {
 				for _, it := range r.Items {
 					if it.Eligible && it.ID != "" {
 						items = append(items, presetScannedItem{
-							innerID: it.ID, name: it.Name, subtitle: it.Category,
+							level: it.Level, reason: it.Reason, innerID: it.ID, name: it.Name, subtitle: it.Category,
 							path: it.Path, bytes: it.Bytes, modifiedAt: it.ModifiedAt,
 						})
 					}
@@ -192,7 +195,7 @@ func presetModuleSpecs() []presetModuleSpec {
 					if it.Eligible && it.ID != "" {
 						sub := strings.TrimSpace(it.Manager + " · " + it.Runtime)
 						items = append(items, presetScannedItem{
-							innerID: it.ID, name: it.Version, subtitle: sub,
+							level: it.Level, reason: it.Reason, innerID: it.ID, name: it.Version, subtitle: sub,
 							path: it.Path, bytes: it.Bytes, modifiedAt: it.ModifiedAt,
 						})
 					}
@@ -218,7 +221,7 @@ func presetModuleSpecs() []presetModuleSpec {
 				for _, it := range r.Items {
 					if it.Eligible && it.ID != "" {
 						items = append(items, presetScannedItem{
-							innerID: it.ID, name: it.Name, subtitle: it.Source,
+							level: it.Level, reason: it.Reason, innerID: it.ID, name: it.Name, subtitle: it.Source,
 							path: it.Path, bytes: it.Bytes, modifiedAt: it.ModifiedAt,
 						})
 					}
@@ -244,7 +247,7 @@ func presetModuleSpecs() []presetModuleSpec {
 				for _, it := range r.Items {
 					if it.Eligible && it.Kind == "archive" && it.ID != "" {
 						items = append(items, presetScannedItem{
-							innerID: it.ID, name: it.Name, subtitle: it.Detail,
+							level: it.Level, reason: it.Reason, innerID: it.ID, name: it.Name, subtitle: it.Detail,
 							path: it.Path, bytes: it.Bytes, modifiedAt: it.ModifiedAt,
 						})
 					}
@@ -274,7 +277,7 @@ func presetModuleSpecs() []presetModuleSpec {
 							bytes = it.Bytes
 						}
 						items = append(items, presetScannedItem{
-							innerID: it.ID, name: it.Name, subtitle: it.Provider,
+							level: it.Level, reason: it.Reason, innerID: it.ID, name: it.Name, subtitle: it.Provider,
 							path: it.Path, bytes: bytes, modifiedAt: it.ModifiedAt,
 						})
 					}
@@ -319,7 +322,7 @@ func presetModuleSpecs() []presetModuleSpec {
 				for _, it := range r.Items {
 					if it.Eligible && it.Action == "trash" && it.ID != "" {
 						items = append(items, presetScannedItem{
-							innerID: it.ID, name: it.Name, subtitle: it.App,
+							level: it.Level, reason: it.Reason, innerID: it.ID, name: it.Name, subtitle: it.App,
 							path: it.Path, bytes: it.Bytes, modifiedAt: it.ModifiedAt,
 						})
 					}
@@ -348,7 +351,7 @@ func presetModuleSpecs() []presetModuleSpec {
 				for _, it := range r.Items {
 					if it.Eligible && it.ID != "" {
 						items = append(items, presetScannedItem{
-							innerID: it.ID, name: it.Name, subtitle: it.Category,
+							level: it.Level, reason: it.Reason, innerID: it.ID, name: it.Name, subtitle: it.Category,
 							path: it.Path, bytes: it.Bytes, modifiedAt: it.ModifiedAt,
 						})
 					}
@@ -414,6 +417,7 @@ func (d *Disk) PresetModules() []PresetModuleMeta {
 }
 
 func (d *Disk) ReviewPreset(ctx context.Context, presetID string) (PresetReviewReport, error) {
+	ctx = d.inspectionContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return PresetReviewReport{}, err
 	}
@@ -527,7 +531,10 @@ func (d *Disk) ReviewPreset(ctx context.Context, presetID string) (PresetReviewR
 					break
 				}
 				oid := rand.Text()
-				rev := PresetReviewItem{
+				if it.level == "" {
+					it.level = review
+				}
+				rev := PresetReviewItem{Level: it.level, Reason: it.reason,
 					ID:         oid,
 					Module:     m.Key,
 					Name:       it.name,

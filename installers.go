@@ -31,6 +31,7 @@ type installerTicket struct {
 }
 
 type InstallerItem struct {
+	Level      string `json:"level"`
 	ID         string `json:"id,omitempty"`
 	Name       string `json:"name"`
 	Ext        string `json:"ext"`
@@ -184,6 +185,20 @@ func scanInstallers(ctx context.Context, home string, protected func(string) boo
 		}
 	}
 
+	state := newInspection(ctx)
+
+	for j := range tickets {
+		if ctx.Err() != nil {
+			return InstallerReport{}, nil, ctx.Err()
+		}
+		i := &tickets[j].item
+
+		grade := installerGrade(ctx, home, i)
+		i.Level = state.assess(i.Path, &i.Eligible, &i.Reason, grade)
+	}
+	if ctx.Err() != nil {
+		return InstallerReport{}, nil, ctx.Err()
+	}
 	sort.SliceStable(tickets, func(i, j int) bool {
 		if tickets[i].item.Eligible != tickets[j].item.Eligible {
 			return tickets[i].item.Eligible
@@ -304,6 +319,10 @@ func (d *Disk) TrashInstallers(ctx context.Context, ids []string) (ProjectResult
 		}
 		stamp, err := scan.Identify(p, false)
 		if err != nil || stamp != ticket.stamp || (busy != nil && busy(p)) {
+			out.Skipped = append(out.Skipped, p)
+			continue
+		}
+		if ticket.item.Level == recommended && (installerGrade(ctx, d.home, &ticket.item) != recommended || !ticket.item.Eligible || ctx.Err() != nil) {
 			out.Skipped = append(out.Skipped, p)
 			continue
 		}

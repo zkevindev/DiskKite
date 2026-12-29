@@ -47,6 +47,7 @@ func formatCheckupMarkdown(r CheckupReport, decimal bool) string {
 	fmt.Fprintf(&b, "- 内置卷可用：%s / 总容量 %s\n", formatReportBytes(r.Volume.Available, decimal), formatReportBytes(r.Volume.Total, decimal))
 	fmt.Fprintf(&b, "- 可核对释放合计：**%s**\n", formatReportBytes(r.ActionableBytes, decimal))
 	fmt.Fprintf(&b, "- 隐形与待清空合计：**%s**\n\n", formatReportBytes(r.HiddenBytes, decimal))
+	fmt.Fprintf(&b, "- 推荐清理 **%s** · 需人工确认 **%s** · 建议保留 **%s**（保留项不计入可核对释放）\n\n", formatReportBytes(r.RecommendedBytes, decimal), formatReportBytes(r.ReviewBytes, decimal), formatReportBytes(r.KeepBytes, decimal))
 	fmt.Fprintf(&b, "## 分类汇总（脱敏，不含本机文件路径）\n\n")
 	fmt.Fprintf(&b, "| 分类 | 类型 | 可核对 / 待释放 | 总占用 | 说明 |\n")
 	fmt.Fprintf(&b, "| --- | --- | --- | --- | --- |\n")

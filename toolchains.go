@@ -31,6 +31,7 @@ type toolchainTicket struct {
 }
 
 type ToolchainItem struct {
+	Level      string `json:"level"`
 	ID         string `json:"id,omitempty"`
 	Manager    string `json:"manager"`
 	Runtime    string `json:"runtime"`
@@ -381,6 +382,21 @@ func scanToolchains(ctx context.Context, home string, protected func(string) boo
 	// Homebrew old cellar kegs (read-only advice with brew cleanup command)
 	appendPart(scanHomebrewOldKegs(ctx, protected))
 
+	state := newInspection(ctx)
+	pins, pinWarnings := projectPins(ctx, home, state.project)
+	warnings += pinWarnings
+	for j := range tickets {
+		if ctx.Err() != nil {
+			return ToolchainReport{}, nil, ctx.Err()
+		}
+		i := &tickets[j].item
+		protectPins(pins, i)
+		grade := review
+		i.Level = state.assess(i.Path, &i.Eligible, &i.Reason, grade)
+	}
+	if ctx.Err() != nil {
+		return ToolchainReport{}, nil, ctx.Err()
+	}
 	sort.SliceStable(tickets, func(i, j int) bool {
 		if tickets[i].item.Eligible != tickets[j].item.Eligible {
 			return tickets[i].item.Eligible
@@ -403,7 +419,7 @@ func (d *Disk) Toolchains(ctx context.Context) (ToolchainReport, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.tickets = nil
-	report, tickets, err := scanToolchains(ctx, d.home, d.protectedChecker())
+	report, tickets, err := scanToolchains(d.inspectionContext(ctx), d.home, d.protectedChecker())
 	if err != nil {
 		return ToolchainReport{}, err
 	}
@@ -491,8 +507,14 @@ func (d *Disk) TrashToolchains(ctx context.Context, ids []string) (ProjectResult
 	}
 	out.Moved = []string{}
 	out.Skipped = []string{}
+	pins, _ := projectPins(ctx, d.home, d.projects.root.current())
 	for _, ticket := range chosen {
 		p := ticket.item.Path
+		protectPins(pins, &ticket.item)
+		if !ticket.item.Eligible || pathInActivePATH(p, activePathDirs()) {
+			out.Skipped = append(out.Skipped, p)
+			continue
+		}
 		if ctx.Err() != nil || !contains(d.home, p) || scan.CheckPath(p) != nil || hasGitDir(p) || (protected != nil && protected(p)) {
 			out.Skipped = append(out.Skipped, p)
 			continue
