@@ -59,9 +59,44 @@ func TestNativeGradesAndDetails(t *testing.T) {
 			t.Fatal("back")
 		}
 		win.SetDark(true)
-		click("外观 · 跟随系统")
+		click("外观 · 浅色")
 		if d.theme != 1 {
 			t.Fatal(d.theme)
+		}
+	}
+}
+
+func TestNativeSidebarResizeAndTheme(t *testing.T) {
+	a := nativeDashboard{disk: testDisk(t), limit: 60, page: portPage}
+	a.syncConfig(defaultSettings())
+	defer a.syncConfig(defaultSettings())
+	a.report.Volume = Volume{Total: 512 << 30, Available: 128 << 30, Data: 320 << 30}
+	w := ui.NewTester(a.view, 1060, 692)
+	for _, v := range []struct {
+		width, height int
+		label         string
+	}{
+		{1060, 692, "128.0"}, {840, 650, "128.0"}, {840, 649, "25%"}, {840, 610, "25%"}, {840, 580, "25%"}, {840, 552, "25%"}, {1060, 720, "128.0"},
+	} {
+		w.SetSize(v.width, v.height)
+		w.Frame()
+		ring, ok := w.Find(v.label)
+		button, found := w.Find("外观 · 深色")
+		if !ok || !found || ring.Y+ring.H >= button.Y || button.Y+button.H > float32(v.height) {
+			t.Fatalf("%dx%d ring %v, theme %v, labels %v", v.width, v.height, ring, button, w.Texts())
+		}
+		if w.HasText("系统及其他") != (v.height >= 610) || v.height < 650 && !w.HasText("128.0 GiB") {
+			t.Fatal(w.Texts())
+		}
+	}
+	for _, mode := range []struct{ label, theme string }{{"深色", "dark"}, {"浅色", "light"}, {"跟随系统", "system"}} {
+		if err := w.Click("外观 · " + mode.label); err != nil {
+			t.Fatal(err)
+		}
+		w.Frame()
+		cfg, err := a.disk.Settings()
+		if err != nil || cfg.Theme != mode.theme || !w.HasText(mode.label) {
+			t.Fatal(mode, err, cfg.Theme)
 		}
 	}
 }

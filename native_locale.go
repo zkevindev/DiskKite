@@ -207,7 +207,7 @@ var nativeEnglish = map[string]string{
 	"跟随系统":                    "System",
 	"浅色":                      "Light",
 	"深色":                      "Dark",
-	"主磁盘可用  ":                 "Free  ",
+	"共 %s":                    "of %s",
 	"主磁盘":                     "Main disk",
 	"GiB 可用":                  "GiB free",
 	"数据卷":                     "Data",

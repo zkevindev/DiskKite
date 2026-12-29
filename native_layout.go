@@ -101,7 +101,11 @@ func (a *nativeDashboard) sidebar(c *ui.Context) {
 	if w < 960 {
 		width = 194
 	}
-	ui.Column(c).Width(width).FillHeight().Shrink(0).Padding(13, 12).Gap(3).Background(sidebarColor(t)).Children(func() {
+	// MyGo reports the content height, which on macOS excludes the title bar.
+	// Share the available height between navigation and the persistent footer.
+	gap := min(float32(3), max(float32(1), (h-550)/80))
+	rowHeight := min(float32(27), max(float32(24), (h-550)/48+24))
+	ui.Column(c).Width(width).FillHeight().Shrink(0).Padding(13, 12).Gap(gap).Background(sidebarColor(t)).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(9).Padding(0, 6, 9, 6).Children(func() {
 			ui.Box(c).Size(11, 11).Radius(3).Gradient(ui.RGB(50, 115, 235), ui.RGB(14, 174, 162), 45)
 			ui.Text(c, "DiskKite").Tooltip(nt("快速跳转") + " · ⌘/Ctrl K").OnClick(func() { a.palette = true; a.cursor = 0; a.jump = "" }).FontSize(18).Bold().TextColor(ink(t))
@@ -117,7 +121,7 @@ func (a *nativeDashboard) sidebar(c *ui.Context) {
 				}
 				ui.Text(c, label).FontSize(11).TextColor(hint(t)).Padding(9, 10, 3, 10)
 			}
-			row := ui.Row(c.Key(title)).Height(27).Shrink(0).Padding(0, 11).Gap(10).Radius(8).AlignItems(ui.Center).Label(title)
+			row := ui.Row(c.Key(title)).Height(rowHeight).Shrink(0).Padding(0, 11).Gap(10).Radius(8).AlignItems(ui.Center).Label(title)
 			color := ink(t)
 			active := n == a.page || n == duplicatePage && a.deep() || n == settingsPage && a.page == referencePage || n == historyPage && a.page == hiddenPage || n == checkupPage && a.page == presetPage
 			if active {
@@ -149,50 +153,88 @@ func (a *nativeDashboard) sidebar(c *ui.Context) {
 		if a.report.Volume.Total > 0 {
 			diskRing(c, a.report.Volume, h)
 		}
-		ui.Box(c).Height(2)
-		ui.Button(c, nt("外观 · ")+[]string{nt("跟随系统"), nt("浅色"), nt("深色")}[a.theme]).OnClick(func() {
-			a.theme = (a.theme + 1) % 3
-			if a.disk != nil && a.cfg.Language != "" {
-				cfg := a.cfg
-				cfg.Theme = []string{"system", "light", "dark"}[a.theme]
-				a.saveConfig(cfg)
-			}
-		})
-
+		a.themePicker(c)
 	})
 	ui.Box(c).Width(1).Background(rule(t))
 }
+
+var themeSymbols = sync.OnceValue(func() [3]*ui.SVG {
+	paths := [...]string{
+		"M5 4H19Q22 4 22 7V15Q22 18 19 18H5Q2 18 2 15V7Q2 4 5 4Z M12 18V21 M8 21H16",
+		"M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12Z M12 1V3 M12 21V23 M1 12H3 M21 12H23 M4 4L5.5 5.5 M18.5 18.5L20 20 M4 20L5.5 18.5 M18.5 5.5L20 4",
+		"M21 14A9.5 9.5 0 0 1 10 3A9 9 0 1 0 21 14Z",
+	}
+	var icons [3]*ui.SVG
+	for i, path := range paths {
+		icons[i], _ = ui.ParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="` + path + `"/></svg>`))
+	}
+	return icons
+})
+
+func (a *nativeDashboard) themePicker(c *ui.Context) {
+	t := c.Theme()
+	titles := [...]string{nt("跟随系统"), nt("浅色"), nt("深色")}
+	ui.Row(c).AlignItems(ui.Center).Shrink(0).Padding(6, 2, 0, 5).Children(func() {
+		ui.Text(c, titles[a.theme]).FontSize(12).FontWeight(530).TextColor(hint(t))
+		ui.Spacer(c)
+		ui.Row(c).Role(ui.RoleRadioGroup).Label(nt("外观")).Padding(2).Radius(9).Background(rule(t).Alpha(.72)).Children(func() {
+			for i, icon := range themeSymbols() {
+				label := nt("外观 · ") + titles[i]
+				b := ui.ButtonBase(c.Key(i)).Role(ui.RoleRadio).Checked(i == a.theme).Size(32, 24).Center().Radius(7).Label(label).Tooltip(label)
+				color := hint(t)
+				if i == a.theme {
+					b.Background(t.Background)
+					color = accentBlue(t)
+				} else if b.Hovered() {
+					b.Background(t.Background.Alpha(.5))
+				}
+				b.OnClick(func() {
+					if i == a.theme {
+						return
+					}
+					if a.disk == nil || a.cfg.Language == "" {
+						a.theme = i
+						return
+					}
+					cfg := a.cfg
+					cfg.Theme = [...]string{"system", "light", "dark"}[i]
+					a.saveConfig(cfg)
+				}).Children(func() { ui.Icon(c, icon).Size(16, 16).TextColor(color) })
+			}
+		})
+	})
+}
+
 func diskRing(c *ui.Context, v Volume, h float32) {
 	t := c.Theme()
 	colors := [3]ui.Color{ui.RGB(56, 114, 234), ui.RGB(142, 123, 227), ui.RGB(17, 166, 149)}
-	base, unit := mainUnit()
-	sizes := [3]int64{max(0, min(v.Data, v.Total-v.Available)), max(0, v.Total-v.Available-v.Data), max(0, v.Available)}
-	if h < 694 {
-		ui.Text(c, nt("主磁盘可用  ")+nativeSize(v.Available)).FontSize(12).TextColor(hint(t))
-		ui.Progress(c, 1-float64(v.Available)/float64(v.Total)).FillWidth()
-		return
+	decimal := decimalUI.Load()
+	format := func(n int64) string { return formatReportBytes(n, decimal) }
+	free := min(v.Total, max(int64(0), v.Available))
+	data := min(v.Total-free, max(int64(0), v.Data))
+	sizes := [3]int64{data, v.Total - free - data, free}
+	labels := [3]string{nt("数据卷"), nt("系统及其他"), nt("可用空间")}
+	compact := h < 650
+	size := min(float32(124), max(float32(88), h-598))
+	if compact {
+		size = 60
 	}
-	size := min(float32(124), h-620)
-	ui.Column(c).Radius(13).Border(1, rule(t)).Background(panelColor(t)).Gap(7).Padding(12).Shrink(0).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			glyph(c, "drive", 15, accentBlue(t))
-			ui.Text(c, nt("主磁盘")).FontSize(12).Bold().TextColor(ink(t))
-			ui.Spacer(c)
-			ui.Textf(c, "%.1f %s", float64(v.Total)/base, unit).FontSize(11).TextColor(hint(t))
-		})
-		ui.Column(c).Center().Height(size).Draw(func(p *ui.Painter, r ui.Rect) {
+	amount, freeUnit, _ := strings.Cut(format(free), " ")
+	ring := func() {
+		ui.Column(c).Center().Size(size, size).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
 			cx, cy := r.X+r.W/2, r.Y+r.H/2
-			radius := min(r.W, r.H)/2 - 8
+			radius := min(r.W, r.H)/2 - size*.065
 			if radius < 1 {
 				return
 			}
 			angle := -math.Pi / 2
 			for i, b := range sizes {
 				arc := 2 * math.Pi * float64(b) / float64(v.Total)
-				if arc > .035 {
+				if b > 0 {
+					gap := min(.017, arc/6)
 					var curve ui.Path
 					for j := 0; j <= 90; j++ {
-						a := angle + .017 + (arc-.034)*float64(j)/90
+						a := angle + gap + (arc-2*gap)*float64(j)/90
 						x, y := cx+radius*float32(math.Cos(a)), cy+radius*float32(math.Sin(a))
 						if j == 0 {
 							curve.MoveTo(x, y)
@@ -205,15 +247,55 @@ func diskRing(c *ui.Context, v Volume, h float32) {
 				angle += arc
 			}
 		}).Children(func() {
-			ui.Textf(c, "%.1f", float64(v.Available)/base).Bold().FontSize(size * .188).TextColor(ink(t))
-			ui.Text(c, unit+" "+nt("可用")).FontSize(11).TextColor(hint(t))
+			if compact {
+				ui.Textf(c, "%.0f%%", 100*float64(free)/float64(v.Total)).FontSize(14).Bold().TextColor(ink(t))
+				return
+			}
+			ui.Text(c, amount).Bold().FontSize(min(size*.21, size*1.05/float32(len(amount)))).TextColor(ink(t))
+			ui.Text(c, freeUnit+" "+nt("可用")).FontSize(11).TextColor(hint(t))
 		})
-		for i, label := range []string{nt("数据卷"), nt("系统及其他"), nt("可用空间")} {
+	}
+	showLegend := h >= 610
+	card := ui.Column(c).Radius(13).Border(1, rule(t)).Background(panelColor(t)).Shrink(0).Padding(10, 12).Gap(5)
+	if compact {
+		card.Padding(9)
+	}
+	if !showLegend {
+		var tip []string
+		for i, label := range labels {
+			tip = append(tip, label+"  "+format(sizes[i]))
+		}
+		card.Tooltip(strings.Join(tip, "\n"))
+	}
+	card.Children(func() {
+		if compact {
+			ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
+				ring()
+				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+					ui.Text(c, nt("主磁盘可用")).FontSize(11).TextColor(hint(t))
+					ui.Text(c, format(free)).MaxLines(1).FontSize(14).Bold().TextColor(ink(t))
+					ui.Textf(c, nt("共 %s"), format(v.Total)).MaxLines(1).FontSize(11).TextColor(hint(t))
+				})
+			})
+		} else {
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				glyph(c, "drive", 15, accentBlue(t))
+				ui.Text(c, nt("主磁盘")).FontSize(12).Bold().TextColor(ink(t))
+				ui.Spacer(c)
+				ui.Text(c, format(v.Total)).FontSize(11).TextColor(hint(t))
+			})
+			ui.Row(c).Center().Children(ring)
+
+		}
+		if !showLegend {
+			return
+		}
+		for i, label := range labels {
 			ui.Row(c).AlignItems(ui.Center).Gap(5).Children(func() {
 				ui.Box(c).Size(7, 7).Background(colors[i]).Radius(4)
 				ui.Text(c, label).FontSize(11).TextColor(hint(t))
 				ui.Spacer(c)
-				ui.Textf(c, "%.1f %s", float64(sizes[i])/base, unit).FontSize(11).FontWeight(600).TextColor(ink(t))
+				ui.Text(c, format(sizes[i])).FontSize(11).FontWeight(600).TextColor(ink(t))
 			})
 		}
 	})
