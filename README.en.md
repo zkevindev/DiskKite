@@ -31,7 +31,7 @@ DiskKite helps you track down storage growth, review cleanup candidates and reco
 
 ## Download & Install
 
-**[Download DiskKite v1.33.0](https://github.com/zkevindev/DiskKite/releases/tag/v1.33.0)** · The desktop app now uses [MyGo](https://github.com/egoist/mygo) native UI on macOS, Windows and Linux. No Go toolchain is needed to run it. Existing preferences, protected paths and recovery data stay on your machine.
+**[Download DiskKite v1.34.0](https://github.com/zkevindev/DiskKite/releases/tag/v1.34.0)** · The desktop app now uses [MyGo](https://github.com/egoist/mygo) native UI on macOS, Windows and Linux. No Go toolchain is needed to run it. Existing preferences, protected paths and recovery data stay on your machine.
 
 Choose the package for your platform below, or install on macOS with Homebrew.
 
@@ -86,13 +86,13 @@ In short windows, the sidebar ring shows the percentage of free space next to th
 
 Use **⌘K** to jump to a tool, **⌘,** for preferences and **⌘R** to rescan. Use Ctrl on Windows and Linux. On macOS, hover over a supported file and press Space for Quick Look.
 
-### In development for v1.34.0 · App versions on macOS
+### What’s new in v1.34.0 · App versions on macOS
 
 Open **Deep analysis → App versions** to compare old downloads, test channels, hidden backups and staged updates. Inspect the signing team, version, paths and last use. The confirmation shows which bundles move to Trash and which stay. Preferences and shared data stay in place.
 
 For a read-only report, run `DiskKite --app-versions --pretty`.
 
-### What’s new in v1.33.0
+### Residual processes in v1.33.0
 
 A background service can keep listening after you move an app to Trash. On macOS, search for “Residual” in Ports and expand a row to check the executable path and any protection reason. You can request an exit after DiskKite verifies the process identity. Choose **View related data** to review app folders and personal music. These folders stay read-only and are excluded from reclaimable space.
 
@@ -165,10 +165,10 @@ Settings, reports, the cleanup ledger and recovery metadata can contain private 
 - [Build from Source (Chinese)](docs/development.md) — Go / MyGo setup, tests, and release packaging
 - [Issues & Feedback](https://github.com/zkevindev/DiskKite/issues) — Report bugs or suggest features
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.33.0/DiskKite-1.33.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.33.0/DiskKite-1.33.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.33.0/DiskKite-1.33.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.33.0/DiskKite-1.33.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.33.0/DiskKite-1.33.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.33.0/DiskKite-1.33.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.33.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.34.0/DiskKite-1.34.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.34.0/DiskKite-1.34.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.34.0/DiskKite-1.34.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.34.0/DiskKite-1.34.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.34.0/DiskKite-1.34.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.34.0/DiskKite-1.34.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.34.0/SHA256SUMS.txt
