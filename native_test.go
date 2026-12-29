@@ -1,15 +1,16 @@
 package main
 
 import (
-	"github.com/egoist/mygo/ui"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestNativeGradesAndDetails(t *testing.T) {
 	for _, width := range []int{840, 1060} {
-		d := nativeDashboard{limit: 60}
+		d := nativeDashboard{limit: 60, grade: 3}
 		totals := GradeTotals{RecommendedBytes: 8 << 20, ReviewBytes: 4 << 20, KeepBytes: 12 << 20}
-		d.report = CheckupReport{GradeTotals: totals, ScannedAt: 1, Categories: []CheckupCategory{{GradeTotals: totals, Key: "idecaches", Title: "IDE 与测试工具缓存"}}}
+		d.report = CheckupReport{Volume: Volume{Total: 10 << 30, Data: 6 << 30, Available: 3 << 30}, GradeTotals: totals, ScannedAt: 1, Categories: []CheckupCategory{{GradeTotals: totals, Key: "idecaches", Title: "IDE 与测试工具缓存"}}}
 		d.details.ide.Items = []IDECacheItem{{Name: "Cursor", Level: recommended, Bytes: 8 << 20}, {Name: "Gradle", Path: "/test/distribution", Level: review, Bytes: 4 << 20}, {Name: "Playwright", Level: keep, Bytes: 12 << 20}}
 		win := ui.NewTester(d.view, width, 580)
 		click := func(s string) {
@@ -19,6 +20,14 @@ func TestNativeGradesAndDetails(t *testing.T) {
 			}
 			win.Frame()
 		}
+		if !win.HasText("可核对释放") || !win.HasText("主磁盘可用") {
+			t.Fatal(win.Texts())
+		}
+		click("IDE 与测试工具缓存")
+		if !win.HasText("Cursor") || !win.HasText("Gradle") || win.HasText("Playwright") {
+			t.Fatal(win.Texts())
+		}
+		click("返回")
 		click("需人工确认")
 		if d.grade != 1 {
 			t.Fatal(d.grade)

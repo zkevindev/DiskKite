@@ -518,6 +518,13 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 	}
 	for _, s := range slots {
 		report.Warnings += s.warnings
+		if detail != nil && s.warnings > 0 {
+			label := s.cat.Title
+			if label == "" {
+				label = "未完成的分类"
+			}
+			detail.warnings = append(detail.warnings, fmt.Sprintf("%s · %d", label, s.warnings))
+		}
 		if !s.ok {
 			continue
 		}

@@ -8,6 +8,7 @@ import (
 )
 
 type checkupDetails struct {
+	warnings  []string
 	developer DeveloperReport
 	images    ContainerReport
 	agents    AIModelReport
@@ -29,8 +30,15 @@ func (d *checkupDetails) rows(category, level, query string) []nativeRow {
 	var list []nativeRow
 	q := strings.ToLower(strings.TrimSpace(query))
 	add := func(grade, title, reason, path string, b int64) {
-		if grade != level || q != "" && !strings.Contains(strings.ToLower(title+" "+reason+" "+path), q) {
+		if !(grade == level || level == "actionable" && (grade == recommended || grade == review)) || q != "" && !strings.Contains(strings.ToLower(title+" "+reason+" "+path), q) {
 			return
+		}
+		if level == "actionable" {
+			if grade == recommended {
+				reason = "推荐清理 · " + reason
+			} else {
+				reason = "需人工确认 · " + reason
+			}
 		}
 		list = append(list, nativeRow{title, reason, path, b})
 	}

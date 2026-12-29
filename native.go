@@ -4,7 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
+	"path/filepath"
+
 	"strings"
 	"time"
 
@@ -14,8 +15,8 @@ import (
 
 // Set only on the separately packaged preview. Normal builds use --native.
 var nativeDefault string
-var nativeLevels = []string{recommended, review, keep}
-var nativeLabels = []string{"推荐清理", "需人工确认", "建议保留"}
+var nativeLevels = []string{recommended, review, keep, "actionable"}
+var nativeLabels = []string{"推荐清理", "需人工确认", "建议保留", "全部可核对"}
 var nativePages = []string{"空间体检", "系统状态", "监听端口", "项目引用目录"}
 
 type nativeDashboard struct {
@@ -34,7 +35,7 @@ type nativeDashboard struct {
 }
 
 func startNative(d *Disk) {
-	a := &nativeDashboard{disk: d, limit: 60}
+	a := &nativeDashboard{disk: d, limit: 60, grade: 3}
 	if prefs, err := d.Settings(); err == nil {
 		switch prefs.Theme {
 		case "light":
@@ -102,8 +103,8 @@ func (a *nativeDashboard) refresh() {
 			case 0:
 				a.report = r
 				a.details = detail
-				if a.category == "" && a.value(r.GradeTotals) == 0 {
-					a.grade = 1
+				if a.category == "" && a.value(r.GradeTotals) == 0 && r.ActionableBytes > 0 {
+					a.grade = 3
 				}
 			case 1:
 				a.health = health
@@ -121,7 +122,7 @@ func (a *nativeDashboard) showRoots(list []string, err error) {
 	a.roots = list
 }
 func (a *nativeDashboard) value(g GradeTotals) int64 {
-	return [3]int64{g.RecommendedBytes, g.ReviewBytes, g.KeepBytes}[a.grade]
+	return [4]int64{g.RecommendedBytes, g.ReviewBytes, g.KeepBytes, g.RecommendedBytes + g.ReviewBytes}[a.grade]
 }
 func (a *nativeDashboard) resetFilter() {
 	a.category = ""
@@ -154,38 +155,8 @@ func (a *nativeDashboard) view(c *ui.Context) {
 	}
 	t := c.Theme()
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Background(t.Background).Children(func() {
-		ui.Column(c).Width(184).FillHeight().Shrink(0).Padding(22, 14).Gap(7).Background(t.Text.Alpha(.035)).Children(func() {
-			ui.Row(c).Gap(9).Padding(0, 8, 20, 8).AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Width(13).Height(13).Radius(5).Background(t.Accent)
-				ui.Text(c, "DiskKite").FontSize(19).Bold()
-			})
-			for n, title := range nativePages {
-				row := ui.Row(c.Key(title)).Height(38).Padding(0, 12).Radius(8).AlignItems(ui.Center).Label(title)
-				color := t.Text
-				if n == a.page {
-					row.Background(t.Accent.Alpha(.14))
-					color = t.Accent
-				} else if row.Hovered() {
-					row.Background(t.SurfaceHover)
-				}
-				row.OnClick(func() {
-					if n != a.page {
-						a.navigate(n)
-					}
-				}).Children(func() { ui.Text(c, title).TextColor(color).FontWeight(550) })
-			}
-			ui.Spacer(c)
-			if v := a.report.Volume; v.Total > 0 {
-				ui.Text(c, "用户目录所在卷").TextColor(t.TextMuted).FontSize(12)
-				ui.Text(c, formatPrettyBytes(v.Available)+" 可用").FontSize(15).Bold()
-				ui.Progress(c, 1-float64(v.Available)/float64(v.Total)).FillWidth()
-				ui.Text(c, "总容量 "+formatPrettyBytes(v.Total)).FontSize(12).TextColor(t.TextMuted)
-			}
-			ui.Box(c).Height(8)
-			ui.Button(c, "外观 · "+[]string{"跟随系统", "浅色", "深色"}[a.theme]).OnClick(func() { a.theme = (a.theme + 1) % 3 })
-			ui.Button(c, "打开完整界面").OnClick(a.openFull)
-		})
-		ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(24).Gap(16).Children(func() {
+		a.sidebar(c)
+		ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(16, 24).Gap(13).Children(func() {
 			ui.Row(c).AlignItems(ui.Center).Gap(12).Children(func() {
 				if a.category != "" {
 					ui.Button(c, "返回").OnClick(a.resetFilter)
@@ -196,15 +167,19 @@ func (a *nativeDashboard) view(c *ui.Context) {
 						title = cat.Title
 					}
 				}
-				ui.Text(c, title).FontSize(22).Bold().MaxLines(1)
+				ui.Text(c, title).FontSize(19).Bold().TextColor(ink(t)).MaxLines(1)
 				ui.Spacer(c)
 				if a.cancel != nil {
 					ui.Spinner(c)
 					ui.Button(c, "停止扫描").OnClick(a.stop)
 				} else {
-					ui.Button(c, "刷新").OnClick(a.refresh)
+					if a.page == 0 && a.report.ScannedAt != 0 {
+						ui.Text(c, "体检完成  ·  "+time.UnixMilli(a.report.ScannedAt).Format("15:04")).TextColor(hint(t)).FontSize(12)
+					}
+					ui.Button(c, "重新扫描").OnClick(a.refresh)
 				}
 			})
+			ui.Box(c).Height(1).Background(rule(t))
 			if a.notice != "" {
 				ui.Text(c, a.notice).TextColor(t.Warning).MaxLines(2)
 			}
@@ -235,70 +210,50 @@ func (a *nativeDashboard) checkup(c *ui.Context) {
 		})
 		return
 	}
-	colors := [3]ui.Color{t.Success, t.Warning, t.TextMuted}
-	ui.Row(c).Gap(10).Children(func() {
-		for n, label := range nativeLabels {
-			g := a.report.GradeTotals
-			size := [3]int64{g.RecommendedBytes, g.ReviewBytes, g.KeepBytes}[n]
-			card := ui.Column(c.Key(label)).Grow(1).Basis(0).MinWidth(0).Radius(12).Gap(6).Padding(14).Border(1, t.Border).Label(label)
+	if a.category == "" {
+		a.overview(c)
+	}
+	ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
+		for _, n := range []int{3, 0, 1, 2} {
+			label := nativeLabels[n]
+			pill := ui.Row(c.Key(label)).Gap(5).Padding(6, 10).AlignItems(ui.Center).Radius(16).Border(1, rule(t)).Background(panelColor(t)).Label(label)
+			color := hint(t)
 			if a.grade == n {
-				card.Background(colors[n].Alpha(.09)).Border(1.5, colors[n])
-			} else if card.Hovered() {
-				card.Background(t.SurfaceHover)
+				color = accentBlue(t)
+				pill.Background(color.Alpha(.11)).Border(1, color.Alpha(.45))
+			} else if pill.Hovered() {
+				pill.Background(t.SurfaceHover)
 			}
-			card.OnClick(func() { a.grade = n; a.query = ""; a.limit = 60 }).Children(func() {
-				ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
-					ui.Box(c).Width(8).Height(8).Radius(4).Background(colors[n])
-					ui.Text(c, label).FontSize(13).TextColor(t.TextMuted)
-				})
-				ui.Text(c, formatPrettyBytes(size)).Bold().FontSize(21)
+			pill.OnClick(func() { a.grade = n; a.query = ""; a.limit = 60 }).Children(func() {
+				ui.Text(c, label).FontWeight(580).FontSize(12).TextColor(color)
+				if n != 3 {
+					g := a.report.GradeTotals
+					if a.category != "" {
+						for _, cat := range a.report.Categories {
+							if cat.Key == a.category {
+								g = cat.GradeTotals
+							}
+						}
+					}
+					ui.Text(c, formatPrettyBytes([3]int64{g.RecommendedBytes, g.ReviewBytes, g.KeepBytes}[n])).FontSize(11).TextColor(color)
+				}
 			})
 		}
 	})
 	if a.category != "" {
-		rows := a.details.rows(a.category, nativeLevels[a.grade], a.query)
-		a.rowList(c, rows, "搜索名称、路径或判断依据")
+		a.rowList(c, a.details.rows(a.category, nativeLevels[a.grade], a.query), "搜索名称、路径或判断依据")
 	} else {
-		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, nativeLabels[a.grade]+" · 按占用排序").TextColor(t.TextMuted)
-			ui.Spacer(c)
-			ui.Text(c, time.UnixMilli(a.report.ScannedAt).Format("01-02 15:04")+" 更新").TextColor(t.TextMuted)
-		})
-		cats := append([]CheckupCategory{}, a.report.Categories...)
-		sort.SliceStable(cats, func(i, j int) bool { return a.value(cats[i].GradeTotals) > a.value(cats[j].GradeTotals) })
-		ui.Scroll(c.Key(a.grade)).Grow(1).Basis(0).MinHeight(0).Children(func() {
-			ui.Column(c).FillWidth().Gap(4).Children(func() {
-				if a.value(a.report.GradeTotals) == 0 {
-					ui.Text(c, "当前等级没有文件")
-				}
-				for _, cat := range cats {
-					b := a.value(cat.GradeTotals)
-					if b <= 0 || cat.InfoOnly {
-						continue
-					}
-					row := ui.Row(c.Key(cat.Key)).AlignItems(ui.Center).Gap(16).Height(56).Padding(0, 12).Radius(8).Label(cat.Title)
-					if row.Hovered() {
-						row.Background(t.SurfaceHover)
-					}
-					row.OnClick(func() { a.category = cat.Key; a.query = ""; a.limit = 60 }).Children(func() {
-						ui.Column(c).Grow(1).MinWidth(0).Gap(8).Children(func() {
-							ui.Text(c, cat.Title).FontWeight(550)
-							ui.Box(c).Height(5).Radius(3).Background(t.Border.Alpha(.45)).Children(func() {
-								ui.Box(c).Height(5).Radius(3).Background(colors[a.grade]).WidthPercent(100 * float32(b) / float32(max(1, a.value(cats[0].GradeTotals))))
-							})
-						})
-						ui.Text(c, formatPrettyBytes(b)).Width(110).TextAlign(ui.End).Bold()
-						ui.Text(c, "›").FontSize(20).TextColor(t.TextMuted)
-					})
-				}
-			})
-		})
+		a.categoryCards(c)
 	}
-	footer := "只读预览 · 清理操作请在完整界面核对"
-	if a.report.Warnings > 0 {
-		footer += fmt.Sprintf("   ·   %d 条扫描警告，结果可能不完整", a.report.Warnings)
-	}
-	ui.Text(c, footer).TextColor(t.TextMuted).FontSize(12)
+	ui.Box(c).Height(1).Background(rule(t))
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		glyph(c, "lock", 14, hint(t))
+		ui.Text(c, "只读体检，清理前需手动确认").TextColor(hint(t)).FontSize(12)
+		ui.Spacer(c)
+		if a.report.Warnings > 0 {
+			ui.Textf(c, "%d 条扫描警告，结果可能不完整", a.report.Warnings).TextColor(hint(t)).FontSize(12).Tooltip(strings.Join(a.details.warnings, "\n"))
+		}
+	})
 }
 
 func (a *nativeDashboard) rowList(c *ui.Context, rows []nativeRow, hint string) {
@@ -322,7 +277,11 @@ func (a *nativeDashboard) rowList(c *ui.Context, rows []nativeRow, hint string) 
 					})
 					ui.Text(c, r.detail).MaxLines(2).Tooltip(r.detail)
 					if r.path != "" {
-						ui.Text(c, r.path).TextColor(t.TextMuted).MaxLines(1).Ellipsis("…").Tooltip(r.path)
+						path := r.path
+						if a.disk != nil && strings.HasPrefix(path, a.disk.home+string(filepath.Separator)) {
+							path = "~" + strings.TrimPrefix(path, a.disk.home)
+						}
+						ui.Text(c, path).FontSize(12).TextColor(t.TextMuted).MaxLines(1).Ellipsis("…").Tooltip(r.path)
 					}
 				})
 			}
