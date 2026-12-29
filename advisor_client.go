@@ -174,7 +174,7 @@ Return ONLY a JSON object: {"summary":"concise answer to the question with a pra
 Explain the scan using reported evidence. safe=developer caches, docker=containers, aimodels=local models and agent data, idecaches=IDE and testing, appcaches=browser, messaging, iCloud and logs. age measures modification, not use. A drop in free space alone cannot identify its cause. Do not infer missing facts. Mention uncertainty for incomplete scans.
 Use ONLY keys from allowedPriorities (empty means return an empty priorities array). Only prioritize categories with recommendedBytes or, if includeManualReview, reviewBytes, and exclude developer tools when avoidDeveloperTools. Never suggest touching keepBytes, informationOnly or protected data. Do not repeat numerical goals. If the user asks about a protected category, explain why it should be kept. Avoid unsupported claims. No code, commands, links, paths, numbered amounts or capacity estimates. The app supplies grades, numbers and controls separately. Do not claim that moving items to trash frees space immediately. Keep the summary under 400 characters and each explanation under 150. `
 
-var sensitivePrompt = regexp.MustCompile(`(?i)(?:/(?:Users|home|Volumes|private|var|tmp)/|~/|[a-z]:[\\/]|sk-[a-z0-9_-]{12,}|bearer\s+\S+)`)
+var sensitivePrompt = regexp.MustCompile(`(?i)(?:/(?:Users|home|Volumes|private|var|tmp|opt|Library|Applications|System|usr|etc|root|mnt|srv|data|bin|sbin)(?:/|\b)|(?:^|[^a-z0-9_])/(?:[^/\s]+)|~[^/\s]*/|\.{1,2}/|[a-z]:[\\/]|\\\\[^\\\s]+\\|file:(?:/|%2f)|%2f[^%\s]+%2f|sk-[a-z0-9_-]{12,}|bearer\s+\S+|(?:api[_-]?key|password|token)\s*[:=]\s*\S+)`)
 var capacityClaim = regexp.MustCompile(`(?i)[0-9][0-9.,]*\s*(?:[kmgtpe]i?b\b|[kmgt]字节|字节|%)`)
 var invalidAnswer = errors.New("Invalid structured model response")
 
@@ -210,19 +210,68 @@ func parseAdvice(text string, p advisorPrompt) (advisorAnswer, error) {
 	}
 	return a, nil
 }
-func (s advisorService) analyze(ctx context.Context, p advisorPrompt, english bool) (advisorAnswer, error) {
-	if s.model == "" {
-		return advisorAnswer{}, errors.New(nt("请填写模型名称"))
+
+// Validate the selected model with a fixed message only, without user data.
+func (s advisorService) probe(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	_, err := s.chat(ctx, []map[string]string{{"role": "user", "content": "Reply with OK."}})
+	return err
+}
+
+// Apply privacy rules at both boundaries, including any retained context.
+func (p advisorPrompt) prepared(secret string) (advisorPrompt, error) {
+	p.Facts = p.Facts.filtered(p.Goal)
+	p.Allowed = p.allowedCategories()
+	sensitive := func(q string) bool {
+		return sensitivePrompt.MatchString(q) || secret != "" && strings.Contains(q, secret)
 	}
+	if sensitive(p.Question) {
+		return advisorPrompt{}, errors.New(nt("请移除问题中的密钥或私人路径"))
+	}
+	p.History = p.History[max(0, len(p.History)-3):]
+	for _, turn := range p.History {
+		if sensitive(turn.Question) {
+			return advisorPrompt{}, errors.New(nt("请移除问题中的密钥或私人路径"))
+		}
+		for _, priority := range turn.Answer.Priorities {
+			if !slices.Contains(p.Allowed, priority.Category) {
+				p.History = nil
+				return p, nil
+			}
+		}
+	}
+	return p, nil
+}
+
+func (s advisorService) analyze(ctx context.Context, p advisorPrompt, english bool) (advisorAnswer, error) {
 	lang := "Use Simplified Chinese."
 	if english {
 		lang = "Use English."
+	}
+	p, e := p.prepared(s.secret)
+	if e != nil {
+		return advisorAnswer{}, e
 	}
 	data, e := json.Marshal(p)
 	if e != nil {
 		return advisorAnswer{}, e
 	}
 	messages := []map[string]string{{"role": "system", "content": advisorInstruction + lang}, {"role": "user", "content": string(data)}}
+	text, e := s.chat(ctx, messages)
+	if e != nil {
+		return advisorAnswer{}, e
+	}
+	if a, e := parseAdvice(text, p); e == nil {
+		return a, nil
+	}
+	return advisorAnswer{}, errors.New(nt("模型未返回可验证的建议，请重试或更换模型。本地方案仍可用。"))
+}
+
+func (s advisorService) chat(ctx context.Context, messages []map[string]string) (string, error) {
+	if s.model == "" {
+		return "", errors.New(nt("请填写模型名称"))
+	}
 	req := map[string]any{"model": s.model, "messages": messages, "stream": false}
 	var r struct {
 		Choices []struct {
@@ -232,12 +281,13 @@ func (s advisorService) analyze(ctx context.Context, p advisorPrompt, english bo
 		} `json:"choices"`
 	}
 	if e := s.request(ctx, "/chat/completions", req, &r); e != nil {
-		return advisorAnswer{}, e
+		return "", e
 	}
-	if len(r.Choices) > 0 && (s.secret == "" || !strings.Contains(r.Choices[0].Message.Content, s.secret)) {
-		if a, e := parseAdvice(r.Choices[0].Message.Content, p); e == nil {
-			return a, nil
+	if len(r.Choices) > 0 {
+		content := strings.TrimSpace(r.Choices[0].Message.Content)
+		if content != "" && (s.secret == "" || !strings.Contains(content, s.secret)) {
+			return content, nil
 		}
 	}
-	return advisorAnswer{}, errors.New(nt("模型未返回可验证的建议，请重试或更换模型。本地方案仍可用。"))
+	return "", errors.New(nt("模型未返回文本，请检查模型名称或服务配置。"))
 }

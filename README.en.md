@@ -82,6 +82,12 @@ In short windows, the sidebar ring shows the percentage of free space next to th
 
 Use **⌘K** to jump to a tool, **⌘,** for preferences and **⌘R** to rescan. Use Ctrl on Windows and Linux. On macOS, hover over a supported file and press Space for Quick Look.
 
+### Native app changes in v1.31.0
+
+- **Scan details** separate Git safeguards from permission errors, scan limits and read failures. Growth comparisons still work for unaffected categories.
+- **Capacity history** saves up to 90 local samples after native checkups. Turn it off in Preferences. Shared and unattributed container layers appear once under Keep.
+- **Test connection** checks the selected model with a fixed message. Skipping developer tools excludes their statistics and changes from both the preview and the request. Clearing a chat also clears its draft and status.
+
 ## Screenshots
 
 Native views with sample data, shown in Chinese. Click an image to enlarge it.

@@ -23,7 +23,9 @@ type advisorFacts struct {
 	HistoryUnavailable bool              `json:"historyUnavailable,omitempty"`
 }
 type advisorCategory struct {
-	Key string `json:"category"`
+	Key         string `json:"category"`
+	Warnings    int    `json:"warnings,omitempty"`
+	SharedBytes int64  `json:"sharedBytes,omitempty"`
 	GradeTotals
 	Total   int64            `json:"totalBytes"`
 	Count   int              `json:"reportedCount"`
@@ -38,6 +40,9 @@ type advisorSample struct {
 
 func projectAdvisor(r CheckupReport, d *checkupDetails, history []SpacePoint, scope string) advisorFacts {
 	f := advisorFacts{Total: r.Volume.Total, Free: r.Volume.Available, Warnings: r.Warnings}
+	if scope != "" {
+		f.Warnings = 0
+	}
 	for _, c := range r.Categories {
 		if scope != "" && scope != c.Key {
 			continue
@@ -47,7 +52,10 @@ func projectAdvisor(r CheckupReport, d *checkupDetails, history []SpacePoint, sc
 		default:
 			continue
 		}
-		cat := advisorCategory{Key: c.Key, GradeTotals: c.GradeTotals, Total: c.TotalBytes, Count: c.Count, Info: c.InfoOnly || c.Key == "bin" || c.Key == "hidden", Sources: map[string]int64{}, Age: map[string]int64{}}
+		if scope != "" {
+			f.Warnings = c.Warnings
+		}
+		cat := advisorCategory{Key: c.Key, Warnings: c.Warnings, SharedBytes: c.SharedBytes, GradeTotals: c.GradeTotals, Total: c.TotalBytes, Count: c.Count, Info: c.InfoOnly || c.Key == "bin" || c.Key == "hidden", Sources: map[string]int64{}, Age: map[string]int64{}}
 		if cat.Info {
 			cat.GradeTotals = GradeTotals{}
 		}
@@ -128,17 +136,26 @@ func projectAdvisor(r CheckupReport, d *checkupDetails, history []SpacePoint, sc
 	return f
 }
 
-// Compare only complete scans in the current window, never individual files.
+// An older aggregate without a breakdown cannot identify incomplete categories.
+func (r CheckupReport) unscopedWarnings() bool {
+	n := r.Warnings
+	for _, c := range r.Categories {
+		n -= c.Warnings
+	}
+	return n > 0 && len(r.Issues) == 0
+}
+
+// Compare only categories complete in both checkups.
 func (f *advisorFacts) compare(previous, current CheckupReport) {
-	if previous.ScannedAt <= 0 || previous.ScannedAt >= current.ScannedAt || previous.Volume.Total != current.Volume.Total || current.Volume.Total <= 0 || previous.Warnings != 0 || current.Warnings != 0 {
+	if previous.ScannedAt <= 0 || previous.ScannedAt >= current.ScannedAt || previous.Volume.Total != current.Volume.Total || current.Volume.Total <= 0 || previous.unscopedWarnings() || current.unscopedWarnings() {
 		return
 	}
 	for _, c := range f.Categories {
-		if c.Info {
+		if c.Info || c.Warnings != 0 {
 			continue
 		}
 		for _, old := range previous.Categories {
-			if old.Key == c.Key && !old.InfoOnly && c.Total != old.TotalBytes {
+			if old.Key == c.Key && old.Warnings == 0 && !old.InfoOnly && c.Total != old.TotalBytes {
 				if f.Change == nil {
 					f.Change = map[string]int64{}
 				}
@@ -176,6 +193,32 @@ func (g advisorGoal) allows(key string) bool {
 		return !g.AvoidDev
 	}
 	return false
+}
+
+// Use the same projection for the preview, model request and trend card.
+// Never mutate the original snapshot when toggling filters.
+func (f advisorFacts) filtered(g advisorGoal) advisorFacts {
+	if !g.AvoidDev {
+		return f
+	}
+	out := f
+	out.Categories = []advisorCategory{}
+	out.Warnings = 0
+	out.Change = nil
+	for _, cat := range f.Categories {
+		if !g.allows(cat.Key) {
+			continue
+		}
+		out.Categories = append(out.Categories, cat)
+		out.Warnings += cat.Warnings
+		if delta, ok := f.Change[cat.Key]; ok {
+			if out.Change == nil {
+				out.Change = map[string]int64{}
+			}
+			out.Change[cat.Key] = delta
+		}
+	}
+	return out
 }
 
 type advisorStep struct {

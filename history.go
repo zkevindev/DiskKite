@@ -21,8 +21,7 @@ func (d *Disk) SpaceHistory() ([]SpacePoint, error) {
 	return spaceHistory(d.home, nil)
 }
 
-// A sample is saved only on an explicit click. No file names or scan
-// results are persisted with the time and the two volume counters.
+// Explicit samples are never throttled. Only time and volume counters persist.
 func (d *Disk) RecordSpace() ([]SpacePoint, error) {
 	v, err := d.Volume()
 	if err != nil {
@@ -36,6 +35,20 @@ func (p SpacePoint) valid() bool {
 }
 
 func spaceHistory(home string, point *SpacePoint) ([]SpacePoint, error) {
+	return updateSpaceHistory(home, point, false)
+}
+
+// Called only when the native window accepts a completed checkup.
+// CLI, exports, cancelled scans and stale worker results remain read-only.
+func (d *Disk) recordCheckupSpace(r CheckupReport, enabled bool) error {
+	if !enabled || r.ScannedAt <= 0 {
+		return nil
+	}
+	_, err := updateSpaceHistory(d.home, &SpacePoint{r.ScannedAt, r.Volume.Total, r.Volume.Available}, true)
+	return err
+}
+
+func updateSpaceHistory(home string, point *SpacePoint, automatic bool) ([]SpacePoint, error) {
 	historyMu.Lock()
 	defer historyMu.Unlock()
 
@@ -62,6 +75,14 @@ func spaceHistory(home string, point *SpacePoint) ([]SpacePoint, error) {
 	}
 	if point == nil {
 		return points, nil
+	}
+	if automatic && len(points) > 0 {
+		last := points[len(points)-1]
+		elapsed := point.At - last.At
+		delta := point.Available - last.Available
+		if elapsed <= 0 || last.Total == point.Total && elapsed < time.Hour.Milliseconds() && delta > -(1<<30) && delta < 1<<30 {
+			return points, nil
+		}
 	}
 	points = append(points, *point)
 	if len(points) > maxPoints {

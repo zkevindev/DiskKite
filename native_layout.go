@@ -131,7 +131,7 @@ func (a *nativeDashboard) sidebar(c *ui.Context) {
 				row.Background(t.Text.Alpha(.05))
 			}
 			row.OnClick(func() {
-				if n != a.page || a.advisor.open {
+				if n != a.page || a.advisor.open || a.issuesOpen {
 					a.navigate(n)
 				} else if n == 0 {
 					a.resetFilter()

@@ -44,6 +44,8 @@ type ContainerItem struct {
 }
 
 type ContainerReport struct {
+	SharedBytes   int64             `json:"sharedBytes,omitempty"`
+	CheckupBytes  int64             `json:"checkupBytes"`
 	ReadOnly      bool              `json:"readOnly"`
 	Engines       []ContainerEngine `json:"engines"`
 	Items         []ContainerItem   `json:"items"`

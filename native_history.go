@@ -55,7 +55,13 @@ func (a *nativeDashboard) historyView(c *ui.Context) {
 		})
 		if isLedger {
 			note(c, nt("账单统计已处理的容量，实际可用空间以磁盘读数为准。"))
-		} else if len(points) > 0 {
+		} else {
+			if a.cfg.AutoRecordSpace {
+				note(c, nt("体检后自动记录容量已开启，可在偏好设置中关闭。"))
+			}
+			if len(points) == 0 {
+				return
+			}
 			note(c, nt("各次记录的可用空间占比"))
 			ui.Row(c).Height(64).Gap(2).AlignItems(ui.End).Children(func() {
 				for _, pt := range points {

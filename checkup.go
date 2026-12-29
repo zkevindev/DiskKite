@@ -21,6 +21,8 @@ type GradeTotals struct {
 	KeepBytes        int64 `json:"keepBytes"`
 }
 type CheckupCategory struct {
+	Warnings    int   `json:"warnings,omitempty"`
+	SharedBytes int64 `json:"sharedBytes,omitempty"`
 	GradeTotals
 	RecentCaches    []RecentCache `json:"recentCaches,omitempty"`
 	Key             string        `json:"key"`
@@ -37,6 +39,7 @@ type CheckupCategory struct {
 }
 
 type CheckupReport struct {
+	Issues []ScanIssue `json:"issues,omitempty"`
 	GradeTotals
 	ReadOnly        bool              `json:"readOnly"`
 	ScannedAt       int64             `json:"scannedAt"`
@@ -63,6 +66,8 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
+	issues := new(scanIssues)
+	ctx = context.WithValue(ctx, issueContextKey{}, issues)
 	ctx = d.inspectionContext(ctx)
 
 	vol, err := d.Volume()
@@ -94,6 +99,7 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 		var recent []RecentCache
 		count := 0
 		for _, g := range r.Groups {
+			recordIssue(ctx, "safe", "protected", "缓存位于 Git 工作目录，已按保护规则跳过。", g.GitSkipped)
 			total += g.Recognized.Bytes
 			if g.RecentBytes > 0 {
 				recent = append(recent, RecentCache{Kind: g.Kind, Name: g.Name, Bytes: g.RecentBytes})
@@ -159,7 +165,7 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 			cat: CheckupCategory{
 				Key: "docker", Title: "容器与镜像", Subtitle: sub,
 				TargetView: "insights", TargetMode: "docker",
-				ActionableBytes: r.EligibleBytes, TotalBytes: r.Bytes,
+				ActionableBytes: r.CheckupBytes, TotalBytes: r.Bytes, SharedBytes: r.SharedBytes,
 				Count: ready, ActionLabel: "去核对容器",
 			},
 		}
@@ -570,15 +576,11 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 		LedgerRuns:  ledger.Runs,
 		Categories:  make([]CheckupCategory, 0, len(slots)),
 	}
-	for _, s := range slots {
+	keys := [...]string{"safe", "docker", "aimodels", "xcode", "residuals", "bin", "hidden", "idecaches", "toolchains", "appcaches", "installers", "archives"}
+	for i, s := range slots {
 		report.Warnings += s.warnings
-		if detail != nil && s.warnings > 0 {
-			label := s.cat.Title
-			if label == "" {
-				label = "未完成的分类"
-			}
-			detail.warnings = append(detail.warnings, fmt.Sprintf("%s · %d", label, s.warnings))
-		}
+		s.cat.Warnings = s.warnings
+		issues.appendTo(&report, keys[i], s.warnings, s.ok)
 		if !s.ok {
 			continue
 		}

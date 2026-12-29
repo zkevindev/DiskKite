@@ -53,6 +53,7 @@ func cacheRoots(home, platform string) []Item {
 }
 
 type DeveloperGroup struct {
+	GitSkipped  int                     `json:"gitSkipped,omitempty"`
 	BusyCount   int                     `json:"busyCount,omitempty"`
 	RecentBytes int64                   `json:"recentBytes"`
 	Kind        string                  `json:"kind"`
@@ -142,6 +143,10 @@ func (d *Disk) scanDeveloper(ctx context.Context, kind string, days int, accept 
 					return
 				}
 				ticket, err := d.candidate(item, path, now, days, parents)
+				if err == gitCacheProtected {
+					group.GitSkipped++
+					return
+				}
 				if err != nil {
 					group.Warnings++
 					return

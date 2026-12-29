@@ -129,6 +129,7 @@ func projectPins(ctx context.Context, home, selected string) ([]projectPin, int)
 			}
 			entries++
 			if entries > 120000 || files >= 5000 {
+				recordIssue(ctx, "toolchains", "limit", "项目引用扫描达到上限（12 万个目录项或 5000 个配置文件）。请缩小项目引用目录。", 1)
 				return unverified
 			}
 			if err != nil {

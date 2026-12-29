@@ -26,6 +26,7 @@ type AdvisorConfig struct {
 }
 
 type Settings struct {
+	AutoRecordSpace  bool          `json:"autoRecordSpace"`
 	Advisor          AdvisorConfig `json:"advisor,omitzero"`
 	Language         string        `json:"language"`
 	Theme            string        `json:"theme"`
@@ -53,6 +54,7 @@ type LocalDataStatus struct {
 
 func defaultSettings() Settings {
 	return Settings{
+		AutoRecordSpace:  true,
 		Language:         "zh",
 		Theme:            "system",
 		Unit:             "binary",

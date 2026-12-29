@@ -173,3 +173,22 @@ func TestDeveloperScopeAndRecheck(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDeveloperGitProtectionIsNotWarning(t *testing.T) {
+	d := testDisk(t)
+	for _, item := range d.safeCaches() {
+		if item.Kind != "uv" {
+			continue
+		}
+		file := devFile(t, item.Path, "wheels-v3/pypi/foo/foo-1.0-py3-none-any.whl", 30)
+		if err := os.Mkdir(filepath.Join(filepath.Dir(file), ".git"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		r, err := d.scanDeveloper(t.Context(), "uv", 7, nil)
+		if err != nil || len(r.Groups) != 1 || r.Warnings != 0 || r.Groups[0].GitSkipped != 1 || r.Groups[0].Eligible[7].Count != 0 {
+			t.Fatal(r, err)
+		}
+		return
+	}
+	t.Fatal("missing uv fixture")
+}

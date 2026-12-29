@@ -57,15 +57,18 @@ type AppCacheReport struct {
 }
 
 func inspectAppCacheDir(ctx context.Context, group, appName, name, detail, dir string, eligible bool, reason string, protected func(string) bool) (appCacheTicket, bool, int) {
-	if scan.CheckPath(dir) != nil {
+	if err := scan.CheckPath(dir); err != nil {
+		cacheIssue(ctx, group, appName, err)
 		return appCacheTicket{}, false, 1
 	}
 	stamp, err := scan.Identify(dir, true)
 	if err != nil {
+		cacheIssue(ctx, group, appName, err)
 		return appCacheTicket{}, false, 1
 	}
 	res, err := scan.Tree(ctx, dir, nil)
 	if err != nil {
+		cacheIssue(ctx, group, appName, err)
 		return appCacheTicket{}, false, 1
 	}
 	if res.Bytes <= 0 {

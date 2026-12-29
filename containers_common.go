@@ -267,6 +267,10 @@ func scanWithReferences(ctx context.Context, engines []ContainerEngine, pins []p
 		if constrained {
 			reclaimable = min(reclaimable, exclusive)
 		}
+		// Keep the engine estimate for CLI consumers. Review only the
+		// exclusive layers that can be attributed to individual rows.
+		report.SharedBytes += max(0, total-allExclusive)
+		report.CheckupBytes += min(reclaimable, exclusive)
 		report.Bytes += total
 		report.EligibleBytes += reclaimable
 	}
@@ -290,6 +294,7 @@ func scanWithReferences(ctx context.Context, engines []ContainerEngine, pins []p
 		report.Bytes += t.item.Bytes
 		if t.item.Eligible {
 			report.EligibleBytes += t.item.Bytes
+			report.CheckupBytes += t.item.Bytes
 		}
 	}
 	return report, tickets, nil

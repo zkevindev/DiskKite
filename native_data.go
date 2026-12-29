@@ -8,7 +8,6 @@ import (
 )
 
 type checkupDetails struct {
-	warnings  []string
 	developer DeveloperReport
 	images    ContainerReport
 	agents    AIModelReport
@@ -73,6 +72,9 @@ func (d *checkupDetails) categoryRows(category, level, query string, cloud bool)
 			}
 		}
 	case "docker":
+		if d.images.SharedBytes > 0 {
+			add(keep, nt("共享及未归属镜像层"), nt("引擎总量扣除镜像独占层后的差额，仅统计一次，不单独清理。"), "", d.images.SharedBytes, "")
+		}
 		for _, i := range d.images.Items {
 			modified = i.ModifiedAt
 			add(i.Level, i.Name, i.Reason, i.Engine+" · "+i.Detail, i.Bytes, i.ID)

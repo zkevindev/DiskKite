@@ -21,6 +21,8 @@ func (a *nativeDashboard) shortcuts(c *ui.Context) bool {
 	if c.Shortcut(0, ui.KeyEscape) {
 		if a.palette {
 			a.palette = false
+		} else if a.issuesOpen {
+			a.issuesOpen = false
 		} else if a.advisor.open {
 			a.leaveAdvisor()
 		} else if a.focus != nil {

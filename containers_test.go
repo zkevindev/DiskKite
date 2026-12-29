@@ -115,6 +115,20 @@ func TestContainersScanAndGuardedCleanup(t *testing.T) {
 	if report.Bytes != (310+50+15+10)<<20 || report.EligibleBytes != (210+50+15)<<20 {
 		t.Fatalf("engine summary counted twice or ignored: %+v", report)
 	}
+	if report.SharedBytes != 110<<20 || report.CheckupBytes != 265<<20 {
+		t.Fatal("exclusive and shared image layers", report)
+	}
+	details := checkupDetails{images: report}
+	var retained int64
+	for _, row := range details.categoryRows("docker", keep, "", false) {
+		retained += row.size
+		if row.id != "" {
+			t.Fatal("retained layers have action ID")
+		}
+	}
+	if retained+report.CheckupBytes != report.Bytes {
+		t.Fatal("container details do not reconcile")
+	}
 	var selection int64
 	for _, item := range report.Items {
 		if item.Kind == "image" && item.Eligible {

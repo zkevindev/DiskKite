@@ -52,7 +52,8 @@ var nativeLabels = []string{"推荐清理", "需人工确认", "建议保留", "
 var nativePages = []string{"空间体检", "系统状态", "监听端口", "项目引用目录", "空间分析", "大文件", "安全清理", "回收区", "项目清理", "深度分析", "深度分析", "深度分析", "工具缓存", "偏好设置", "记录与快照", "清理方案", "隐形空间"}
 
 type nativeDashboard struct {
-	advisor advisorState
+	advisor    advisorState
+	issuesOpen bool
 	nativeWorkspace
 	xcodeDays   int
 	growth      GrowthReport
@@ -131,6 +132,7 @@ func (a *nativeDashboard) stop() {
 }
 
 func (a *nativeDashboard) refresh() {
+	a.issuesOpen = false
 	a.advisor.open = false
 	a.advisor.draftKey = ""
 	a.stop()
@@ -224,6 +226,9 @@ func (a *nativeDashboard) refresh() {
 			switch page {
 			case checkupPage:
 				a.report = r
+				if err := a.disk.recordCheckupSpace(r, a.cfg.AutoRecordSpace); err != nil {
+					a.notice = nt("自动记录容量失败，请检查本地容量记录。")
+				}
 				a.details = detail
 				a.xcodeDays = 30
 				if a.category == "" && a.value(r.GradeTotals) == 0 && r.ActionableBytes > 0 {
@@ -267,6 +272,7 @@ func (a *nativeDashboard) resetFilter() {
 	a.limit = 60
 }
 func (a *nativeDashboard) navigate(n int) {
+	a.issuesOpen = false
 	if a.advisor.open {
 		a.stop()
 		a.advisor.open = false
@@ -316,6 +322,10 @@ func (a *nativeDashboard) view(c *ui.Context) {
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Background(t.Background).Children(func() {
 		a.sidebar(c)
 		ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(16, 24).Gap(13).Children(func() {
+			if a.issuesOpen {
+				a.issueView(c)
+				return
+			}
 			if a.advisor.open {
 				a.advisorView(c)
 				return
@@ -452,8 +462,6 @@ func (a *nativeDashboard) checkup(c *ui.Context) {
 		glyph(c, "lock", 14, hint(t))
 		ui.Text(c, nt("默认不勾选，清理前需手动确认")).TextColor(hint(t)).FontSize(12)
 		ui.Spacer(c)
-		if a.report.Warnings > 0 {
-			ui.Textf(c, nt("%d 条扫描警告，结果可能不完整"), a.report.Warnings).TextColor(hint(t)).FontSize(12).Tooltip(strings.Join(a.details.warnings, "\n"))
-		}
+		a.issueButton(c)
 	})
 }

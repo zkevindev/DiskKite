@@ -13,6 +13,10 @@ import (
 func (a *nativeDashboard) categoryDetails(c *ui.Context) {
 	var labels, groups []string
 	switch a.category {
+	case "docker":
+		if n := a.details.images.SharedBytes; n > 0 {
+			note(c, fmt.Sprintf(nt("共享及未归属镜像层 %s · 计入建议保留，明细按独占层统计。"), nativeSize(n)))
+		}
 	case "appcaches":
 		labels = []string{nt("全部来源"), nt("浏览器"), nt("通讯"), nt("日志"), "iCloud"}
 		groups = []string{"", "browser", "messenger", "logs", "icloud"}
@@ -55,6 +59,16 @@ func (a *nativeDashboard) syncXcodeTotals() {
 		a.report.RecommendedBytes -= cat.RecommendedBytes
 		a.report.ReviewBytes -= cat.ReviewBytes
 		a.report.KeepBytes -= cat.KeepBytes
+		a.report.Warnings += a.details.xcode.Warnings - cat.Warnings
+		cat.Warnings = a.details.xcode.Warnings
+		kept := a.report.Issues[:0]
+		for _, item := range a.report.Issues {
+			if item.Category != "xcode" {
+				kept = append(kept, item)
+			}
+		}
+		a.report.Issues = kept
+		new(scanIssues).appendTo(&a.report, "xcode", cat.Warnings, true)
 		cat.GradeTotals = GradeTotals{}
 		cat.TotalBytes = 0
 		for _, i := range a.details.xcode.Items {

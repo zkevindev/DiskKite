@@ -20,6 +20,7 @@ import (
 const goMarker = "This directory holds cached build artifacts from the Go build system."
 const manifestName = "manifest.json"
 
+var gitCacheProtected = errors.New("Git 目录受保护")
 var staleFiles = errors.New("文件选择已失效，请重新扫描")
 
 type fileState struct {
@@ -111,6 +112,9 @@ func (d *Disk) checkedDir(path string) (scan.Stamp, error) {
 			return scan.Stamp{}, staleFiles
 		}
 		if _, err := os.Lstat(filepath.Join(p, ".git")); !os.IsNotExist(err) {
+			if err == nil {
+				return scan.Stamp{}, gitCacheProtected
+			}
 			return scan.Stamp{}, staleFiles
 		}
 	}

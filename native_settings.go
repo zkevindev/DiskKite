@@ -87,6 +87,8 @@ func (a *nativeDashboard) preferences(c *ui.Context) {
 		})
 	})
 	panel(c, nt("扫描默认值"), func() {
+		toggle(nt("体检后自动记录容量"), &s.AutoRecordSpace)
+		note(c, nt("仅在本机保留最近 90 条容量读数。每小时记录一次，变化达到 1 GiB 时提前记录。"))
 		for _, p := range []struct {
 			title  string
 			field  *int
