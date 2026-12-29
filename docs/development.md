@@ -76,3 +76,11 @@ open build/DiskKite.app
 发布新版本时，同步更新 [应用版本](../packaging/Info.plist)、[发布说明](../packaging/notes.md)、[Homebrew Cask](../Casks/diskkite.rb) 和 [首页下载链接](../README.md#下载安装)。推送形如 `v1.28.0` 的标签会触发 [GitHub Actions 工作流](../.github/workflows/build.yml)。三平台测试和命令行检查通过后，工作流打包并创建 GitHub Release。带预发布后缀的版本会标记为预发布。
 
 发布后请核对标签对应的提交、六个压缩包和 `SHA256SUMS.txt`，确认首页各平台链接指向同一版本。
+
+## 原生 UI 预览
+
+在 `feature/native-ui` 分支执行 `go run . --native` 打开 MyGo 原生界面。正常启动仍使用完整界面。macOS 可运行 `./packaging/preview.sh` 生成独立的 `build/DiskKite Preview.app`，双击默认进入原生界面。预览应用采用独立的 Bundle ID，与正式版共享 DiskKite 本机配置，版本号沿用基础版本。
+
+原生界面支持空间体检、三级建议、分类明细、文本搜索、系统状态、端口查看、项目引用目录和临时外观选择。扫描在后台执行，取消或关闭窗口会使旧结果失效。明细只驻留在原生窗口内存中。项目引用目录会保存至本机，下次扫描生效。
+
+清理、恢复和进程操作从「打开完整界面」进入，使用原有核对与确认流程。原生预览不会自动发起这些操作。两个窗口可独立刷新，清理后请重新体检。当前原生预览使用中文和二进制容量单位。

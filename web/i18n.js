@@ -1,6 +1,9 @@
 // Complete bilingual (zh / en) UI translator with lossless zh snapshot restoration,
 // full <option>/placeholder coverage, and automatic dynamic-text localization in English mode.
 const enTextById = {
+  referenceRootsTitle: "Project reference folders",
+  referenceRootsHint: "Check extra folders and attached drives for runtime and image references on the next scan.",
+  setReferenceRoots: "Manage folders…",
   checkup: "Space Checkup",
   health: "System Status",
   ports: "Ports",

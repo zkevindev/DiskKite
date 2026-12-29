@@ -1,0 +1,88 @@
+package main
+
+import (
+	"fmt"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+type checkupDetails struct {
+	developer DeveloperReport
+	images    ContainerReport
+	agents    AIModelReport
+	xcode     XcodeReport
+	residuals FileReport
+	ide       IDECacheReport
+	tools     ToolchainReport
+	apps      AppCacheReport
+	packages  InstallerReport
+	archives  ArchiveReport
+}
+
+type nativeRow struct {
+	title, detail, path string
+	size                int64
+}
+
+func (d *checkupDetails) rows(category, level, query string) []nativeRow {
+	var list []nativeRow
+	q := strings.ToLower(strings.TrimSpace(query))
+	add := func(grade, title, reason, path string, b int64) {
+		if grade != level || q != "" && !strings.Contains(strings.ToLower(title+" "+reason+" "+path), q) {
+			return
+		}
+		list = append(list, nativeRow{title, reason, path, b})
+	}
+	switch category {
+	case "safe":
+		for _, i := range d.developer.Groups {
+			var n int64
+			if old := i.Eligible[7]; old != nil && old.Bytes > 0 {
+				n = old.Bytes
+				add(review, i.Name, fmt.Sprintf("%d 个至少 7 天未修改的候选文件 · %s", old.Count, i.Impact), "", n)
+			}
+			if i.Recognized.Bytes > n {
+				add(keep, i.Name, "近期更新、占用中或不可操作的文件", "", i.Recognized.Bytes-n)
+			}
+		}
+	case "docker":
+		for _, i := range d.images.Items {
+			add(i.Level, i.Name, i.Reason, i.Engine+" · "+i.Detail, i.Bytes)
+		}
+	case "aimodels":
+		for _, i := range d.agents.Items {
+			add(i.Level, i.Provider+" · "+i.Name, i.Reason, i.Path, i.ExclusiveBytes)
+		}
+	case "xcode":
+		for _, i := range d.xcode.Items {
+			add(i.Level, i.Name, i.Reason, i.Path, i.Bytes)
+		}
+	case "residuals":
+		for _, i := range d.residuals.Items {
+			add(review, filepath.Base(i.Path), "未匹配到应用，请核实是否仍有用途", i.Path, i.Bytes)
+		}
+	case "idecaches":
+		for _, i := range d.ide.Items {
+			add(i.Level, i.Name, i.Reason, i.Path, i.Bytes)
+		}
+	case "toolchains":
+		for _, i := range d.tools.Items {
+			add(i.Level, i.Runtime+" · "+i.Version, i.Reason, i.Path, i.Bytes)
+		}
+	case "appcaches":
+		for _, i := range d.apps.Items {
+			add(i.Level, i.App+" · "+i.Name, i.Reason, i.Path, i.Bytes)
+		}
+	case "installers":
+		for _, i := range d.packages.Items {
+			add(i.Level, i.Name, i.Reason, i.Path, i.Bytes)
+		}
+	case "archives":
+		for _, i := range d.archives.Items {
+			add(i.Level, i.Name, i.Reason, i.Path, i.Bytes)
+		}
+	}
+	sort.SliceStable(list, func(i, j int) bool { return list[i].size > list[j].size })
+	return list
+}

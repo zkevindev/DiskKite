@@ -128,7 +128,7 @@ func projectPins(ctx context.Context, home, selected string) ([]projectPin, int)
 				return ctx.Err()
 			}
 			entries++
-			if entries > 80000 || files > 2000 {
+			if entries > 120000 || files >= 5000 {
 				return unverified
 			}
 			if err != nil {
@@ -160,13 +160,13 @@ func projectPins(ctx context.Context, home, selected string) ([]projectPin, int)
 				return nil
 			}
 			files++
-			b, e := smallFile(path, 128<<10)
+			b, e := smallFile(path, 256<<10)
 			if e != nil {
 				warnings++
 				return nil
 			}
 			if imageFile(name) {
-				pins = append(pins, imagePins(name, string(b))...)
+				pins = append(pins, imagePins(string(b))...)
 			} else {
 				if name == "pyvenv.cfg" {
 					pins = append(pins, pythonPins(path)...)

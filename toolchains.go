@@ -96,7 +96,7 @@ func readTrimmedLine(path string) string {
 }
 
 func readRustupDefault(home string) string {
-	raw, err := os.ReadFile(filepath.Join(home, ".rustup", "settings.toml"))
+	raw, err := smallFile(filepath.Join(home, ".rustup", "settings.toml"), 1<<20)
 	if err != nil {
 		return ""
 	}
@@ -508,6 +508,9 @@ func (d *Disk) TrashToolchains(ctx context.Context, ids []string) (ProjectResult
 	out.Moved = []string{}
 	out.Skipped = []string{}
 	pins, _ := projectPins(ctx, d.home, d.projects.root.current())
+	if version := readRustupDefault(d.home); version != "" {
+		pins = append(pins, projectPin{"rust", version, "rustup 默认工具链"})
+	}
 	for _, ticket := range chosen {
 		p := ticket.item.Path
 		protectPins(pins, &ticket.item)

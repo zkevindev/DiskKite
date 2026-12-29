@@ -52,6 +52,12 @@ type CheckupReport struct {
 // SpaceCheckup runs a read-only parallel summary across all analyzers so users
 // can see the highest-impact reclaimable sources in one screen.
 func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
+	return d.spaceCheckup(ctx, nil)
+}
+
+// A native window can retain the read-only details from this same scan.
+// Each worker writes a distinct field. The IPC and CLI reports stay path-free.
+func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (CheckupReport, error) {
 	if err := ctx.Err(); err != nil {
 		return CheckupReport{}, err
 	}
@@ -77,6 +83,9 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 	go func() {
 		defer wg.Done()
 		r, err := d.DeveloperCaches(ctx)
+		if detail != nil && err == nil {
+			detail.developer = r
+		}
 		if err != nil {
 			slots[0].warnings = 1
 			return
@@ -116,6 +125,9 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 	go func() {
 		defer wg.Done()
 		r, _, err := scanContainers(ctx, d.home)
+		if detail != nil && err == nil {
+			detail.images = r
+		}
 		if err != nil {
 			slots[1].warnings = 1
 			return
@@ -129,6 +141,12 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		sub := "未检测到运行中的本机容器引擎"
 		if len(r.Engines) > 0 {
 			sub = fmt.Sprintf("已连接 %d 个引擎 · %d 项可清理（保留运行中容器与数据卷）", len(r.Engines), ready)
+		}
+		// The toolchain worker also consumes this shared project snapshot.
+		// Count its read warnings only once in the combined report.
+		if len(r.Engines) > 0 {
+			_, shared := referencePins(ctx, d.home)
+			r.Warnings = max(0, r.Warnings-shared)
 		}
 		slots[1] = slot{
 			ok: true, warnings: r.Warnings,
@@ -146,6 +164,9 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 	go func() {
 		defer wg.Done()
 		r, _, err := scanAIModels(ctx, d.home)
+		if detail != nil && err == nil {
+			detail.agents = r
+		}
 		if err != nil {
 			slots[2].warnings = 1
 			return
@@ -183,6 +204,9 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 		go func() {
 			defer wg.Done()
 			r, _, err := scanXcode(ctx, d.home, 30)
+			if detail != nil && err == nil {
+				detail.xcode = r
+			}
 			if err != nil {
 				slots[3].warnings = 1
 				return
@@ -214,6 +238,9 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 	go func() {
 		defer wg.Done()
 		r, err := d.Residuals(ctx)
+		if detail != nil && err == nil {
+			detail.residuals = r
+		}
 		if err != nil {
 			slots[4].warnings = 1
 			return
@@ -299,6 +326,9 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 	go func() {
 		defer wg.Done()
 		r, _, err := scanIDECaches(ctx, d.home, d.protectedChecker())
+		if detail != nil && err == nil {
+			detail.ide = r
+		}
 		if err != nil {
 			slots[7].warnings = 1
 			return
@@ -333,6 +363,9 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 	go func() {
 		defer wg.Done()
 		r, _, err := scanToolchains(ctx, d.home, d.protectedChecker())
+		if detail != nil && err == nil {
+			detail.tools = r
+		}
 		if err != nil {
 			slots[8].warnings = 1
 			return
@@ -363,6 +396,9 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 	go func() {
 		defer wg.Done()
 		r, _, err := scanAppCaches(ctx, d.home, d.protectedChecker())
+		if detail != nil && err == nil {
+			detail.apps = r
+		}
 		if err != nil {
 			slots[9].warnings = 1
 			return
@@ -393,6 +429,9 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 	go func() {
 		defer wg.Done()
 		r, _, err := scanInstallers(ctx, d.home, d.protectedChecker())
+		if detail != nil && err == nil {
+			detail.packages = r
+		}
 		if err != nil {
 			slots[10].warnings = 1
 			return
@@ -429,6 +468,9 @@ func (d *Disk) SpaceCheckup(ctx context.Context) (CheckupReport, error) {
 	go func() {
 		defer wg.Done()
 		r, _, err := scanArchivesAndVMs(ctx, d.home, d.protectedChecker())
+		if detail != nil && err == nil {
+			detail.archives = r
+		}
 		if err != nil {
 			slots[11].warnings = 1
 			return

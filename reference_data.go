@@ -85,16 +85,23 @@ func pythonPins(path string) []projectPin {
 	return nil
 }
 
-func imageFile(name string) bool {
-	n := strings.ToLower(name)
-	return n == "dockerfile" || strings.HasPrefix(n, "dockerfile.") || strings.HasSuffix(n, ".dockerfile") || n == "containerfile" || strings.HasSuffix(n, ".yaml") || strings.HasSuffix(n, ".yml")
+func imageFile(path string) bool {
+	n := strings.ToLower(filepath.Base(path))
+	if strings.HasSuffix(n, ".yaml") || strings.HasSuffix(n, ".yml") {
+		// Avoid reading large unrelated lock files, schemas and generated documents.
+		if strings.HasSuffix(n, "-lock.yaml") || strings.Contains(n, "openapi") || strings.HasSuffix(n, "configmap.yaml") {
+			return false
+		}
+		return true
+	}
+	return n == "dockerfile" || strings.HasPrefix(n, "dockerfile.") || strings.HasSuffix(n, ".dockerfile") || n == "containerfile" || strings.HasSuffix(n, ".sh") || n == "makefile"
 }
 
 var runCommand = regexp.MustCompile(`(?:^|[[:space:]])(?:docker|podman)[[:space:]]+(?:run|pull|create)[[:space:]]+`)
 var literalImage = regexp.MustCompile(`^[a-z0-9][a-z0-9./_-]*(?::[[:alnum:]_.-]+|@sha256:[a-f0-9]{64})$`)
 var imageLine = regexp.MustCompile("(?i)^\\s*(?:-\\s*)?(?:from\\s+(?:--platform=\\S+\\s+)?|image\\s*:\\s*)[\"']?([a-z0-9][a-z0-9_.:/@-]*)(?:[\"'\\s#]|$)")
 
-func imagePins(name, text string) []projectPin {
+func imagePins(text string) []projectPin {
 	text = strings.ReplaceAll(strings.ReplaceAll(text, "\\\r\n", " "), "\\\n", " ")
 	var pins []projectPin
 	for line := range strings.SplitSeq(text, "\n") {

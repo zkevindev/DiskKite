@@ -127,6 +127,7 @@ func main() {
 	minimum := flag.Int("min-mib", 100, "最低 MiB（--large 默认 100，--duplicates 默认 10）")
 	var excludes []string
 	flag.Func("exclude", "排除名称或相对路径（--large、--duplicates，可重复）", func(s string) error { excludes = append(excludes, s); return nil })
+	native := flag.Bool("native", nativeDefault == "1", "打开原生界面预览")
 	flag.Parse()
 	commands := 0
 	for _, enabled := range []bool{*cacheScan, *ports, *checkup, *worktrees != "", *aiModels, *ideCaches, *toolchains, *appCaches, *installers, *archives, *statusFlag, *ledgerFlag, *guardFlag, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *analyze != "", *app != "", *large != ""} {
@@ -144,12 +145,19 @@ func main() {
 			usesGuardOpts = true
 		}
 	})
+	nativeFlag := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "native" {
+			nativeFlag = true
+		}
+	})
+	nativeOnly := flag.NFlag() == 1 && nativeFlag
 	standaloneWarn := *warnBelowGiB > 0 && commands == 0
-	if flag.NArg() != 0 || (flag.NFlag() > 0 && !standaloneWarn && commands != 1) || (usesMinimum || len(excludes) > 0) && *large == "" && *duplicates == "" || (usesGuardOpts && !*guardFlag) {
+	if (nativeFlag && !nativeOnly) || flag.NArg() != 0 || (flag.NFlag() > 0 && !nativeOnly && !standaloneWarn && commands != 1) || (usesMinimum || len(excludes) > 0) && *large == "" && *duplicates == "" || (usesGuardOpts && !*guardFlag) {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if flag.NFlag() > 0 {
+	if flag.NFlag() > 0 && !nativeOnly {
 		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer cancel()
 		if standaloneWarn {
@@ -336,35 +344,44 @@ func main() {
 	})
 	mygo.Bind(disk)
 	mygo.App.WhenReady(func() {
-		opts := mygo.WindowOptions{
-			Title: "DiskKite", Width: 1060, Height: 720, MinWidth: 840, MinHeight: 580,
-			TitleBarStyle:   mygo.TitleBarDefault,
-			BackgroundColor: "light-dark(#ffffff, #202327)",
-			Page:            mygo.PageOptions{DevTools: mygo.DevToolsDisabled},
+		if *native {
+			startNative(disk)
+		} else {
+			openWebWindow(disk)
 		}
-		if runtime.GOOS == "darwin" {
-			opts.TitleBarStyle = mygo.TitleBarHidden
-			opts.TitleBarHeight = 52
-		}
-		win := mygo.NewWindow(opts)
-		win.OnClose(func(e *mygo.CloseEvent) {
-			if disk.moving.Load() {
-				e.PreventDefault()
-				return
-			}
-			if shouldHideOnClose() {
-				e.PreventDefault()
-				win.Hide()
-			}
-		})
-		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
-		html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript+"\n"+spaceScript+"\n"+growthScript+"\n"+i18nScript+"\n"+presetsScript+"\n"+portsScript+"\n"+insightsScript).Replace(page)
-		win.Page().LoadHTML(html, "")
-		initTray(disk, win)
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func openWebWindow(disk *Disk) *mygo.Window {
+	opts := mygo.WindowOptions{
+		Title: "DiskKite", Width: 1060, Height: 720, MinWidth: 840, MinHeight: 580,
+		TitleBarStyle:   mygo.TitleBarDefault,
+		BackgroundColor: "light-dark(#ffffff, #202327)",
+		Page:            mygo.PageOptions{DevTools: mygo.DevToolsDisabled},
+	}
+	if runtime.GOOS == "darwin" {
+		opts.TitleBarStyle = mygo.TitleBarHidden
+		opts.TitleBarHeight = 52
+	}
+	win := mygo.NewWindow(opts)
+	win.OnClose(func(e *mygo.CloseEvent) {
+		if disk.moving.Load() {
+			e.PreventDefault()
+			return
+		}
+		if shouldHideOnClose() {
+			e.PreventDefault()
+			win.Hide()
+		}
+	})
+	win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
+	html := strings.NewReplacer("/*STYLE*/", style+"\n"+symbols, "/*SCRIPT*/", script+"\n"+filesScript+"\n"+spaceScript+"\n"+growthScript+"\n"+i18nScript+"\n"+presetsScript+"\n"+portsScript+"\n"+insightsScript).Replace(page)
+	win.Page().LoadHTML(html, "")
+	initTray(disk, win)
+	return win
 }
 
 func printJSON(report any) {
