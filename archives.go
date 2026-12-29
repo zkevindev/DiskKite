@@ -25,9 +25,10 @@ type archiveState struct {
 }
 
 type archiveTicket struct {
-	folder string
-	item   ArchiveItem
-	stamp  scan.Stamp
+	verified bool
+	folder   string
+	item     ArchiveItem
+	stamp    scan.Stamp
 }
 
 type ArchiveItem struct {
@@ -407,7 +408,8 @@ func (d *Disk) TrashArchives(ctx context.Context, ids []string) (ProjectResult, 
 			out.Skipped = append(out.Skipped, p)
 			continue
 		}
-		if ticket.item.Level == recommended && (archiveGrade(ctx, &ticket) != recommended || !ticket.item.Eligible || ctx.Err() != nil) {
+		grade := archiveGrade(ctx, &ticket)
+		if !ticket.item.Eligible || ctx.Err() != nil || ticket.item.Level == recommended && grade != recommended {
 			out.Skipped = append(out.Skipped, p)
 			continue
 		}

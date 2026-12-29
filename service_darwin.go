@@ -186,6 +186,7 @@ func (d *Disk) Scan(ctx context.Context) (Report, error) {
 	}
 	add(&candidate{Item: <-engine})
 	opened, checkErr := openPaths(ctx)
+	apps := processSnapshot(ctx)
 	for index := range report.Items {
 		item := &report.Items[index]
 		if item.Kind == "docker" || item.Bytes == 0 {
@@ -193,6 +194,10 @@ func (d *Disk) Scan(ctx context.Context) (Report, error) {
 		}
 		if checkErr != nil {
 			item.Blocked = checkErr.Error()
+		} else if apps == nil {
+			item.Blocked = "运行状态未核实"
+		} else if apps.active(item.Kind) {
+			item.Blocked = "退出应用或结束任务后重新扫描"
 		} else if inUse(opened, item.Path) {
 			item.Blocked = "文件正在使用，关闭相关任务后再扫描"
 		}
@@ -266,6 +271,7 @@ func (d *Disk) Clean(ctx context.Context, ids []string) (Receipt, error) {
 	plans := d.plans
 	d.plans = nil
 	d.review.invalidate()
+	apps := processSnapshot(ctx)
 	changed := false
 	for _, item := range selected {
 		plan := plans[item.ID]
@@ -283,6 +289,8 @@ func (d *Disk) Clean(ctx context.Context, ids []string) (Receipt, error) {
 			}
 		case checkErr != nil:
 			outcome.Detail, outcome.Incomplete = checkErr.Error(), true
+		case apps == nil || apps.active(item.Kind):
+			outcome.Detail, outcome.Incomplete = "工具运行中或状态未知，已跳过", true
 		case inUse(opened, item.Path):
 			outcome.Detail, outcome.Incomplete = "检测到正在使用的文件，已跳过", true
 		default:

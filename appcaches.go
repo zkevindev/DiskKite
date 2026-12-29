@@ -34,6 +34,7 @@ type appCacheTicket struct {
 }
 
 type AppCacheItem struct {
+	CacheAdvice
 	Level      string `json:"level"`
 	ID         string `json:"id,omitempty"`
 	Group      string `json:"group"` // "browser", "messenger", "logs", "icloud"
@@ -335,7 +336,10 @@ func scanAppCaches(ctx context.Context, home string, protected func(string) bool
 		i := &tickets[j].item
 
 		grade := review
-		i.Level = state.assess(i.Path, &i.Eligible, &i.Reason, grade)
+		if i.Eligible {
+			i.Impact = appCost(i)
+		}
+		i.Level = state.assessCache(i.App, i.Path, &i.Eligible, &i.Reason, grade, &i.CacheAdvice)
 	}
 	if ctx.Err() != nil {
 		return AppCacheReport{}, nil, ctx.Err()
@@ -467,7 +471,12 @@ func (d *Disk) TrashAppCaches(ctx context.Context, ids []string) (ProjectResult,
 	}
 	out.Moved = []string{}
 	out.Skipped = []string{}
+	apps := processSnapshot(ctx)
 	for _, ticket := range chosen {
+		if apps == nil || apps.active(ticket.item.App) {
+			out.Skipped = append(out.Skipped, ticket.item.Path)
+			continue
+		}
 		p := ticket.item.Path
 		if ctx.Err() != nil || !contains(d.home, p) || scan.CheckPath(p) != nil || hasGitDir(p) || (protected != nil && protected(p)) {
 			out.Skipped = append(out.Skipped, p)

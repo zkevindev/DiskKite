@@ -36,6 +36,7 @@ type aiModelTicket struct {
 }
 
 type AIModelItem struct {
+	CacheAdvice
 	Level          string `json:"level"`
 	ID             string `json:"id,omitempty"`
 	Kind           string `json:"kind,omitempty"` // "model" | "agent-cache" | "agent-data"
@@ -838,6 +839,7 @@ func scanAIModels(ctx context.Context, home string) (AIModelReport, []aiModelTic
 		warnings += w
 	}
 	state := newInspection(ctx)
+	ctx = withBundleIndex(ctx, home)
 
 	for j := range tickets {
 		if ctx.Err() != nil {
@@ -846,7 +848,10 @@ func scanAIModels(ctx context.Context, home string) (AIModelReport, []aiModelTic
 		i := &tickets[j].item
 
 		grade := agentGrade(ctx, home, i)
-		i.Level = state.assess(i.Path, &i.Eligible, &i.Reason, grade)
+		if i.Eligible {
+			i.Impact = agentCost(i)
+		}
+		i.Level = state.assessCache(i.Provider, i.Path, &i.Eligible, &i.Reason, grade, &i.CacheAdvice)
 	}
 	if ctx.Err() != nil {
 		return AIModelReport{}, nil, ctx.Err()
@@ -975,7 +980,13 @@ func (d *Disk) TrashAIModels(ctx context.Context, ids []string) (ProjectResult, 
 	out.Moved = []string{}
 	out.Skipped = []string{}
 	protected := d.protectedChecker()
+	apps := processSnapshot(ctx)
+	ctx = withBundleIndex(ctx, d.home)
 	for _, ticket := range chosen {
+		if apps == nil || apps.active(ticket.item.Provider) {
+			out.Skipped = append(out.Skipped, ticket.item.Path)
+			continue
+		}
 		if ctx.Err() != nil || (protected != nil && protected(ticket.item.Path)) {
 			out.Skipped = append(out.Skipped, ticket.item.Path)
 			continue

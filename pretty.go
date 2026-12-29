@@ -118,41 +118,53 @@ func printPretty(w io.Writer, report any) bool {
 		}
 		return true
 
+	case DeveloperReport:
+		fmt.Fprintln(tw, "TOOL\t7 DAYS\t30 DAYS\t90 DAYS\tLEVEL\tSTATUS\tIMPACT")
+		for _, g := range r.Groups {
+			size := func(days int) string {
+				if v := g.Eligible[days]; v != nil {
+					return formatPrettyBytes(v.Bytes)
+				}
+				return "-"
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", g.Name, size(7), size(30), size(90), g.Level, g.Status, g.Impact)
+		}
+		return true
 	case AppCacheReport:
 		fmt.Fprintf(tw, "DiskKite App, Browser, Logs & iCloud Caches (%d items, reclaimable %s / total %s)\n\n", len(r.Items), formatPrettyBytes(r.EligibleBytes), formatPrettyBytes(r.Bytes))
-		fmt.Fprintln(tw, "GROUP\tAPP\tNAME\tSIZE\tACTION\tPATH")
+		fmt.Fprintln(tw, "GROUP\tAPP\tNAME\tSIZE\tACTION\tPATH\tDETAIL")
 		for _, item := range r.Items {
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", item.Group, item.App, item.Name, formatPrettyBytes(item.Bytes), item.Action, item.Path)
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", item.Group, item.App, item.Name, formatPrettyBytes(item.Bytes), item.Action, item.Path, cacheDetail(item.CacheAdvice, item.Reason))
 		}
 		return true
 
 	case InstallerReport:
 		fmt.Fprintf(tw, "DiskKite Leftover Installers (%d items, reclaimable %s / total %s)\n\n", len(r.Items), formatPrettyBytes(r.EligibleBytes), formatPrettyBytes(r.Bytes))
-		fmt.Fprintln(tw, "SOURCE\tNAME\tSIZE\tSTATUS\tPATH")
+		fmt.Fprintln(tw, "SOURCE\tNAME\tSIZE\tSTATUS\tPATH\tDETAIL")
 		for _, item := range r.Items {
 			state := "protected"
 			if item.Eligible {
 				state = "eligible"
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", item.Source, item.Name, formatPrettyBytes(item.Bytes), state, item.Path)
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", item.Source, item.Name, formatPrettyBytes(item.Bytes), state, item.Path, item.Reason)
 		}
 		return true
 
 	case ArchiveReport:
 		fmt.Fprintf(tw, "DiskKite Unpacked Archives & VM Disks (%d items, reclaimable %s / total %s)\n\n", len(r.Items), formatPrettyBytes(r.EligibleBytes), formatPrettyBytes(r.Bytes))
-		fmt.Fprintln(tw, "KIND\tNAME\tSIZE\tSTATUS\tPATH")
+		fmt.Fprintln(tw, "KIND\tNAME\tSIZE\tSTATUS\tPATH\tDETAIL")
 		for _, item := range r.Items {
 			state := "readonly"
 			if item.Eligible {
 				state = "eligible"
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", item.Kind, item.Name, formatPrettyBytes(item.Bytes), state, item.Path)
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", item.Kind, item.Name, formatPrettyBytes(item.Bytes), state, item.Path, item.Reason)
 		}
 		return true
 
 	case AIModelReport:
 		fmt.Fprintf(tw, "DiskKite Local AI Models & Agents (%d items, reclaimable %s / total %s)\n\n", len(r.Items), formatPrettyBytes(r.EligibleBytes), formatPrettyBytes(r.Bytes))
-		fmt.Fprintln(tw, "KIND\tPROVIDER\tNAME\tSIZE\tSTATUS\tPATH")
+		fmt.Fprintln(tw, "KIND\tPROVIDER\tNAME\tSIZE\tSTATUS\tPATH\tDETAIL")
 		for _, item := range r.Items {
 			kind := item.Kind
 			if kind == "" {
@@ -162,19 +174,19 @@ func printPretty(w io.Writer, report any) bool {
 			if item.Eligible {
 				state = "eligible"
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", kind, item.Provider, item.Name, formatPrettyBytes(item.ExclusiveBytes), state, item.Path)
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", kind, item.Provider, item.Name, formatPrettyBytes(item.ExclusiveBytes), state, item.Path, cacheDetail(item.CacheAdvice, item.Reason))
 		}
 		return true
 
 	case IDECacheReport:
 		fmt.Fprintf(tw, "DiskKite IDE & Test Tool Caches (%d items, reclaimable %s / total %s)\n\n", len(r.Items), formatPrettyBytes(r.EligibleBytes), formatPrettyBytes(r.Bytes))
-		fmt.Fprintln(tw, "CATEGORY\tNAME\tSIZE\tSTATUS\tPATH")
+		fmt.Fprintln(tw, "CATEGORY\tNAME\tSIZE\tSTATUS\tPATH\tDETAIL")
 		for _, item := range r.Items {
 			state := "readonly"
 			if item.Eligible {
 				state = "eligible"
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", item.Category, item.Name, formatPrettyBytes(item.Bytes), state, item.Path)
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", item.Category, item.Name, formatPrettyBytes(item.Bytes), state, item.Path, cacheDetail(item.CacheAdvice, item.Reason))
 		}
 		return true
 

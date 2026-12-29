@@ -18,6 +18,7 @@ const (
 
 type inspectKey struct{}
 type inspection struct {
+	apps      func() runningApps
 	opened    func() (func(string) bool, error)
 	project   string
 	pins      func() ([]projectPin, int)
@@ -28,7 +29,7 @@ func newInspection(ctx context.Context) *inspection {
 	if s, ok := ctx.Value(inspectKey{}).(*inspection); ok {
 		return s
 	}
-	return &inspection{opened: sync.OnceValues(func() (func(string) bool, error) { return scanBusy(ctx) })}
+	return &inspection{apps: sync.OnceValue(func() runningApps { return processSnapshot(ctx) }), opened: sync.OnceValues(func() (func(string) bool, error) { return scanBusy(ctx) })}
 }
 func (d *Disk) inspectionContext(ctx context.Context) context.Context {
 	if _, ok := ctx.Value(inspectKey{}).(*inspection); ok {
@@ -38,6 +39,7 @@ func (d *Disk) inspectionContext(ctx context.Context) context.Context {
 	// Snapshot open files before concurrent scanners open archives and
 	// cache directories. Cleanup always takes a new snapshot after confirmation.
 	_, _ = state.opened()
+	_ = state.apps()
 	state.project = d.projects.root.current()
 	state.pins = sync.OnceValues(func() ([]projectPin, int) { return projectPins(ctx, d.home, state.project) })
 	state.protected = d.protectedChecker()

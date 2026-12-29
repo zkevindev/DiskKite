@@ -95,7 +95,7 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 			slots[0].warnings = 1
 			return
 		}
-		var actionable, total int64
+		var actionable, total, suggested int64
 		var recent []RecentCache
 		count := 0
 		for _, g := range r.Groups {
@@ -106,6 +106,9 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 			}
 			if e := g.Eligible[7]; e != nil {
 				actionable += e.Bytes
+				if g.Level == recommended {
+					suggested += e.Bytes
+				}
 				count += e.Count
 			}
 		}
@@ -119,7 +122,7 @@ func (d *Disk) spaceCheckup(ctx context.Context, detail *checkupDetails) (Checku
 		slots[0] = slot{
 			ok: true, warnings: r.Warnings,
 			cat: CheckupCategory{
-				RecentCaches: recent, Key: "safe", Title: "开发工具缓存", Subtitle: sub,
+				GradeTotals: GradeTotals{RecommendedBytes: suggested}, RecentCaches: recent, Key: "safe", Title: "开发工具缓存", Subtitle: sub,
 				TargetView: "safe", ActionableBytes: actionable, TotalBytes: total,
 				Count: count, ActionLabel: "去安全清理",
 			},

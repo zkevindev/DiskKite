@@ -100,3 +100,27 @@ func TestNativeSidebarResizeAndTheme(t *testing.T) {
 		}
 	}
 }
+
+func TestNativeCacheGradesAndCosts(t *testing.T) {
+	details := checkupDetails{}
+	details.developer.Groups = []DeveloperGroup{
+		{Name: "npm", Level: recommended, Status: readyStatus, Impact: downloadCost, Recognized: RecoveryTotals{Bytes: 120}, Eligible: map[int]*RecoveryTotals{7: {Bytes: 100, Count: 1}}},
+		{Name: "pnpm", Level: review, Status: reviewStatus, Impact: downloadCost, Recognized: RecoveryTotals{Bytes: 80}, Eligible: map[int]*RecoveryTotals{7: {Bytes: 80, Count: 1}}},
+	}
+	for grade, total := range map[string]int64{recommended: 100, review: 80, keep: 20, "actionable": 180} {
+		var size int64
+		for _, r := range details.rows("safe", grade, "") {
+			size += r.size
+		}
+		if size != total {
+			t.Fatalf("grade %s = %d, want %d", grade, size, total)
+		}
+	}
+	if rows := details.rows("safe", recommended, nt(downloadCost)); len(rows) != 1 || rows[0].title != "npm" {
+		t.Fatal(rows)
+	}
+	details.ide.Items = []IDECacheItem{{CacheAdvice: CacheAdvice{Status: quitStatus, Impact: rebuildCost}, Level: keep, Name: "Cursor", Bytes: 35}}
+	if rows := details.rows("idecaches", keep, nt("退出应用或结束任务后重新扫描")); len(rows) != 1 || rows[0].id != "" {
+		t.Fatal(rows)
+	}
+}

@@ -189,6 +189,7 @@ func scanInstallers(ctx context.Context, home string, protected func(string) boo
 	}
 
 	state := newInspection(ctx)
+	ctx = withBundleIndex(ctx, home)
 
 	for j := range tickets {
 		if ctx.Err() != nil {
@@ -313,6 +314,7 @@ func (d *Disk) TrashInstallers(ctx context.Context, ids []string) (ProjectResult
 	}
 	out.Moved = []string{}
 	out.Skipped = []string{}
+	ctx = withBundleIndex(ctx, d.home)
 	for _, ticket := range chosen {
 		p := ticket.item.Path
 		cleanP := filepath.Clean(p)

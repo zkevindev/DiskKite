@@ -13,7 +13,7 @@ import (
 
 func TestIDECachesScanAndSafeTrash(t *testing.T) {
 	d := testDisk(t)
-	ctx := t.Context()
+	ctx := idleContext(t)
 	cacheBase, appSupportBase := ideBaseDirs(d.home, runtime.GOOS)
 
 	// 1. JetBrains old vs new versions

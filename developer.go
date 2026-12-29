@@ -53,6 +53,8 @@ func cacheRoots(home, platform string) []Item {
 }
 
 type DeveloperGroup struct {
+	Level       string                  `json:"level"`
+	Status      string                  `json:"status,omitempty"`
 	GitSkipped  int                     `json:"gitSkipped,omitempty"`
 	BusyCount   int                     `json:"busyCount,omitempty"`
 	RecentBytes int64                   `json:"recentBytes"`
@@ -103,6 +105,16 @@ func (d *Disk) scanDeveloper(ctx context.Context, kind string, days int, accept 
 			continue
 		}
 		group := DeveloperGroup{Kind: item.Kind, Name: item.Name, Impact: item.Impact, Eligible: map[int]*RecoveryTotals{}}
+		group.Level = developerGrade(item.Kind)
+		group.Status = reviewStatus
+		if group.Level == recommended {
+			group.Status = readyStatus
+		}
+		if state.apps == nil || state.apps() == nil || busyErr != nil || busy == nil {
+			group.Level, group.Status = keep, unknownStatus
+		} else if state.apps().active(item.Kind) {
+			group.Level, group.Status = keep, quitStatus
+		}
 		for _, age := range cacheAges {
 			group.Eligible[age] = &RecoveryTotals{}
 		}
@@ -139,6 +151,9 @@ func (d *Disk) scanDeveloper(ctx context.Context, kind string, days int, accept 
 					group.BusyCount++
 					return
 				}
+				if group.Level == keep {
+					return
+				}
 				if state.protected != nil && state.protected(path) {
 					return
 				}
@@ -165,6 +180,11 @@ func (d *Disk) scanDeveloper(ctx context.Context, kind string, days int, accept 
 				return DeveloperReport{}, err
 			}
 			group.Warnings += tree.Warnings
+		}
+		if group.Level != keep && group.Eligible[7].Count == 0 && accept == nil {
+			group.Level, group.Status = keep, ""
+		} else if group.Level == recommended && group.Warnings > 0 {
+			group.Level, group.Status = review, reviewStatus
 		}
 		result.Warnings += group.Warnings
 		result.Groups = append(result.Groups, group)

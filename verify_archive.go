@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -71,9 +72,16 @@ func digestFile(ctx context.Context, path string) (string, error) {
 	return sum, nil
 }
 
+// A verified duplicate can still be the user's preferred original copy.
+var personalName = regexp.MustCompile(`(?i)简历|证件|身份证|护照|合同|发票|证明|病历|银行|工资|照片|相册|备份|资料|教材|课程|学习|教程|书籍|电子书|笔记|私钥|密码|resume|résumé|passport|invoice|contract|tax[ _.-]?return|medical|backup|private[ _.-]?key|password|(^|[ /_.-])cv([ /_.-]|$)|\.(pdf|docx?|xlsx?|pptx?|pages|numbers|key|epub|mobi|heic|png|jpe?g|dng|kdbx|p12|pem|wallet|sqlite|eml)$`)
+
+func verifyArchive(ctx context.Context, path, dir string) (int, bool, error) {
+	return compareArchive(ctx, path, dir, nil)
+}
+
 // Compare a multiset of regular file contents without extracting anything.
 // Names can have different encodings. Multiplicity, sizes and SHA-256 must match.
-func verifyArchive(ctx context.Context, path, dir string) (int, bool, error) {
+func compareArchive(ctx context.Context, path, dir string, personal *bool) (int, bool, error) {
 	_, suffix, ok := archiveStem(filepath.Base(path))
 	if !ok || scan.CheckPath(path) != nil || scan.CheckPath(dir) != nil {
 		return 0, false, unverified
@@ -101,6 +109,9 @@ func verifyArchive(ctx context.Context, path, dir string) (int, bool, error) {
 		}
 		if size < 0 || size > maxVerifyBytes-total {
 			return unverified
+		}
+		if personal != nil && personalName.MatchString(name) {
+			*personal = true
 		}
 		hash, err := fingerprint(ctx, r, size)
 		if err != nil {
@@ -196,6 +207,9 @@ func verifyArchive(ctx context.Context, path, dir string) (int, bool, error) {
 		if e != nil || !info.Mode().IsRegular() {
 			return unverified
 		}
+		if personal != nil && personalName.MatchString(d.Name()) {
+			*personal = true
+		}
 		if !sizes[info.Size()] {
 			return nil
 		}
@@ -221,8 +235,14 @@ func archiveGrade(ctx context.Context, t *archiveTicket) string {
 	if !i.Eligible || i.Kind != "archive" {
 		return keep
 	}
-	count, same, err := verifyArchive(ctx, i.Path, t.folder)
+	personal := personalName.MatchString(filepath.Base(i.Path)) || filepath.Base(filepath.Dir(i.Path)) == "Documents"
+	count, same, err := compareArchive(ctx, i.Path, t.folder, &personal)
 	if err != nil {
+		if t.verified {
+			i.Eligible = false
+			i.Reason = "已核实的解压内容无法再次确认"
+			return keep
+		}
 		i.Reason = "仅匹配同名目录 · 内容未完整核实"
 		return review
 	}
@@ -230,6 +250,11 @@ func archiveGrade(ctx context.Context, t *archiveTicket) string {
 		i.Eligible = false
 		i.Reason = "解压目录缺少内容或文件已变化"
 		return keep
+	}
+	t.verified = true
+	if personal {
+		i.Reason = "疑似个人资料或文档，内容虽匹配，仍请确认是否保留原始压缩包"
+		return review
 	}
 	i.Reason = fmt.Sprintf("%d 个普通文件内容均匹配 SHA-256 · 目录结构与元数据未比较", count)
 	return recommended

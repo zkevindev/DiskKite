@@ -48,7 +48,7 @@ func writeOllamaManifest(t *testing.T, root, rel, cfg string, layers ...string) 
 
 func TestAIModelsScanAndSafeTrash(t *testing.T) {
 	d := testDisk(t)
-	ctx := t.Context()
+	ctx := idleContext(t)
 
 	// 1. Ollama: two tags sharing one blob, one exclusive blob each, plus one orphan blob.
 	ollama := filepath.Join(d.home, ".ollama", "models")
@@ -137,7 +137,7 @@ func TestAIModelsScanAndSafeTrash(t *testing.T) {
 
 func TestLocalAIAgentsScanAndSafety(t *testing.T) {
 	d := testDisk(t)
-	ctx := t.Context()
+	ctx := idleContext(t)
 
 	// Codex cache (eligible) vs worktrees/sessions (read-only protected)
 	codexTmp := filepath.Join(d.home, ".codex", ".tmp")
@@ -226,7 +226,7 @@ func TestAIModelsMLXAndMCPCaches(t *testing.T) {
 		}
 	}
 	d := &Disk{home: home}
-	r, err := d.AIModels(t.Context())
+	r, err := d.AIModels(idleContext(t))
 	if err != nil {
 		t.Fatal(err)
 	}

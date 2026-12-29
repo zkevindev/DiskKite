@@ -178,6 +178,9 @@ func (e ideEvidence) grade(i *IDECacheItem) string {
 		i.Reason = "工作区状态可能包含恢复数据，已保护"
 		return keep
 	}
+	if ideCost(i) != "" && oldCache(i.ModifiedAt) {
+		return recommended
+	}
 	return review
 }
 

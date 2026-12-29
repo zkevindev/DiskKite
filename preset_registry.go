@@ -168,7 +168,7 @@ func presetModuleSpecs() []presetModuleSpec {
 				for _, it := range r.Items {
 					if it.Eligible && it.ID != "" {
 						items = append(items, presetScannedItem{
-							level: it.Level, reason: it.Reason, innerID: it.ID, name: it.Name, subtitle: it.Category,
+							level: it.Level, reason: cacheDetail(it.CacheAdvice, it.Reason), innerID: it.ID, name: it.Name, subtitle: it.Category,
 							path: it.Path, bytes: it.Bytes, modifiedAt: it.ModifiedAt,
 						})
 					}
@@ -277,7 +277,7 @@ func presetModuleSpecs() []presetModuleSpec {
 							bytes = it.Bytes
 						}
 						items = append(items, presetScannedItem{
-							level: it.Level, reason: it.Reason, innerID: it.ID, name: it.Name, subtitle: it.Provider,
+							level: it.Level, reason: cacheDetail(it.CacheAdvice, it.Reason), innerID: it.ID, name: it.Name, subtitle: it.Provider,
 							path: it.Path, bytes: bytes, modifiedAt: it.ModifiedAt,
 						})
 					}
@@ -322,7 +322,7 @@ func presetModuleSpecs() []presetModuleSpec {
 				for _, it := range r.Items {
 					if it.Eligible && it.Action == "trash" && it.ID != "" {
 						items = append(items, presetScannedItem{
-							level: it.Level, reason: it.Reason, innerID: it.ID, name: it.Name, subtitle: it.App,
+							level: it.Level, reason: cacheDetail(it.CacheAdvice, it.Reason), innerID: it.ID, name: it.Name, subtitle: it.App,
 							path: it.Path, bytes: it.Bytes, modifiedAt: it.ModifiedAt,
 						})
 					}

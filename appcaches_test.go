@@ -30,7 +30,7 @@ func TestAppCachesScanAndTrash(t *testing.T) {
 		return os.RemoveAll(p)
 	}
 
-	report, err := d.AppCaches(context.Background())
+	report, err := d.AppCaches(idleContext(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestAppCachesScanAndTrash(t *testing.T) {
 	if targetID == "" {
 		t.Fatalf("slack cache missing from report: %+v", report.Items)
 	}
-	res, err := d.TrashAppCaches(context.Background(), []string{targetID})
+	res, err := d.TrashAppCaches(idleContext(t), []string{targetID})
 	if err != nil {
 		t.Fatal(err)
 	}

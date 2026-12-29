@@ -208,8 +208,17 @@ func (d *Disk) scanNativeFiles(ctx context.Context, page int, relative string, o
 		if r.Count > len(r.Items) {
 			note = fmt.Sprintf(nt("共 %d 项，显示占用最大的 %d 项。"), r.Count, len(r.Items))
 		}
+		impacts := map[string]string{}
+		if page == cachePage {
+			for _, item := range d.safeCaches() {
+				impacts[item.Name] = item.Impact
+			}
+		}
 		for _, i := range r.Items {
 			detail := nt("最近修改 · ") + stamp(i.ModifiedAt)
+			if cost := impacts[i.Kind]; cost != "" {
+				detail = nt(cost) + " · " + detail
+			}
 			if page == recoveryPage {
 				detail = nt("移入时间 · ") + stamp(i.StoredAt)
 			}

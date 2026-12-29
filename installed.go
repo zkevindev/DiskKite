@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/zkevindev/DiskKite/internal/scan"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,26 +11,90 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
+
+	"github.com/zkevindev/DiskKite/internal/scan"
 )
 
-type installedApp struct{ name, version string }
+type installedApp struct{ name, version, bundleID, display, shortName string }
+type bundleIndexKey struct{}
+
+// The list is local to one scan. A cleanup must create a fresh index after confirmation.
+func withBundleIndex(ctx context.Context, home string) context.Context {
+	return context.WithValue(ctx, bundleIndexKey{}, sync.OnceValue(func() []installedApp { return installedBundles(ctx, home) }))
+}
+func installedBundles(ctx context.Context, home string) []installedApp {
+	if runtime.GOOS != "darwin" {
+		return nil
+	}
+	var apps []installedApp
+	for _, root := range []string{"/Applications", filepath.Join(home, "Applications")} {
+		entries, err := os.ReadDir(root)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return nil
+		}
+		for _, entry := range entries {
+			if ctx.Err() != nil {
+				return nil
+			}
+			if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") || !strings.HasSuffix(entry.Name(), ".app") {
+				continue
+			}
+			path := filepath.Join(root, entry.Name(), "Contents/Info.plist")
+			if scan.CheckPath(path) != nil {
+				continue
+			}
+			st, e := os.Stat(path)
+			if e != nil || !st.Mode().IsRegular() || st.Size() > 4<<20 {
+				continue
+			}
+			app := installedApp{name: strings.TrimSuffix(entry.Name(), ".app")}
+			var meta struct{ CFBundleIdentifier, CFBundleDisplayName, CFBundleName, CFBundleShortVersionString string }
+			raw, err := exec.CommandContext(ctx, "/usr/bin/plutil", "-convert", "json", "-o", "-", path).Output()
+			if err == nil && json.Unmarshal(raw, &meta) == nil {
+				app.version = cleanMetadata(meta.CFBundleShortVersionString)
+				app.bundleID = cleanMetadata(meta.CFBundleIdentifier)
+				app.display = cleanMetadata(meta.CFBundleDisplayName)
+				app.shortName = cleanMetadata(meta.CFBundleName)
+			}
+			apps = append(apps, app)
+		}
+	}
+	return apps
+}
+func cleanMetadata(value string) string {
+	value = strings.TrimSpace(value)
+	if len(value) > 160 || strings.ContainsAny(value, "\r\n\t/") {
+		return ""
+	}
+	return value
+}
 
 var versionToken = regexp.MustCompile(`(?i)(?:^|[-_. ])v?([0-9]+(?:\.[0-9]+){1,4})(?:$|[-_ (])`)
-var platformSuffix = regexp.MustCompile(`(?i)([-_. ](?:macos|mac|darwin|osx|universal|arm64|amd64|x64|intel|aarch64|apple|beta|setup|installer))+$`)
+var platformSuffix = regexp.MustCompile(`(?i)([-_. ](?:macos|mac|darwin|osx|universal|arm64|amd64|x64|intel|aarch64|apple|setup|installer))+$`)
 var punctuation = regexp.MustCompile(`[._ ()-]+`)
 
 func appKey(name string) string {
 	name = strings.TrimSuffix(name, ".app")
-	name = strings.TrimSuffix(name, " (Beta)")
 	return strings.ToLower(punctuation.ReplaceAllString(name, ""))
 }
 func bundleMatch(ctx context.Context, home, name string) (installedApp, string) {
-	if runtime.GOOS != "darwin" {
-		return installedApp{}, ""
+	get, _ := ctx.Value(bundleIndexKey{}).(func() []installedApp)
+	if get == nil {
+		get = func() []installedApp { return installedBundles(ctx, home) }
 	}
+	return matchInstaller(name, get())
+}
+func matchInstaller(name string, apps []installedApp) (installedApp, string) {
 	name = strings.TrimSuffix(name, filepath.Ext(name))
 	var v string
 	if pos := versionToken.FindStringSubmatchIndex(name); pos != nil {
+		if suffix := name[pos[3]:]; suffix != "" && platformSuffix.ReplaceAllString(suffix, "") != "" {
+			return installedApp{}, ""
+		}
 		v = name[pos[2]:pos[3]]
 		name = name[:pos[0]]
 	}
@@ -45,29 +108,20 @@ func bundleMatch(ctx context.Context, home, name string) (installedApp, string) 
 		return installedApp{}, v
 	}
 	var match installedApp
-	for _, root := range []string{"/Applications", filepath.Join(home, "Applications")} {
-		dirs, _ := os.ReadDir(root)
-		for _, d := range dirs {
-			if !d.IsDir() || !strings.HasSuffix(d.Name(), ".app") || (appKey(d.Name()) != key && appKey(d.Name()) != alt) || strings.HasPrefix(d.Name(), ".") {
-				continue
+	for _, app := range apps {
+		matches := strings.EqualFold(stem, app.bundleID)
+		for _, label := range []string{app.name, app.display, app.shortName} {
+			if k := appKey(label); k == key || k == alt {
+				matches = true
 			}
-			plist := filepath.Join(root, d.Name(), "Contents/Info.plist")
-			if scan.CheckPath(plist) != nil {
-				continue
-			}
-			st, e := os.Stat(plist)
-			if e != nil || !st.Mode().IsRegular() || st.Size() > 4<<20 {
-				continue
-			}
-			raw, e := exec.CommandContext(ctx, "/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", plist).Output()
-			if e != nil || len(raw) > 128 || strings.TrimSpace(string(raw)) == "" {
-				continue
-			}
-			if match.name != "" {
-				return installedApp{}, v
-			}
-			match = installedApp{strings.TrimSuffix(d.Name(), ".app"), strings.TrimSpace(string(raw))}
 		}
+		if !matches {
+			continue
+		}
+		if match.name != "" {
+			return installedApp{}, v
+		}
+		match = app
 	}
 	return match, v
 }
@@ -108,16 +162,24 @@ func installerGrade(ctx context.Context, home string, i *InstallerItem) string {
 		i.Reason = "未匹配到唯一应用，请核对安装需求"
 		return review
 	}
-	status := fmt.Sprintf("按名称匹配到 %s %s", app.name, app.version)
+	status := fmt.Sprintf("匹配到 %s %s", app.name, app.version)
+	if app.bundleID != "" {
+		status += " (" + app.bundleID + ")"
+	}
+	if app.version == "" {
+		i.Reason = status + " · 已安装版本未知"
+		return review
+	}
 	if v != "" {
 		cmp, ok := numericCompare(app.version, v)
 		if !ok || cmp < 0 {
 			i.Reason = status + " · 安装包可能更新"
 			return review
 		}
-		i.Reason = status + " · 安装包 " + v
+		i.Reason = status + " · 安装包 " + v + " · " + updateCost
 	} else {
 		i.Reason = status + " · 包版本未知，确认无需离线重装"
+		return review
 	}
 	return recommended
 }

@@ -35,6 +35,7 @@ type ideCacheTicket struct {
 }
 
 type IDECacheItem struct {
+	CacheAdvice
 	Level      string `json:"level"`
 	ID         string `json:"id,omitempty"`
 	Category   string `json:"category"`
@@ -399,7 +400,10 @@ func scanIDECaches(ctx context.Context, home string, protected func(string) bool
 		}
 		i := &tickets[j].item
 		grade := evidence.grade(i)
-		i.Level = state.assess(i.Path, &i.Eligible, &i.Reason, grade)
+		if i.Eligible {
+			i.Impact = ideCost(i)
+		}
+		i.Level = state.assessCache(i.Category, i.Path, &i.Eligible, &i.Reason, grade, &i.CacheAdvice)
 	}
 	if ctx.Err() != nil {
 		return IDECacheReport{}, nil, ctx.Err()
@@ -515,7 +519,12 @@ func (d *Disk) TrashIDECaches(ctx context.Context, ids []string) (ProjectResult,
 	out.Moved = []string{}
 	out.Skipped = []string{}
 	evidence := currentIDE(ctx, d.home)
+	apps := processSnapshot(ctx)
 	for _, ticket := range chosen {
+		if apps == nil || apps.active(ticket.item.Category) {
+			out.Skipped = append(out.Skipped, ticket.item.Path)
+			continue
+		}
 		p := ticket.item.Path
 		grade := evidence.grade(&ticket.item)
 		if !ticket.item.Eligible || ticket.item.Level == recommended && grade != recommended {

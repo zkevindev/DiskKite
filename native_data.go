@@ -7,6 +7,16 @@ import (
 	"strings"
 )
 
+func cacheDetail(a CacheAdvice, reason string) string {
+	var parts []string
+	for _, v := range []string{a.label(), a.Impact, reason} {
+		if v != "" {
+			parts = append(parts, nt(v))
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
 type checkupDetails struct {
 	developer DeveloperReport
 	images    ContainerReport
@@ -65,10 +75,18 @@ func (d *checkupDetails) categoryRows(category, level, query string, cloud bool)
 			var n int64
 			if old := i.Eligible[7]; old != nil && old.Bytes > 0 {
 				n = old.Bytes
-				add(review, i.Name, fmt.Sprintf(nt("%d 个至少 7 天未修改的候选文件 · %s"), old.Count, i.Impact), "", n, "")
+				grade := i.Level
+				if grade == "" {
+					grade = review
+				}
+				add(grade, i.Name, cacheDetail(CacheAdvice{Status: i.Status, Impact: i.Impact}, fmt.Sprintf(nt("%d 个至少 7 天未修改的候选文件"), old.Count)), "", n, "")
 			}
 			if i.Recognized.Bytes > n {
-				add(keep, i.Name, nt("近期更新、占用中或不可操作的文件"), "", i.Recognized.Bytes-n, "")
+				why := nt("近期更新、占用中或不可操作的文件")
+				if i.Level == keep {
+					why = cacheDetail(CacheAdvice{Status: i.Status, Impact: i.Impact}, why)
+				}
+				add(keep, i.Name, why, "", i.Recognized.Bytes-n, "")
 			}
 		}
 	case "docker":
@@ -83,7 +101,7 @@ func (d *checkupDetails) categoryRows(category, level, query string, cloud bool)
 		for _, i := range d.agents.Items {
 			modified = i.ModifiedAt
 			group = i.Kind
-			add(i.Level, i.Provider+" · "+i.Name, i.Reason, i.Path, i.ExclusiveBytes, i.ID)
+			add(i.Level, i.Provider+" · "+i.Name, cacheDetail(i.CacheAdvice, i.Reason), i.Path, i.ExclusiveBytes, i.ID)
 		}
 	case "xcode":
 		for _, i := range d.xcode.Items {
@@ -98,7 +116,7 @@ func (d *checkupDetails) categoryRows(category, level, query string, cloud bool)
 	case "idecaches":
 		for _, i := range d.ide.Items {
 			modified = i.ModifiedAt
-			add(i.Level, i.Name, i.Reason, i.Path, i.Bytes, i.ID)
+			add(i.Level, i.Name, cacheDetail(i.CacheAdvice, i.Reason), i.Path, i.Bytes, i.ID)
 		}
 	case "toolchains":
 		for _, i := range d.tools.Items {
@@ -112,7 +130,7 @@ func (d *checkupDetails) categoryRows(category, level, query string, cloud bool)
 			if (!cloud && i.Action != "trash") || (cloud && i.Action != "evict") {
 				i.ID = ""
 			}
-			add(i.Level, i.App+" · "+i.Name, i.Reason, i.Path, i.Bytes, i.ID)
+			add(i.Level, i.App+" · "+i.Name, cacheDetail(i.CacheAdvice, i.Reason), i.Path, i.Bytes, i.ID)
 		}
 	case "installers":
 		for _, i := range d.packages.Items {

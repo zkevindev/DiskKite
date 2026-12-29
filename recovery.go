@@ -38,6 +38,7 @@ type recoveryRecord struct {
 }
 
 type cacheTicket struct {
+	owner  string
 	days   int
 	source string
 	record recoveryRecord
@@ -145,7 +146,7 @@ func (d *Disk) candidate(item Item, path string, now time.Time, days int, parent
 	if err != nil || !filepath.IsLocal(rel) {
 		return cacheTicket{}, staleFiles
 	}
-	return cacheTicket{days: days, source: "store", record: recoveryRecord{Relative: rel, File: file, Parent: parent}, row: FileRow{Path: path, Kind: item.Name, ModifiedAt: file.Modified / 1e6, Bytes: file.Allocated}}, nil
+	return cacheTicket{owner: item.Kind, days: days, source: "store", record: recoveryRecord{Relative: rel, File: file, Parent: parent}, row: FileRow{Path: path, Kind: item.Name, ModifiedAt: file.Modified / 1e6, Bytes: file.Allocated}}, nil
 }
 
 // A view has its own expiring set of tickets. Neither filenames supplied by
@@ -359,6 +360,14 @@ func (d *Disk) applyBatch(ctx context.Context, action string, files []cacheTicke
 		return result, errors.New("另一项操作正在进行")
 	}
 	defer d.moving.Store(false)
+	if action == "store" {
+		apps := processSnapshot(ctx)
+		for _, file := range files {
+			if apps == nil || apps.active(file.owner) {
+				return result, errors.New("工具正在运行或无法确认状态，请结束相关任务后重新扫描")
+			}
+		}
+	}
 	batch := ""
 	batches := map[string]bool{}
 	if action == "store" || action == "duplicate" || action == "large" {

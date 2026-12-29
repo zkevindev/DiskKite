@@ -86,6 +86,10 @@ In short windows, the sidebar ring shows the percentage of free space next to th
 
 Use **⌘K** to jump to a tool, **⌘,** for preferences and **⌘R** to rescan. Use Ctrl on Windows and Linux. On macOS, hover over a supported file and press Space for Quick Look.
 
+### In development for v1.32.0
+
+Open a Checkup category to see which caches can be rebuilt and which need another download. Quit active apps and rescan before cleaning their caches. Archives that appear to contain personal documents still require review even when the extracted files match. On macOS, DiskKite checks installer filenames against installed app names, bundle IDs and versions.
+
 ### Native app changes in v1.31.0
 
 - **Scan details** separate Git safeguards from permission errors, scan limits and read failures. Growth comparisons still work for unaffected categories.
