@@ -226,7 +226,7 @@ func (d *Disk) RevealLocalData() error {
 }
 
 func (d *Disk) ClearSpaceHistory(ctx context.Context) (bool, error) {
-	parent := mygo.CallerWindow(ctx)
+	parent := confirmationWindow(ctx)
 	if parent == nil {
 		return false, errors.New("请通过应用窗口确认")
 	}

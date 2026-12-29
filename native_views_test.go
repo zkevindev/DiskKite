@@ -92,7 +92,23 @@ func TestNativePagePreviews(t *testing.T) {
 	save("empty", spacePage, 840, 580)
 	a.disk.choice.path = "/Projects"
 	a.entries = []nativeRow{{title: "Demo", size: 123 << 20, folder: true, detail: "最近修改 · 2026-04-02 15:04"}, {title: "Photo.jpg", size: 15 << 20, detail: "最近修改 · 2026-04-02 15:04"}}
+	a.loaded = true
+	a.source = sourceChoice{path: "/Projects", mode: chosenMode}
+	a.extra.analysis = Breakdown{Items: []Directory{}, Bytes: 138 << 20, ReadOnly: true}
+	a.largeType = -1
 	save("files", spacePage, 840, 580)
+	a.spaceMap = true
+	for i, title := range []string{"Library", "Media", "node_modules", "Downloads", "Photos", "Development", "Temp", "Notes"} {
+		a.entries = append(a.entries, nativeRow{title: title, size: int64(8-i) * 42 << 20, folder: true, detail: "2026-04-02 15:04"})
+	}
+	a.extra.analysis.Bytes = 1650 << 20
+	a.extra.analysis.FileTypes = []FileType{{Kind: "video", Bytes: 740 << 20, Count: 8}, {Kind: "images", Bytes: 490 << 20, Count: 256}, {Kind: "code", Bytes: 420 << 20, Count: 84}}
+	save("map", spacePage, 1060, 720)
+	a.spaceMap = false
+	a.fileTypes = true
+	save("types", spacePage, 1060, 720)
+	a.fileTypes = false
+	a.source = sourceChoice{}
 	a.disk.worktrees.root.path = "/Projects"
 	a.entries = []nativeRow{{title: "demo · feature", size: 16 << 20, path: "/Projects/demo-feature", detail: "未发现未提交的更改", id: "demo"}, {title: "demo · main", size: 18 << 20, path: "/Projects/demo", detail: "主工作树受保护"}}
 	save("trees", worktreePage, 840, 580)
@@ -102,4 +118,33 @@ func TestNativePagePreviews(t *testing.T) {
 	a.entries = []nativeRow{{title: "Demo.zip", path: "/Projects/Demo.zip", size: 50 << 20, detail: "第 1 组 · 2 份 · 保留文件"}, {title: "Demo-2.zip", path: "/Projects/Demo-2.zip", size: 50 << 20, id: "copy", keeper: "keep", detail: "第 1 组 · 2 份 · 保留 /Projects/Demo.zip"}}
 	a.selected = map[string]bool{"copy": true}
 	save("copies", duplicatePage, 840, 580)
+	a.syncConfig(defaultSettings())
+	defer a.syncConfig(defaultSettings())
+	a.entries = nil
+	a.selected = nil
+	a.extra.presets = builtInPresets()
+	save("presets", presetPage, 1060, 720)
+	a.extra.sources = []Location{{Name: "Mail", Path: "/Applications/Mail.app"}, {Name: "Xcode", Path: "/Applications/Xcode.app"}}
+	a.source = sourceChoice{mode: applicationMode}
+	save("catalog", spacePage, 840, 580)
+	a.extra.points = []SpacePoint{{At: 1, Total: 512 << 30, Available: 123 << 30}, {At: 86400001, Total: 512 << 30, Available: 140 << 30}}
+	a.historyTab = 1
+	save("history", historyPage, 840, 580)
+	save("settings", settingsPage, 1060, 720)
+	a.settingsTab = 1
+	save("rules", settingsPage, 840, 580)
+	a.settingsTab = 0
+	cfg := defaultSettings()
+	cfg.Language = "en"
+	cfg.Unit = "decimal"
+	a.syncConfig(cfg)
+	save("settings-en", settingsPage, 840, 580)
+	a.report.ScannedAt = 1
+	a.report.ReviewBytes = 140 << 30
+	a.report.ActionableBytes = a.report.ReviewBytes
+	a.report.Categories = []CheckupCategory{{Key: "aimodels", Title: "AI 模型与本地 Agent", GradeTotals: GradeTotals{ReviewBytes: 140 << 30}, TotalBytes: 140 << 30}}
+	save("home-en", checkupPage, 840, 580)
+	a.entries = []nativeRow{{id: "restore", path: "/Projects/Demo.zip", title: "Demo.zip", size: 10 << 20}}
+	a.selected = map[string]bool{"restore": true}
+	save("bin-en", recoveryPage, 840, 580)
 }

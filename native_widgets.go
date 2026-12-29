@@ -48,7 +48,7 @@ func (a *nativeDashboard) search(c *ui.Context, placeholder string) {
 		a.expanded = nil
 	}
 	if a.query != "" {
-		ui.Button(c, "清空").OnClick(func() { a.query = ""; clear(a.selected); a.limit = 60; a.expanded = nil })
+		ui.Button(c, nt("清空")).OnClick(func() { a.query = ""; clear(a.selected); a.limit = 60; a.expanded = nil })
 	}
 }
 func (a *nativeDashboard) empty(c *ui.Context, icon, title, detail string) {
@@ -56,7 +56,7 @@ func (a *nativeDashboard) empty(c *ui.Context, icon, title, detail string) {
 	ui.Column(c).Grow(1).Center().Gap(10).Children(func() {
 		if a.cancel != nil {
 			ui.Spinner(c)
-			ui.Text(c, "正在读取…").TextColor(hint(t))
+			ui.Text(c, nt("正在读取…")).TextColor(hint(t))
 			return
 		}
 		tileIcon(c, icon, accentBlue(t))
@@ -66,7 +66,7 @@ func (a *nativeDashboard) empty(c *ui.Context, icon, title, detail string) {
 }
 func (a *nativeDashboard) showMore(c *ui.Context, n int) {
 	if n > a.limit {
-		ui.Button(c, "显示更多").OnClick(func() { a.limit += 60 })
+		ui.Button(c, nt("显示更多")).OnClick(func() { a.limit += 60 })
 	}
 }
 func (a *nativeDashboard) shortPath(path string) string {
@@ -84,30 +84,63 @@ func (a *nativeDashboard) rowList(c *ui.Context, rows []nativeRow, placeholder s
 	}
 	ui.Row(c).AlignItems(ui.Center).Gap(12).Children(func() {
 		glyph(c, "search", 16, hint(t))
+		if w, _ := c.Size(); w < 970 {
+			placeholder = nt("搜索")
+		}
 		a.search(c, placeholder)
-		ui.Textf(c, "%d 项  ·  %s", len(rows), formatPrettyBytes(total)).TextColor(hint(t)).FontSize(12)
+		sortLabels := []string{nt("默认排序"), nt("按大小"), nt("最近修改"), nt("按名称")}
+		selected := sortLabels[a.sortBy]
+		if ui.Select(c, &selected, sortLabels).Width(100).Changed() {
+			for i, label := range sortLabels {
+				if label == selected {
+					a.sortBy = i
+					clear(a.selected)
+					a.limit = 60
+				}
+			}
+		}
+		if a.action() != "" && a.action() != "safe" {
+			if ui.Checkbox(c, &a.onlyEligible, nt("仅可选")).Changed() {
+				clear(a.selected)
+				a.limit = 60
+			}
+			if a.action() != "uninstall" && a.action() != "tools" && a.cancel == nil {
+				ui.Button(c, nt("全选本页")).OnClick(func() {
+					a.selected = map[string]bool{}
+					for _, item := range rows[:min(a.limit, len(rows))] {
+						if item.id != "" {
+							a.selected[item.id] = true
+						}
+					}
+				})
+			}
+		}
+		ui.Textf(c, nt("%d 项  ·  %s"), len(rows), nativeSize(total)).TextColor(hint(t)).FontSize(12)
 	})
 	if len(rows) == 0 {
-		title, detail := "暂无匹配项", "可切换分类或清空搜索条件"
-		if a.query == "" && a.page == recoveryPage {
-			title, detail = "回收区是空的", "暂存的文件会显示在这里，方便核对和恢复"
+		title, detail := nt("暂无匹配项"), nt("可切换分类或清空搜索条件")
+		if a.query == "" && a.page == recoveryPage && len(a.entries) == 0 {
+			title, detail = nt("回收区是空的"), nt("暂存的文件会显示在这里，方便核对和恢复")
 		} else if a.query == "" && a.page != checkupPage {
-			title, detail = "没有找到符合条件的项目", "可稍后重新扫描"
+			title, detail = nt("没有找到符合条件的项目"), nt("可稍后重新扫描")
 		}
 		a.empty(c, "folder", title, detail)
 		return
 	}
-	ui.Scroll(c.Key(fmt.Sprint(a.page, a.category, a.query, a.grade, a.relative))).Grow(1).Basis(0).MinHeight(0).Children(func() {
+	ui.Scroll(c.Key(fmt.Sprint(a.page, a.category, a.query, a.grade, a.relative, a.recoveryBatch, a.agedOnly, a.groupFilter, a.sortBy, a.onlyEligible))).Grow(1).Basis(0).MinHeight(0).Children(func() {
 		ui.Column(c).FillWidth().Children(func() {
 			for n, r := range rows[:min(len(rows), a.limit)] {
 				row := ui.Row(c.Key(n)).Gap(11).Padding(10, 9).AlignItems(ui.Center).Radius(8)
+				if row.Hovered() && a.disk != nil && a.disk.Platform() == "darwin" && r.path != "" && !c.FocusTakesText() && c.Shortcut(0, ui.KeySpace) {
+					a.alert(a.disk.QuickLook(r.path))
+				}
 				if a.selected[r.id] {
 					row.Background(accentBlue(t).Alpha(.08))
 				} else if row.Hovered() {
 					row.Background(panelColor(t))
 				}
 				row.Children(func() {
-					if a.page != spacePage && a.page != worktreePage {
+					if a.page != worktreePage {
 						if r.id != "" {
 							a.rowAction(c, r)
 						} else if a.category != "safe" {
@@ -131,16 +164,19 @@ func (a *nativeDashboard) rowList(c *ui.Context, rows []nativeRow, placeholder s
 					}
 					tileIcon(c, icon, color)
 					ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-						line(c, r.title, 14, ink(t), 620)
+						ui.Text(c, r.title).Label(nt("详情 ") + r.title).FontSize(14).TextColor(ink(t)).FontWeight(620).MaxLines(1).Ellipsis("…").Tooltip(r.title).OnClick(func() { a.focus = &r })
+						if why := a.conflicts[r.id]; why != "" {
+							ui.Text(c, why).TextColor(t.Warning).FontSize(12)
+						}
 						if r.detail != "" {
 							ui.Text(c, r.detail).FontSize(12).TextColor(hint(t)).MaxLines(2).Ellipsis("…").Tooltip(r.detail)
 						}
-						if r.path != "" && a.page != spacePage {
+						if r.path != "" && (a.page != spacePage || a.manifest != nil || a.reviewMode != "" || a.source.mode == applicationMode || a.largeType >= 0) {
 							ui.Text(c, a.shortPath(r.path)).MaxLines(1).Ellipsis("…").FontSize(11).TextColor(hint(t)).Tooltip(r.path)
 						}
 					})
 					ui.Column(c).Width(94).AlignItems(ui.End).Gap(6).Children(func() {
-						ui.Text(c, formatPrettyBytes(r.size)).FontSize(13).FontWeight(620).TextColor(ink(t))
+						ui.Text(c, nativeSize(r.size)).FontSize(13).FontWeight(620).TextColor(ink(t))
 						if largest > 0 {
 							ui.Row(c).Width(88).Height(4).Radius(2).Background(rule(t)).Children(func() { ui.Box(c).Width(88 * float32(r.size) / float32(largest)).Height(4).Radius(2).Background(color) })
 						}
@@ -152,12 +188,12 @@ func (a *nativeDashboard) rowList(c *ui.Context, rows []nativeRow, placeholder s
 								a.rowAction(c, r)
 							} else {
 								glyph(c, "lock", 14, hint(t))
-								ui.Text(c, "  已保护").FontSize(12).TextColor(hint(t))
+								ui.Text(c, nt("  已保护")).FontSize(12).TextColor(hint(t))
 							}
 						})
 					}
-					if a.page == spacePage {
-						ui.Row(c).Width(120).Gap(8).AlignItems(ui.Center).Children(func() { ui.Spacer(c); a.rowAction(c, r) })
+					if a.page == spacePage && a.manifest == nil && a.reviewMode == "" {
+						ui.Row(c).Width(124).Gap(8).AlignItems(ui.Center).Children(func() { ui.Spacer(c); a.spaceButtons(c, r) })
 					}
 				})
 				divider(c)

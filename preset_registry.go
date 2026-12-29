@@ -587,7 +587,7 @@ func (d *Disk) ReviewPreset(ctx context.Context, presetID string) (PresetReviewR
 }
 
 func confirmPresetClean(ctx context.Context, presetName string, items []PresetReviewItem) (bool, error) {
-	parent := mygo.CallerWindow(ctx)
+	parent := confirmationWindow(ctx)
 	if parent == nil {
 		return false, errors.New("请通过应用窗口确认")
 	}

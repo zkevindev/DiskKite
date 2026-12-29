@@ -60,16 +60,16 @@ func (a *nativeDashboard) listeners(c *ui.Context) {
 		}
 	}
 	ui.Row(c).Gap(10).Children(func() {
-		metric(c, "ports", "监听服务", len(groups), accentBlue(t))
-		metric(c, "cpu", "关联进程", len(owners), violet(t))
-		metric(c, "lock", "仅本机监听", local, teal(t))
+		metric(c, "ports", nt("监听服务"), len(groups), accentBlue(t))
+		metric(c, "cpu", nt("关联进程"), len(owners), violet(t))
+		metric(c, "lock", nt("仅本机监听"), local, teal(t))
 	})
 	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 		ui.Row(c).Background(sidebarColor(t)).Padding(3).Gap(2).Radius(9).Children(func() {
 			for _, p := range []string{"", "TCP", "UDP"} {
 				label := p
 				if p == "" {
-					label = "全部"
+					label = nt("全部")
 				}
 				tab := ui.Row(c.Key(label)).Padding(6, 10).Radius(7).Label(label)
 				color := hint(t)
@@ -84,7 +84,7 @@ func (a *nativeDashboard) listeners(c *ui.Context) {
 				})
 			}
 		})
-		a.search(c, "搜索进程、端口、地址或 PID")
+		a.search(c, nt("搜索进程、端口、地址或 PID"))
 	})
 	q := strings.ToLower(strings.TrimSpace(a.query))
 	matches := groups[:0]
@@ -93,13 +93,13 @@ func (a *nativeDashboard) listeners(c *ui.Context) {
 		if a.protocol != "" && a.protocol != p.Protocol {
 			continue
 		}
-		if q != "" && !strings.Contains(strings.ToLower(p.Process+" "+strconv.Itoa(p.PID)+" "+p.Path+" "+strings.Join(g.endpoints, " ")), q) {
+		if q != "" && !strings.Contains(strings.ToLower(p.Process+" "+strconv.Itoa(p.PID)+" "+p.Path+" "+p.Command+" "+p.CWD+" "+strings.Join(g.endpoints, " ")), q) {
 			continue
 		}
 		matches = append(matches, g)
 	}
 	if len(matches) == 0 {
-		a.empty(c, "ports", "暂无匹配的监听服务", "可切换协议或清空搜索条件")
+		a.empty(c, "ports", nt("暂无匹配的监听服务"), nt("可切换协议或清空搜索条件"))
 		return
 	}
 	w, _ := c.Size()
@@ -117,12 +117,12 @@ func (a *nativeDashboard) listeners(c *ui.Context) {
 				text.Width(width)
 			}
 		}
-		head("端口", 62)
-		head("进程 / PID", 0)
-		head("监听地址", addressWidth)
-		head("启动时间", 94)
-		head("已运行", 105)
-		head("详情", 34)
+		head(nt("端口"), 62)
+		head(nt("进程 / PID"), 0)
+		head(nt("监听地址"), addressWidth)
+		head(nt("启动时间"), 94)
+		head(nt("已运行"), 105)
+		head(nt("详情"), 34)
 	})
 	now := time.Now().UnixMilli()
 	c.After(time.Second)
@@ -162,14 +162,14 @@ func (a *nativeDashboard) listeners(c *ui.Context) {
 					ui.Column(c).Width(addressWidth).Gap(4).Children(func() {
 						addr := p.Address
 						if len(g.endpoints) > 1 {
-							addr = fmt.Sprintf("%d 个地址", len(g.endpoints))
+							addr = fmt.Sprintf(nt("%d 个地址"), len(g.endpoints))
 						}
 						line(c, addr, 12, ink(t), 520)
-						scope := "指定接口"
+						scope := nt("指定接口")
 						if g.local {
-							scope = "仅本机"
+							scope = nt("仅本机")
 						} else if p.Address == "0.0.0.0" || p.Address == "::" {
-							scope = "全部接口"
+							scope = nt("全部接口")
 						}
 						ui.Text(c, scope).FontSize(11).TextColor(hint(t))
 					})
@@ -180,7 +180,7 @@ func (a *nativeDashboard) listeners(c *ui.Context) {
 					ui.Text(c, elapsed).Width(105).FontSize(12).FontWeight(560).TextColor(ink(t)).MaxLines(1).Ellipsis("…").Tooltip(elapsed)
 					ui.Box(c).Width(34).Center().Children(func() {
 						if open {
-							ui.Text(c, "收起").FontSize(12).TextColor(accentBlue(t))
+							ui.Text(c, nt("收起")).FontSize(12).TextColor(accentBlue(t))
 						} else {
 							glyph(c, "right", 15, hint(t))
 						}
@@ -189,17 +189,29 @@ func (a *nativeDashboard) listeners(c *ui.Context) {
 				if open {
 					ui.Column(c).Gap(7).Padding(12).Radius(8).Background(panelColor(t)).Children(func() {
 						ui.Text(c, strings.Join(g.endpoints, "   ·   ")).FontSize(12).TextColor(ink(t))
+						if p.CWD != "" {
+							inline(c, func() {
+								ui.Button(c, nt("定位")).OnClick(func() { a.alert(a.disk.Reveal(p.CWD)) })
+								ui.Text(c, p.CWD).Grow(1).MinWidth(0).MaxLines(1).Ellipsis("…").FontSize(12).TextColor(hint(t)).Tooltip(p.CWD)
+							})
+						}
+						if p.Command != "" {
+							note(c, p.Command)
+						}
 						if p.Path != "" {
 							ui.Text(c, p.Path).FontSize(12).TextColor(hint(t)).Tooltip(p.Path)
 						}
 						ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+							if localPortURL(p.Protocol, p.Address, p.Port) != "" {
+								ui.Button(c, nt("浏览器打开")).OnClick(func() { a.alert(a.disk.OpenLocalPort(p.Port, p.Address)) })
+							}
 							if p.ID == "" || p.Protected {
 								glyph(c, "lock", 13, hint(t))
-								ui.Text(c, "受保护或无法确认归属，仅供查看").TextColor(hint(t)).FontSize(12)
+								ui.Text(c, nt("受保护或无法确认归属，仅供查看")).TextColor(hint(t)).FontSize(12)
 							} else {
-								ui.Text(c, "结束进程会关闭该进程的全部监听端口").FontSize(12).TextColor(hint(t))
+								ui.Text(c, nt("结束进程会关闭该进程的全部监听端口")).FontSize(12).TextColor(hint(t))
 								ui.Spacer(c)
-								ui.Button(c, "结束进程…").OnClick(func() { a.perform("end", []string{p.ID}) })
+								ui.Button(c, nt("结束进程…")).OnClick(func() { a.perform("end", []string{p.ID}) })
 							}
 						})
 					})
@@ -211,6 +223,6 @@ func (a *nativeDashboard) listeners(c *ui.Context) {
 	})
 	ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
 		glyph(c, "info", 14, hint(t))
-		ui.Textf(c, "显示 %d 项   ·   点击任意一行查看完整地址、路径与进程操作", len(matches)).FontSize(12).TextColor(hint(t))
+		ui.Textf(c, nt("显示 %d 项   ·   点击任意一行查看完整地址、路径与进程操作"), len(matches)).FontSize(12).TextColor(hint(t))
 	})
 }

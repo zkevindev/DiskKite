@@ -6,7 +6,7 @@
 
 ## 开发环境
 
-项目使用 Go 和 [MyGo](https://github.com/egoist/mygo)，原生开发分支使用 MyGo 的 `ui.View` 构建窗口。请使用 Go 1.27.3 或更高版本。版本下限见 [go.mod](../go.mod) 和 [MyGo v0.9.2 的 go.mod](https://github.com/egoist/mygo/blob/v0.9.2/go.mod#L3)。
+项目使用 Go 和 [MyGo](https://github.com/egoist/mygo)，`main` 默认使用 MyGo 的 `ui.View` 构建窗口。请使用 Go 1.27.3 或更高版本。版本下限见 [go.mod](../go.mod) 和 [MyGo v0.9.2 的 go.mod](https://github.com/egoist/mygo/blob/v0.9.2/go.mod#L3)。
 
 在仓库根目录运行 `go version`，可以看到实际使用的工具链。启用 [Go 自动工具链选择](https://go.dev/doc/toolchain) 时，较旧的 Go 可按需下载兼容版本。首次构建可能需要联网下载依赖。
 
@@ -21,6 +21,7 @@
 ```sh
 go version
 go vet ./...
+go vet -tags classic ./...
 go test -count=1 ./...
 go build .
 ```
@@ -31,7 +32,7 @@ go build .
 node --check web/app.js
 node --check web/files.js
 node --check web/space.js
-node --test web/space.test.cjs web/files.test.cjs web/growth.test.cjs web/ports.test.cjs web/insights.test.cjs
+node --test web/*.test.cjs
 node --check web/growth.js
 node --check web/i18n.js
 node --check web/ports.js
@@ -50,7 +51,7 @@ open build/DiskKite.app
 
 | 位置 | 负责的功能 |
 | --- | --- |
-| [main.go](../main.go) · [web](../web) | 命令行、MyGo 窗口、界面和本地方法调用 |
+| [main.go](../main.go) · [native.go](../native.go) · [native_workspace.go](../native_workspace.go) | 命令行、原生窗口、页面状态和异步扫描 |
 | [internal/scan](../internal/scan) | 文件遍历、空间计量、排除规则和重复检测 |
 | [internal/rules](../internal/rules) · [internal/apps](../internal/apps) | 缓存规则和应用数据目录匹配 |
 | [worktrees.go](../worktrees.go) · [internal/scan/checkout.go](../internal/scan/checkout.go) | 本机 Git 单仓库与工作区工作树识别、忽略目录诊断、失效登记与非强制移除 |
@@ -77,9 +78,9 @@ open build/DiskKite.app
 
 发布后请核对标签对应的提交、六个压缩包和 `SHA256SUMS.txt`，确认首页各平台链接指向同一版本。
 
-## 原生 UI 预览
+## 原生界面与经典构建
 
-在 `feature/native-ui` 分支执行 `go run .` 或 `go run . --native`。默认构建只加载 MyGo 原生窗口，复用 `web/symbols.css` 中的 SVG 图标。执行 `go list -f '{{.EmbedFiles}}' .` 可以核对嵌入资源。要对照经典版的行为，请单独执行 `go run -tags classic .`。
+在仓库根目录执行 `go run .` 或 `go run . --native`。默认构建只加载 MyGo 原生窗口，复用 `web/symbols.css` 中的 SVG 图标。执行 `go list -f '{{.EmbedFiles}}' .` 可以核对嵌入资源。要对照经典版的行为，请单独执行 `go run -tags classic .`。
 
 macOS 可运行 `./packaging/preview.sh` 生成 `build/DiskKite Preview.app`。预览应用采用独立的 Bundle ID，与正式版共享配置、空间趋势基准和回收区。扫描不会自动清理。确认移动、恢复、移除工作树或结束进程时，操作会在本机真实执行。
 
@@ -89,12 +90,15 @@ macOS 可运行 `./packaging/preview.sh` 生成 `build/DiskKite Preview.app`。�
 - 空间分析可逐级浏览所选目录。大文件和重复副本移入回收区，重复文件每组锁定一份保留文件。清理项目产物使用系统回收站。Git 工作树移除由 Git 直接执行。
 - 深度分析包含重复文件、Git 工作树和空间趋势。替换目录、项目或应用基准前需确认。比较期间如原基准发生变化，需重新扫描。
 - 监听端口按进程、协议与端口合并绑定地址。展开查看全部地址，提交退出请求前核验进程和端口集合。命令行报告保持只读。
-- 进一步迁移的范围包括按应用分析、重复文件写时复制去重、清理预设、保护规则编辑、历史记录、设置和多语言。正式版发布前还需在三平台实测原生交互。
+- 在 macOS 的内置位置核对候选文件时，目录勾选不能直接提交删除。对比自选目录和磁盘卷的只读状态，测试永久保护规则、清理方案和按批次恢复。
+- 在窄窗口切换中英文、单位和外观，重启后检查设置是否保留。分别在三平台验证文件选择、系统确认对话框和回收站操作。
 
 使用示例数据生成文档截图，不读取用户目录或真实进程。先创建输出目录，再按需运行以下命令。
 
 ```sh
 mkdir -p build/views
 DISKKITE_SHOWCASE_JPEG=docs/images/native.jpg go test -count=1 -run '^TestNativeShowcase$' .
+DISKKITE_SHOWCASE_LANG=en DISKKITE_SHOWCASE_JPEG=docs/images/native-en.jpg go test -count=1 -run '^TestNativeShowcase$' .
 DISKKITE_NATIVE_PREVIEWS=build/views go test -count=1 -run '^TestNativePagePreviews$' .
+for img in map types ports settings; do cp "build/views/$img.png" "docs/images/native-$img.png"; done
 ```

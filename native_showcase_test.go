@@ -19,6 +19,10 @@ func TestNativeShowcase(t *testing.T) {
 		t.Skip("set DISKKITE_SHOWCASE_JPEG to export a screenshot")
 	}
 	a := nativeDashboard{grade: 3, limit: 60, theme: 1}
+	if os.Getenv("DISKKITE_SHOWCASE_LANG") == "en" {
+		previous := englishUI.Swap(true)
+		defer englishUI.Store(previous)
+	}
 	r := &a.report
 	r.Volume = Volume{Total: 512 << 30, Available: 153 << 30, Data: 310 << 30}
 	r.ScannedAt = time.Date(2026, 1, 1, 10, 24, 0, 0, time.Local).UnixMilli()

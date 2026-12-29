@@ -93,7 +93,7 @@ func (d *Disk) ExportCheckupReport(ctx context.Context, format string) (string, 
 
 	defaultName := fmt.Sprintf("DiskKite-checkup-%s.%s", time.Now().Format("2006-01-02"), ext)
 	dest, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-		Parent:      mygo.CallerWindow(ctx),
+		Parent:      confirmationWindow(ctx),
 		Title:       "导出空间体检报告",
 		DefaultPath: filepath.Join(d.home, "Desktop", defaultName),
 	})

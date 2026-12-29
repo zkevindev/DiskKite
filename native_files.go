@@ -29,9 +29,9 @@ func (d *Disk) nativeRoot(page int) string {
 }
 
 func (a *nativeDashboard) openDirectory(path string) {
-	rel, err := filepath.Rel(a.disk.choice.current(), path)
+	rel, err := filepath.Rel(a.source.path, path)
 	if err != nil || !filepath.IsLocal(rel) {
-		a.notice = "请选择当前目录下的文件夹"
+		a.notice = nt("请选择当前目录下的文件夹")
 		return
 	}
 	if rel == "." {
@@ -49,23 +49,23 @@ func (a *nativeDashboard) fileView(c *ui.Context) {
 	switch a.page {
 	case duplicatePage:
 		choose = a.disk.ChooseDuplicateFolder
-		description = "对比 ≥ 10 MiB 的文件 · 每组锁定一份保留文件，勾选的副本移入回收区"
+		description = nt("每组锁定一份保留文件 · 可将副本移入回收区或使用写时复制")
 	case worktreePage:
 		choose = a.disk.ChooseWorktreeRepo
-		description = "选择仓库或工作区 · Git 直接移除工作树，不经过回收站，保留分支和远端仓库"
+		description = nt("选择仓库或工作区 · Git 直接移除工作树，不经过回收站，保留分支和远端仓库")
 	case spacePage:
 		choose = a.disk.ChooseFolder
-		description = "只读分析 · 按占用大小排列，进入文件夹查看下一级"
+		description = nt("只读分析 · 按占用大小排列，进入文件夹查看下一级")
 	case projectPage:
 		choose = a.disk.ChooseProjectFolder
-		description = "检查 30 天未使用的项目产物 · 仅可勾选通过核验的目录"
+		description = nt("检查过期的项目产物 · 仅可勾选通过核验的目录")
 	case largePage:
 		choose = a.disk.ChooseLargeFolder
-		description = "至少 100 MiB · 最多显示 500 项，仅可勾选符合条件的个人文件"
+		description = nt("最多显示 500 项，仅可勾选符合条件的个人文件")
 	case cachePage:
-		description = "至少 7 天未修改的开发缓存 · 移入回收区后仍占用磁盘"
+		description = nt("开发工具缓存 · 移入回收区后仍占用磁盘")
 	case recoveryPage:
-		description = "可恢复到原位置，或移到系统回收站 · 清空系统回收站后释放空间"
+		description = nt("可恢复到原位置，或移到系统回收站 · 清空系统回收站后释放空间")
 	}
 	var root string
 	if choose != nil {
@@ -80,11 +80,12 @@ func (a *nativeDashboard) fileView(c *ui.Context) {
 		}
 	}
 	if choose != nil && root == "" {
+		a.fileControls(c)
 		ui.Column(c).Grow(1).Center().Gap(14).Children(func() {
 			ui.Box(c).Size(66, 66).Radius(18).Center().Background(accentBlue(t).Alpha(.09)).Children(func() { glyph(c, "folder", 33, accentBlue(t)) })
-			ui.Text(c, "选择要扫描的目录").FontSize(18).Bold().TextColor(ink(t))
+			ui.Text(c, nt("选择要扫描的目录")).FontSize(18).Bold().TextColor(ink(t))
 			ui.Text(c, description).FontSize(13).TextColor(hint(t)).MaxLines(2)
-			ui.PrimaryButton(c, "选择目录…").OnClick(pick)
+			ui.PrimaryButton(c, nt("选择目录…")).OnClick(pick)
 		})
 		return
 	}
@@ -96,9 +97,9 @@ func (a *nativeDashboard) fileView(c *ui.Context) {
 		path := filepath.Join(root, a.relative)
 		ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
 			if a.cancel == nil {
-				ui.Button(c, "更换目录…").OnClick(pick)
+				ui.Button(c, nt("更换目录…")).OnClick(pick)
 				if a.relative != "" {
-					ui.Button(c, "上一级").OnClick(func() { a.openDirectory(filepath.Dir(path)) })
+					ui.Button(c, nt("上一级")).OnClick(func() { a.openDirectory(filepath.Dir(path)) })
 				}
 			}
 			glyph(c, "folder", 16, accentBlue(t))
@@ -106,23 +107,19 @@ func (a *nativeDashboard) fileView(c *ui.Context) {
 		})
 
 	}
-	rows := a.entries
-	if q := strings.ToLower(strings.TrimSpace(a.query)); q != "" {
-		rows = nil
-		for _, r := range a.entries {
-			if strings.Contains(strings.ToLower(r.title+" "+r.path+" "+r.detail), q) {
-				rows = append(rows, r)
-			}
-		}
-	}
-	placeholder := "搜索文件名、路径或类型"
+	a.fileControls(c)
+	rows := a.filtered(a.entries)
+	placeholder := nt("搜索文件名、路径或类型")
 	if a.page == worktreePage {
-		placeholder = "搜索仓库、分支或路径"
+		placeholder = nt("搜索仓库、分支或路径")
 	}
 	a.rowList(c, rows, placeholder)
 }
 
 func (d *Disk) nativeFiles(ctx context.Context, page int, relative string) ([]nativeRow, string, error) {
+	return d.scanNativeFiles(ctx, page, relative, (&nativeDashboard{}).options(), &pageData{})
+}
+func (d *Disk) scanNativeFiles(ctx context.Context, page int, relative string, o scanOptions, extra *pageData) ([]nativeRow, string, error) {
 	if needsFolder(page) && d.nativeRoot(page) == "" {
 		return nil, "", nil
 	}
@@ -131,17 +128,18 @@ func (d *Disk) nativeFiles(ctx context.Context, page int, relative string) ([]na
 	var note string
 	stamp := func(ms int64) string {
 		if ms <= 0 {
-			return "时间未知"
+			return nt("时间未知")
 		}
 		return time.UnixMilli(ms).Format("2006-01-02 15:04")
 	}
 	switch page {
 	case duplicatePage:
-		r, err := d.DuplicateFiles(ctx, 10)
+		r, err := d.DuplicateFiles(ctx, o.dupMin)
 		if err != nil {
 			return nil, "", err
 		}
 		warnings = r.Warnings
+		extra.copies = r
 		rows = duplicateRows(r)
 	case worktreePage:
 		r, err := d.Worktrees(ctx)
@@ -162,9 +160,9 @@ func (d *Disk) nativeFiles(ctx context.Context, page int, relative string) ([]na
 				title = item.Repo + " · " + title
 			}
 			if item.Main {
-				title += "  ·  主工作树"
+				title += nt("  ·  主工作树")
 			}
-			rows = append(rows, nativeRow{title: title, detail: strings.TrimSpace(item.Reason + " " + item.Detail), path: item.Path, id: id, size: item.Bytes, prune: prune})
+			rows = append(rows, nativeRow{title: title, detail: strings.TrimSpace(item.Reason + " " + item.Detail), path: item.Path, id: id, size: item.Bytes, modified: item.ModifiedAt, prune: prune})
 		}
 	case spacePage:
 		r, err := d.AnalyzeChosen(ctx, relative)
@@ -173,45 +171,56 @@ func (d *Disk) nativeFiles(ctx context.Context, page int, relative string) ([]na
 		}
 		warnings = r.Warnings
 		for _, i := range r.Items {
-			rows = append(rows, nativeRow{title: i.Name, path: i.Path, size: i.Bytes, folder: i.Folder, detail: "最近修改 · " + stamp(i.ModifiedAt)})
+			rows = append(rows, nativeRow{title: i.Name, path: i.Path, size: i.Bytes, folder: i.Folder, detail: nt("最近修改 · ") + stamp(i.ModifiedAt)})
 		}
 	case projectPage:
-		r, err := d.ProjectFolders(ctx, 30)
+		r, err := d.ProjectFolders(ctx, o.projectAge)
 		if err != nil {
 			return nil, "", err
 		}
 		warnings = r.Warnings
 		for _, i := range r.Items {
-			rows = append(rows, nativeRow{title: filepath.Base(i.Project) + " · " + i.Kind, id: i.ID, path: i.Path, size: i.Bytes, detail: i.Reason + " · " + stamp(i.ModifiedAt)})
+			rows = append(rows, nativeRow{title: filepath.Base(i.Project) + " · " + i.Kind, id: i.ID, path: i.Path, size: i.Bytes, modified: i.ModifiedAt, detail: i.Reason + " · " + stamp(i.ModifiedAt)})
 		}
 	case largePage, cachePage, recoveryPage:
 		var r FileReport
 		var err error
 		if page == largePage {
-			r, err = d.LargeFiles(ctx, -1, 100)
+			r, err = d.LargeFiles(ctx, -1, o.largeMin)
 		} else {
-			r, err = d.ReviewFiles(ctx, page == recoveryPage)
+			if page == cachePage {
+				if o.devKind == "" {
+					extra.dev, err = d.DeveloperCaches(ctx)
+					if err != nil {
+						return nil, "", err
+					}
+				}
+				r, err = d.ReviewDeveloper(ctx, o.devKind, o.cacheAge)
+			} else {
+				r, err = d.ReviewFiles(ctx, true)
+				extra.recovery = r.Recovery
+			}
 		}
 		if err != nil {
 			return nil, "", err
 		}
 		warnings = r.Warnings
 		if r.Count > len(r.Items) {
-			note = fmt.Sprintf("共 %d 项，显示占用最大的 %d 项。", r.Count, len(r.Items))
+			note = fmt.Sprintf(nt("共 %d 项，显示占用最大的 %d 项。"), r.Count, len(r.Items))
 		}
 		for _, i := range r.Items {
-			detail := "最近修改 · " + stamp(i.ModifiedAt)
+			detail := nt("最近修改 · ") + stamp(i.ModifiedAt)
 			if page == recoveryPage {
-				detail = "移入时间 · " + stamp(i.StoredAt)
+				detail = nt("移入时间 · ") + stamp(i.StoredAt)
 			}
 			if i.ID == "" {
-				detail += " · 只读"
+				detail += nt(" · 只读")
 			}
-			rows = append(rows, nativeRow{title: filepath.Base(i.Path), id: i.ID, path: i.Path, size: i.Bytes, detail: detail})
+			rows = append(rows, nativeRow{title: filepath.Base(i.Path), id: i.ID, path: i.Path, size: i.Bytes, detail: detail, modified: i.ModifiedAt, group: i.Kind, match: i.BatchID, stored: i.StoredAt})
 		}
 	}
 	if warnings > 0 {
-		note += fmt.Sprintf("%d 条扫描警告，结果可能不完整", warnings)
+		note += fmt.Sprintf(nt("%d 条扫描警告，结果可能不完整"), warnings)
 	}
 	return rows, note, ctx.Err()
 }

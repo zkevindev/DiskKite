@@ -18,7 +18,11 @@ func selectedNative(rows []nativeRow, selected map[string]bool, limit int) ([]st
 	for _, r := range rows[:min(limit, len(rows))] {
 		if r.id != "" && selected[r.id] && !seen[r.id] {
 			ids = append(ids, r.id)
-			size += r.size
+			if r.candidate > 0 {
+				size += r.candidate
+			} else {
+				size += r.size
+			}
 			seen[r.id] = true
 		}
 	}
@@ -27,7 +31,22 @@ func selectedNative(rows []nativeRow, selected map[string]bool, limit int) ([]st
 
 func (a *nativeDashboard) action() string {
 	switch a.page {
+	case spacePage:
+		if a.reviewMode == "uninstall" {
+			return "uninstall"
+		}
+		if a.manifest != nil {
+			return "manifest"
+		}
+		return "preview"
+	case toolsPage:
+		return "tools"
+	case presetPage:
+		return "preset"
 	case checkupPage:
+		if a.category == "appcaches" && a.groupFilter == "icloud" {
+			return "evict"
+		}
 		return a.category
 	case duplicatePage:
 		return "duplicate"
@@ -53,26 +72,64 @@ func (a *nativeDashboard) actionBar(c *ui.Context, rows []nativeRow) {
 		return
 	}
 	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Textf(c, "已选 %d 项 · %s", len(ids), formatPrettyBytes(size)).FontWeight(600)
+		ui.Textf(c, nt("已选 %d 项 · %s"), len(ids), nativeSize(size)).FontWeight(600)
 		ui.Spacer(c)
-		ui.Button(c, "取消勾选").OnClick(func() { clear(a.selected) })
-		label := "核对移到系统回收站…"
+		ui.Button(c, nt("取消勾选")).OnClick(func() { clear(a.selected) })
+		label := nt("核对移到系统回收站…")
 		switch action {
+		case "tools":
+			label = nt("核对直接清理…")
+		case "evict":
+			label = nt("释放本地副本…")
+		case "uninstall":
+			label = nt("核对卸载…")
+		case "preview":
+			label = nt("核对候选文件…")
 		case "store", "large", "duplicate":
-			label = "核对移入回收区…"
+			label = nt("核对移入回收区…")
 		case "restore":
-			ui.Button(c, "移到系统回收站…").OnClick(func() { a.perform("trash", ids) })
-			label = "恢复到原位置…"
+			ui.Button(c, nt("检查冲突")).OnClick(func() {
+				a.background(func(ctx context.Context) (func(), error) {
+					conflicts, err := a.disk.PreviewRestore(ctx, ids)
+					return func() {
+						a.conflicts = conflicts
+						a.notice = fmt.Sprintf(nt("检测到 %d 项恢复冲突"), len(conflicts))
+					}, err
+				})
+			})
+			ui.Button(c, nt("移到系统回收站…")).OnClick(func() { a.perform("trash", ids) })
+			label = nt("恢复到原位置…")
 		case "docker":
-			label = "核对引擎清理…"
+			label = nt("核对引擎清理…")
+		}
+		if action == "duplicate" && a.disk != nil && a.disk.Platform() != "windows" {
+			ui.Button(c, nt("CoW 去重…")).OnClick(func() {
+				picks := copyPicks(rows, a.selected, a.limit)
+				if len(picks) != len(ids) {
+					return
+				}
+				a.runAction(func(ctx context.Context) (string, bool, error) {
+					out, err := a.disk.CloneDuplicates(ctx, picks)
+					return fmt.Sprintf(nt("克隆 %d 项，跳过 %d 项 %s"), len(out.Cloned), len(out.Skipped), out.Warning), out.Cancelled, err
+				})
+			})
 		}
 		ui.PrimaryButton(c, label).OnClick(func() {
+			if action == "preview" {
+				files, err := a.disk.manifestRows(ids)
+				a.alert(err)
+				if err == nil {
+					a.resetFilter()
+					a.manifest = files
+				}
+				return
+			}
 			if action == "duplicate" {
 				picks := copyPicks(rows, a.selected, a.limit)
 				if len(picks) == len(ids) {
 					a.runAction(func(ctx context.Context) (string, bool, error) {
 						out, err := a.disk.StoreDuplicates(ctx, picks)
-						return fmt.Sprintf("移入回收区 %d 项，跳过 %d 项 %s", out.Completed, out.Skipped, out.Warning), out.Cancelled, err
+						return fmt.Sprintf(nt("移入回收区 %d 项，跳过 %d 项 %s"), out.Completed, out.Skipped, out.Warning), out.Cancelled, err
 					})
 				}
 				return
@@ -121,15 +178,23 @@ func applyNative(ctx context.Context, d *Disk, action string, ids []string) (str
 	if len(ids) == 0 {
 		return "", false, staleFiles
 	}
-	summary := func(n, skipped int) string { return fmt.Sprintf("完成 %d 项，跳过 %d 项", n, skipped) }
+	summary := func(n, skipped int) string { return fmt.Sprintf(nt("完成 %d 项，跳过 %d 项"), n, skipped) }
 	switch action {
+	case "tools", "manifest", "uninstall":
+		return d.nativeMacAction(ctx, action, ids)
+	case "preset":
+		out, err := d.ExecutePresetClean(ctx, ids)
+		return summary(len(out.Moved), len(out.Skipped)), out.Cancelled, err
+	case "evict":
+		out, err := d.EvictICloudFiles(ctx, ids)
+		return summary(len(out.Moved), len(out.Skipped)), out.Cancelled, err
 	case "tree", "prune":
 		if len(ids) != 1 {
 			return "", false, errTreeChanged
 		}
-		f, message := d.RemoveWorktree, "已移除工作树"
+		f, message := d.RemoveWorktree, nt("已移除工作树")
 		if action == "prune" {
-			f, message = d.PruneWorktree, "已清理失效登记"
+			f, message = d.PruneWorktree, nt("已清理失效登记")
 		}
 		ok, err := f(ctx, ids[0])
 		return message, !ok && err == nil, err
@@ -138,7 +203,7 @@ func applyNative(ctx context.Context, d *Disk, action string, ids []string) (str
 			return "", false, staleFiles
 		}
 		ok, err := d.EndListener(ctx, ids[0])
-		return "已发送退出请求", !ok && err == nil, err
+		return nt("已发送退出请求"), !ok && err == nil, err
 	case "store", "restore", "trash", "large":
 		out, err := d.ApplyFiles(ctx, action, ids)
 		return strings.TrimSpace(summary(out.Completed, out.Skipped) + " " + out.Warning), out.Cancelled, err
@@ -159,7 +224,7 @@ func applyNative(ctx context.Context, d *Disk, action string, ids []string) (str
 	}
 	fn := methods[action]
 	if fn == nil {
-		return "", false, errors.New("当前分类不支持此操作")
+		return "", false, errors.New(nt("当前分类不支持此操作"))
 	}
 	out, err := fn(ctx, ids)
 	return summary(len(out.Moved), len(out.Skipped)), out.Cancelled, err
@@ -169,24 +234,13 @@ func (a *nativeDashboard) rowAction(c *ui.Context, r nativeRow) {
 	if a.cancel != nil {
 		return
 	}
-	if a.page == spacePage {
-		if r.folder {
-			ui.Button(c, "进入").OnClick(func() { a.openDirectory(r.path) })
-		}
-		ui.Button(c, "定位").OnClick(func() {
-			if err := a.disk.Reveal(r.path); err != nil {
-				a.notice = err.Error()
-			}
-		})
-		return
-	}
 	if r.id == "" {
 		return
 	}
 	if a.page == worktreePage {
-		action, label := "tree", "移除工作树…"
+		action, label := "tree", nt("移除工作树…")
 		if r.prune {
-			action, label = "prune", "清理登记…"
+			action, label = "prune", nt("清理登记…")
 		}
 		ui.Button(c, label).OnClick(func() { a.perform(action, []string{r.id}) })
 		return
@@ -195,7 +249,7 @@ func (a *nativeDashboard) rowAction(c *ui.Context, r nativeRow) {
 		a.selected = map[string]bool{}
 	}
 	checked := a.selected[r.id]
-	if ui.Checkbox(c, &checked, "").Label("选择 " + r.title).Changed() {
+	if ui.Checkbox(c, &checked, "").Label(nt("选择 ") + r.title).Changed() {
 		if checked {
 			a.selected[r.id] = true
 		} else {

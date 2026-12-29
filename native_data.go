@@ -22,6 +22,11 @@ type checkupDetails struct {
 }
 
 type nativeRow struct {
+	typeIndex           int
+	modified, stored    int64
+	group               string
+	match               string
+	candidate           int64
 	keeper              string
 	prune               bool
 	title, detail, path string
@@ -31,23 +36,29 @@ type nativeRow struct {
 }
 
 func (d *checkupDetails) rows(category, level, query string) []nativeRow {
+	return d.categoryRows(category, level, query, false)
+}
+func (d *checkupDetails) categoryRows(category, level, query string, cloud bool) []nativeRow {
 	var list []nativeRow
+	var modified int64
+	var group string
 	q := strings.ToLower(strings.TrimSpace(query))
 	add := func(grade, title, reason, path string, b int64, id string) {
 		if !(grade == level || level == "actionable" && (grade == recommended || grade == review)) || q != "" && !strings.Contains(strings.ToLower(title+" "+reason+" "+path), q) {
 			return
 		}
+		reason = nt(reason)
 		if level == "actionable" {
 			if grade == recommended {
-				reason = "推荐清理 · " + reason
+				reason = nt("推荐清理 · ") + reason
 			} else {
-				reason = "需人工确认 · " + reason
+				reason = nt("需人工确认 · ") + reason
 			}
 		}
 		if grade == keep {
 			id = ""
 		}
-		list = append(list, nativeRow{title: title, detail: reason, path: path, size: b, id: id})
+		list = append(list, nativeRow{modified: modified, group: group, title: title, detail: reason, path: path, size: b, id: id})
 	}
 	switch category {
 	case "safe":
@@ -55,49 +66,60 @@ func (d *checkupDetails) rows(category, level, query string) []nativeRow {
 			var n int64
 			if old := i.Eligible[7]; old != nil && old.Bytes > 0 {
 				n = old.Bytes
-				add(review, i.Name, fmt.Sprintf("%d 个至少 7 天未修改的候选文件 · %s", old.Count, i.Impact), "", n, "")
+				add(review, i.Name, fmt.Sprintf(nt("%d 个至少 7 天未修改的候选文件 · %s"), old.Count, i.Impact), "", n, "")
 			}
 			if i.Recognized.Bytes > n {
-				add(keep, i.Name, "近期更新、占用中或不可操作的文件", "", i.Recognized.Bytes-n, "")
+				add(keep, i.Name, nt("近期更新、占用中或不可操作的文件"), "", i.Recognized.Bytes-n, "")
 			}
 		}
 	case "docker":
 		for _, i := range d.images.Items {
+			modified = i.ModifiedAt
 			add(i.Level, i.Name, i.Reason, i.Engine+" · "+i.Detail, i.Bytes, i.ID)
 		}
 	case "aimodels":
 		for _, i := range d.agents.Items {
+			modified = i.ModifiedAt
+			group = i.Kind
 			add(i.Level, i.Provider+" · "+i.Name, i.Reason, i.Path, i.ExclusiveBytes, i.ID)
 		}
 	case "xcode":
 		for _, i := range d.xcode.Items {
+			modified = i.ModifiedAt
 			add(i.Level, i.Name, i.Reason, i.Path, i.Bytes, i.ID)
 		}
 	case "residuals":
 		for _, i := range d.residuals.Items {
-			add(review, filepath.Base(i.Path), "未匹配到应用，请核实是否仍有用途", i.Path, i.Bytes, i.ID)
+			modified = i.ModifiedAt
+			add(review, filepath.Base(i.Path), nt("未匹配到应用，请核实是否仍有用途"), i.Path, i.Bytes, i.ID)
 		}
 	case "idecaches":
 		for _, i := range d.ide.Items {
+			modified = i.ModifiedAt
 			add(i.Level, i.Name, i.Reason, i.Path, i.Bytes, i.ID)
 		}
 	case "toolchains":
 		for _, i := range d.tools.Items {
+			modified = i.ModifiedAt
 			add(i.Level, i.Runtime+" · "+i.Version, i.Reason, i.Path, i.Bytes, i.ID)
 		}
 	case "appcaches":
 		for _, i := range d.apps.Items {
-			if i.Action != "trash" {
+			modified = i.ModifiedAt
+			group = i.Group
+			if (!cloud && i.Action != "trash") || (cloud && i.Action != "evict") {
 				i.ID = ""
 			}
 			add(i.Level, i.App+" · "+i.Name, i.Reason, i.Path, i.Bytes, i.ID)
 		}
 	case "installers":
 		for _, i := range d.packages.Items {
+			modified = i.ModifiedAt
 			add(i.Level, i.Name, i.Reason, i.Path, i.Bytes, i.ID)
 		}
 	case "archives":
 		for _, i := range d.archives.Items {
+			modified = i.ModifiedAt
 			add(i.Level, i.Name, i.Reason, i.Path, i.Bytes, i.ID)
 		}
 	}
