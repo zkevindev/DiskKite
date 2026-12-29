@@ -31,7 +31,7 @@ DiskKite helps you track down storage growth, review cleanup candidates and reco
 
 ## Download & Install
 
-**[Download DiskKite v1.31.0](https://github.com/zkevindev/DiskKite/releases/tag/v1.31.0)** · The desktop app now uses [MyGo](https://github.com/egoist/mygo) native UI on macOS, Windows and Linux. No Go toolchain is needed to run it. Existing preferences, protected paths and recovery data stay on your machine.
+**[Download DiskKite v1.32.0](https://github.com/zkevindev/DiskKite/releases/tag/v1.32.0)** · The desktop app now uses [MyGo](https://github.com/egoist/mygo) native UI on macOS, Windows and Linux. No Go toolchain is needed to run it. Existing preferences, protected paths and recovery data stay on your machine.
 
 Choose the package for your platform below, or install on macOS with Homebrew.
 
@@ -86,7 +86,7 @@ In short windows, the sidebar ring shows the percentage of free space next to th
 
 Use **⌘K** to jump to a tool, **⌘,** for preferences and **⌘R** to rescan. Use Ctrl on Windows and Linux. On macOS, hover over a supported file and press Space for Quick Look.
 
-### In development for v1.32.0
+### What’s new in v1.32.0
 
 Open a Checkup category to see which caches can be rebuilt and which need another download. Quit active apps and rescan before cleaning their caches. Archives that appear to contain personal documents still require review even when the extracted files match. On macOS, DiskKite checks installer filenames against installed app names, bundle IDs and versions.
 
@@ -155,10 +155,10 @@ Settings, reports, the cleanup ledger and recovery metadata can contain private 
 - [Build from Source (Chinese)](docs/development.md) — Go / MyGo setup, tests, and release packaging
 - [Issues & Feedback](https://github.com/zkevindev/DiskKite/issues) — Report bugs or suggest features
 
-[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.31.0/DiskKite-1.31.0-macos-arm64.zip
-[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.31.0/DiskKite-1.31.0-macos-amd64.zip
-[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.31.0/DiskKite-1.31.0-windows-arm64.zip
-[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.31.0/DiskKite-1.31.0-windows-amd64.zip
-[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.31.0/DiskKite-1.31.0-linux-arm64.tar.gz
-[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.31.0/DiskKite-1.31.0-linux-amd64.tar.gz
-[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.31.0/SHA256SUMS.txt
+[mac-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.32.0/DiskKite-1.32.0-macos-arm64.zip
+[mac-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.32.0/DiskKite-1.32.0-macos-amd64.zip
+[win-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.32.0/DiskKite-1.32.0-windows-arm64.zip
+[win-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.32.0/DiskKite-1.32.0-windows-amd64.zip
+[linux-arm]: https://github.com/zkevindev/DiskKite/releases/download/v1.32.0/DiskKite-1.32.0-linux-arm64.tar.gz
+[linux-x64]: https://github.com/zkevindev/DiskKite/releases/download/v1.32.0/DiskKite-1.32.0-linux-amd64.tar.gz
+[checksums]: https://github.com/zkevindev/DiskKite/releases/download/v1.32.0/SHA256SUMS.txt
