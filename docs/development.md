@@ -107,6 +107,7 @@ DISKKITE_SHOWCASE_JPEG=docs/images/native.jpg go test -count=1 -run '^TestNative
 DISKKITE_SHOWCASE_LANG=en DISKKITE_SHOWCASE_JPEG=docs/images/native-en.jpg go test -count=1 -run '^TestNativeShowcase$' .
 DISKKITE_NATIVE_PREVIEWS=build/views go test -count=1 -run '^TestNativePagePreviews$' .
 for img in map types ports settings; do cp "build/views/$img.png" "docs/images/native-$img.png"; done
+DISKKITE_DOC_SCREENSHOTS=docs/images go test -count=1 -run '^TestNativeDocScreenshots$' .
 ```
 
-> 另可按需更新 `docs/images/native-advisor.png` 与 `docs/images/app-versions.png`。
+> `TestNativeDocScreenshots` 会以统一的 `1060×720` 浅色原生界面重新生成 `docs/images/` 下的文档配图（包含空间分析、大文件、回收区、应用版本、文件占用排查、容量突降回溯、SSD 健康与监听端口）。

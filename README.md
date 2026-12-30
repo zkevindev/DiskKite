@@ -56,11 +56,13 @@
 
 以下为原生界面示例截图，点击可查看大图。
 
-| 空间图 | 文件类型 |
+| 空间图 | AI 深入分析 |
 | --- | --- |
-| ![按目录比较占用](docs/images/native-map.png) | ![文件类型环图及大小明细](docs/images/native-types.png) |
-| **AI 深入分析** | **监听端口** |
-| ![清理目标、建议与容量趋势](docs/images/native-advisor.png) | ![进程、地址及运行时间](docs/images/native-ports.png) |
+| ![按目录比较占用](docs/images/native-map.png) | ![清理目标、建议与容量趋势](docs/images/native-advisor.png) |
+| **容量突降回溯** | **文件占用排查** |
+| ![点击容量柱图定位增长分类](docs/images/native-history.png) | ![拖入文件或目录查出占用进程](docs/images/native-locks.png) |
+| **SSD 健康与启动项** | **监听端口** |
+| ![SMART 指标与疑似残留启动项](docs/images/native-health.png) | ![进程、地址及运行时间](docs/images/native-ports.png) |
 
 ---
 

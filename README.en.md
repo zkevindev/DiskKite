@@ -56,11 +56,13 @@
 
 Native views with sample data (shown in Chinese). Click any image to enlarge.
 
-| Space map | File types |
+| Space map | AI insights |
 | --- | --- |
-| ![Directory sizes](docs/images/native-map.png) | ![File type breakdown](docs/images/native-types.png) |
-| **AI insights** | **Listening ports** |
-| ![Cleanup goals, guidance and trends](docs/images/native-advisor.png) | ![Port owners and uptime](docs/images/native-ports.png) |
+| ![Directory sizes](docs/images/native-map.png) | ![Cleanup goals, guidance and trends](docs/images/native-advisor.png) |
+| **Capacity drop attribution** | **File lock inspector** |
+| ![Click capacity bars to trace growing categories](docs/images/native-history.png) | ![Drop locked files or folders to find holding processes](docs/images/native-locks.png) |
+| **SSD SMART & LaunchAgents** | **Listening ports** |
+| ![SMART metrics and leftover LaunchAgent badges](docs/images/native-health.png) | ![Port owners and uptime](docs/images/native-ports.png) |
 
 ---
 
