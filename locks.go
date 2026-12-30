@@ -45,11 +45,10 @@ func normalizeLockPath(p string) string {
 	if p == "" {
 		return ""
 	}
-	p = filepath.Clean(p)
 	if strings.HasPrefix(p, "/System/Volumes/Data/") {
 		p = strings.TrimPrefix(p, "/System/Volumes/Data")
 	}
-	return p
+	return filepath.Clean(p)
 }
 
 func lockPathMatches(candidate, target, resolved string, isDir bool) bool {
@@ -58,6 +57,7 @@ func lockPathMatches(candidate, target, resolved string, isDir bool) bool {
 	}
 	candidate = normalizeLockPath(candidate)
 	matchOne := func(base string) bool {
+		base = normalizeLockPath(base)
 		if base == "" {
 			return false
 		}
