@@ -146,6 +146,11 @@ DiskKite 默认不启动 MCP 服务。需要让本机 Claude Code、Cursor、Cod
 
 Windows 请将 `command` 替换为 `DiskKite-cli.exe` 路径。内置 12 个只读工具：`disk_checkup`、`analyze_path`、`find_large_files`、`find_duplicates`、`inspect_file_locks`、`list_ai_models`、`list_ports`、`list_worktrees`、`hidden_space`、`space_history`、`system_health`、`list_app_versions`。
 
+## 如何查看容量历史与系统状态（`--history`、`--status`）
+
+- `./DiskKite --history --pretty`：读取 `~/.diskkite/space.json` 中已保存的容量记录（不新增记录），输出每次读数的可用空间变化量；当相邻记录包含体检分类或守护目录摘要时，会直接列出增长最多的前两项来源。
+- `./DiskKite --status --pretty`：只读输出 CPU、内存压力、主卷容量、电池健康、**主磁盘 SMART 状态**（macOS 免提权解析 `diskutil` NVMe SMART 的健康状态、损耗百分比、累计写入 TBW 与温度；Linux 读取 `sysfs` 设备信息）以及用户级 `LaunchAgents` 数量与疑似残留（目标程序缺失或位于废纸篓）计数。
+
 ## 如何查看本机端口
 
 `./DiskKite --ports --pretty` 显示端口、PID、进程名、本地启动时间、运行时长、操作权限以及进程上下文（工作目录与脱敏启动命令）。Windows 请使用 `DiskKite-cli.exe`。

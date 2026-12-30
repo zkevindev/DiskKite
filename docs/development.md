@@ -51,7 +51,13 @@ open build/DiskKite.app
 
 | 位置 | 负责的功能 |
 | --- | --- |
-| [main.go](../main.go) · [native.go](../native.go) · [native_workspace.go](../native_workspace.go) | 命令行、原生窗口、页面状态和异步扫描 |
+| [main.go](../main.go) · [native.go](../native.go) · [native_workspace.go](../native_workspace.go) | 命令行、原生窗口、文件拖放、页面状态与异步扫描 |
+| [locks.go](../locks.go) · [native_locks.go](../native_locks.go) | 跨平台文件/目录占用句柄排查（macOS `lsof` / Linux `/proc` / Windows Restart Manager） |
+| [mcp.go](../mcp.go) | 可选只读本地 MCP Server（stdio JSON-RPC 2.0，复用只读诊断能力） |
+| [history.go](../history.go) · [native_history.go](../native_history.go) · [timeline.go](../timeline.go) | 容量历史、体检/守护分类归因、柱图突降回溯与多快照时间轴对比 |
+| [syshealth.go](../syshealth.go) · [syshealth_darwin.go](../syshealth_darwin.go) · [native_system.go](../native_system.go) | 系统健康、SSD SMART 指标解析与 macOS `LaunchAgents` 残留状态检测 |
+| [advisor.go](../advisor.go) · [advisor_client.go](../advisor_client.go) · [native_advisor.go](../native_advisor.go) | 离线清理规划与可选 AI 深入分析（严格脱敏聚合投影） |
+| [app_versions.go](../app_versions.go) · [app_versions_darwin.go](../app_versions_darwin.go) | macOS 应用版本、测试通道、隐藏备份与更新暂存核对 |
 | [internal/scan](../internal/scan) | 文件遍历、空间计量、排除规则和重复检测 |
 | [internal/rules](../internal/rules) · [internal/apps](../internal/apps) | 缓存规则和应用数据目录匹配 |
 | [worktrees.go](../worktrees.go) · [internal/scan/checkout.go](../internal/scan/checkout.go) | 本机 Git 单仓库与工作区工作树识别、忽略目录诊断、失效登记与非强制移除 |
@@ -67,16 +73,16 @@ open build/DiskKite.app
 
 ## 发行打包
 
-在 macOS 上运行 [打包脚本](../packaging/release.sh)，可以在 `build/v1.34.0/` 生成三平台、两种架构的压缩包及 SHA-256 校验清单。此命令仅写入本地文件。
+在 macOS 上运行 [打包脚本](../packaging/release.sh)，可以在 `build/<tag>/` 生成三平台、两种架构的压缩包、`SHA256SUMS.txt` 校验清单，以及正式版对应的 **Homebrew Cask**（`diskkite.rb`）、**Windows Scoop**（`diskkite.json`）和 **Winget**（`winget/*.yaml`）发布清单。此命令仅写入本地文件。
 
 ```sh
-./packaging/release.sh v1.34.0
-(cd build/v1.34.0 && shasum -a 256 -c SHA256SUMS.txt)
+./packaging/release.sh v1.35.0
+(cd build/v1.35.0 && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-发布新版本时，同步更新 [应用版本](../packaging/Info.plist)、[发布说明](../packaging/notes.md)、[Homebrew Cask](../Casks/diskkite.rb) 和 [首页下载链接](../README.md#下载安装)。推送形如 `v1.34.0` 的标签会触发 [GitHub Actions 工作流](../.github/workflows/build.yml)。三平台测试和命令行检查通过后，工作流打包并创建 GitHub Release。带预发布后缀的版本会标记为预发布。
+发布新版本时，同步更新 [应用版本](../packaging/Info.plist)、[发布说明](../packaging/notes.md) 和 [Homebrew Cask](../Casks/diskkite.rb)（[README 首页](../README.md#下载与安装) 自动指向 `releases/latest`，无需逐版修改）。推送形如 `v1.35.0` 的标签会触发 [GitHub Actions 工作流](../.github/workflows/build.yml)，三平台测试和命令行检查通过后自动打包并创建 GitHub Release；带预发布后缀的版本会标记为预发布。
 
-发布后请核对标签对应的提交、六个压缩包和 `SHA256SUMS.txt`，确认首页各平台链接指向同一版本。
+发布后请核对标签对应的提交、六个压缩包与 `SHA256SUMS.txt`。
 
 ## 原生界面与经典构建
 
@@ -102,3 +108,5 @@ DISKKITE_SHOWCASE_LANG=en DISKKITE_SHOWCASE_JPEG=docs/images/native-en.jpg go te
 DISKKITE_NATIVE_PREVIEWS=build/views go test -count=1 -run '^TestNativePagePreviews$' .
 for img in map types ports settings; do cp "build/views/$img.png" "docs/images/native-$img.png"; done
 ```
+
+> 另可按需更新 `docs/images/native-advisor.png` 与 `docs/images/app-versions.png`。
