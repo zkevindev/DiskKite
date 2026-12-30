@@ -71,6 +71,8 @@ func main() {
 	duplicates := flag.String("duplicates", "", "按大小和 SHA-256 对指定目录查重")
 	residuals := flag.Bool("residuals", false, "只读列出疑似卸载残留")
 	ports := flag.Bool("ports", false, "只读列出本机 TCP 监听和 UDP 绑定端口")
+	locks := flag.String("locks", "", "只读排查占用指定文件或目录的进程句柄")
+	mcpMode := flag.Bool("mcp", false, "以只读本地 MCP Server（stdio JSON-RPC）模式运行，供本地 AI 客户端查询")
 	worktrees := flag.String("worktrees", "", "只读列出本机 Git 仓库或工作区的工作树和保留原因")
 	aiModels := flag.Bool("ai-models", false, "只读列出本机 AI 模型（Ollama/HF/LM Studio/ModelScope）与本地 Agent（Codex/Claude/Cursor/OpenCode/Worktree Desk 等）占用")
 	ideCaches := flag.Bool("ide-caches", false, "只读列出本机 JetBrains、Playwright、编辑器与 Android/Gradle 缓存")
@@ -99,7 +101,7 @@ func main() {
 	flag.Bool(guiMode, true, "打开本构建的图形界面")
 	flag.Parse()
 	commands := 0
-	for _, enabled := range []bool{*cacheScan, *ports, *checkup, *worktrees != "", *aiModels, *ideCaches, *toolchains, *appCaches, *installers, *archives, *statusFlag, *ledgerFlag, *guardFlag, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *versions, *analyze != "", *app != "", *large != ""} {
+	for _, enabled := range []bool{*cacheScan, *ports, *locks != "", *mcpMode, *checkup, *worktrees != "", *aiModels, *ideCaches, *toolchains, *appCaches, *installers, *archives, *statusFlag, *ledgerFlag, *guardFlag, *xcode, *containers, *hiddenSpace, *growth != "", *residuals, *history, *recovery, *developer, *projects != "", *duplicates != "", *apps, *versions, *analyze != "", *app != "", *large != ""} {
 		if enabled {
 			commands++
 		}
@@ -156,10 +158,26 @@ func main() {
 			}
 			return
 		}
+		if *mcpMode {
+			disk, initErr := newDisk()
+			if initErr != nil {
+				log.Fatal(initErr)
+			}
+			if err := runMCPServer(ctx, disk, os.Stdin, os.Stdout); err != nil && !errors.Is(err, context.Canceled) {
+				log.Fatal(err)
+			}
+			return
+		}
 		var report any
 		var err error
 		if *ports {
 			report, err = new(portState).report(ctx, false)
+		} else if *locks != "" {
+			disk, initErr := newDisk()
+			if initErr != nil {
+				log.Fatal(initErr)
+			}
+			report, err = disk.InspectFileLocks(ctx, *locks)
 		} else if *worktrees != "" {
 			path, absErr := filepath.Abs(*worktrees)
 			if absErr != nil {

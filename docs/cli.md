@@ -47,7 +47,9 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 | `--archives` | 只读列出已存在同名解压目录的冗余压缩包与大型虚拟机磁盘镜像 |
 | `--app-versions` | macOS 应用版本、测试通道、重复安装和更新备份，支持 `--pretty` |
 | `--ports` | 只读查看本机 TCP 监听与 UDP 绑定、进程、启动时间和运行时长，支持 `--pretty` |
-| `--status` | 只读输出实时系统健康状态（CPU 负载、内存压力、磁盘、电池健康与用户 LaunchAgents） |
+| `--locks <路径>` | 只读排查占用指定文件或目录的本机进程句柄（支持 `--pretty`） |
+| `--mcp` | 以只读本地 MCP Server（stdio JSON-RPC 2.0）模式运行，供 Claude Code / Cursor / Codex 等 AI 客户端查询 |
+| `--status` | 只读输出实时系统健康状态（CPU 负载、内存压力、磁盘容量、SSD SMART 健康、电池健康与用户 LaunchAgents 残留状态） |
 | `--ledger` | 只读输出 `~/.diskkite/ledger.jsonl` 中的清理历史账单与累计释放空间 |
 | `--guard` | 记录一次轻量空间快照并检查低空间（`--low-gib`）与异常增长（`--spike-gib`）阈值 |
 | `--warn-below-gib <N>` | 检查主卷可用空间是否低于 `N` GiB，低于时返回退出码 `2`（可单独使用或搭配体检/状态） |
@@ -59,7 +61,7 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 | `--developer` | 按开发工具汇总已识别占用和三档未修改时长下的候选文件，不含路径 |
 | `--recovery` | 汇总回收区占用、来源、存放满 30 天的文件和异常，不含文件路径 |
 | `--growth <范围>` | 对比界面中已记录的目录、应用或项目产物基准，不更新基准 |
-| `--history` | 读取已有的容量记录，不新增记录 |
+| `--history` | 读取已有的容量记录与分类变化归因，不新增记录（支持 `--pretty`） |
 
 `--min-mib` 和 `--exclude` 只能搭配 `--large` 或 `--duplicates`。前者取正整数，后者可以重复传入。命令行只应用本次传入的自定义规则，不读取图形界面里保存的排除列表。
 
@@ -116,6 +118,33 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 在 macOS 上运行 `./DiskKite --app-versions --pretty` 查看分级、来源、版本、大小、路径、原因及保留位置。省略 `--pretty` 输出 JSON。报告的 `scanned` 是已检查数量，`items` 只列相关记录，`warnings` 和 `skipped` 提示覆盖限制。每条记录用 `level`、`reason` 说明建议，`keeper` 指向对照安装。签名团队、代码指纹和最近使用时间可能缺失。
 
 `eligible` 表示可以在原生界面手动核对，`eligibleBytes` 包含需人工确认的副本。命令行只读，始终省略操作 ID，无法移除程序包。
+
+## 如何排查文件占用（`--locks`）
+
+当缓存、目录或外接卷因被进程占用而无法清理时，可运行只读命令排查持有句柄的进程：
+
+```sh
+./DiskKite --locks ~/Library/Caches/Example --pretty
+```
+
+报告包含 `readOnly: true`、`target`、`isDir`、`count` 与 `holders`（`pid`、`process`、`mode`、`fd`、`filePath`、`executable`、`command`）。命令参数同样经过敏感字段与 URL 凭据脱敏。在桌面端也可以直接将文件或文件夹拖入 DiskKite 窗口触发排查。
+
+## 只读本地 MCP Server（`--mcp`）
+
+DiskKite 默认不启动 MCP 服务。需要让本机 Claude Code、Cursor、Codex 等 AI 客户端直接查询磁盘空间、文件占用或容量突降原因时，可将其配置为 stdio MCP Server（仅只读，绝不返回删除凭据或自动删文件）：
+
+```json
+{
+  "mcpServers": {
+    "diskkite": {
+      "command": "/Applications/DiskKite.app/Contents/MacOS/DiskKite",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+Windows 请将 `command` 替换为 `DiskKite-cli.exe` 路径。内置 12 个只读工具：`disk_checkup`、`analyze_path`、`find_large_files`、`find_duplicates`、`inspect_file_locks`、`list_ai_models`、`list_ports`、`list_worktrees`、`hidden_space`、`space_history`、`system_health`、`list_app_versions`。
 
 ## 如何查看本机端口
 

@@ -44,6 +44,70 @@ func printPretty(w io.Writer, report any) bool {
 	defer tw.Flush()
 
 	switch r := report.(type) {
+	case []SpacePoint:
+		fmt.Fprintf(tw, "DiskKite Capacity History (%d records)\n", len(r))
+		if len(r) == 0 {
+			return true
+		}
+		fmt.Fprintln(tw, "TIME\tFREE\tTOTAL\tDELTA\tSOURCE\tTOP GROWN")
+		for i := len(r) - 1; i >= 0; i-- {
+			pt := r[i]
+			deltaStr := "-"
+			topGrown := "-"
+			if i > 0 {
+				attr := CompareSpacePoints(r[i-1], pt)
+				if attr.FreeDelta > 0 {
+					deltaStr = "+" + formatPrettyBytes(attr.FreeDelta)
+				} else if attr.FreeDelta < 0 {
+					deltaStr = formatPrettyBytes(attr.FreeDelta)
+				} else {
+					deltaStr = "0 B"
+				}
+				if len(attr.TopGrown) > 0 {
+					parts := make([]string, 0, min(2, len(attr.TopGrown)))
+					for _, g := range attr.TopGrown[:min(2, len(attr.TopGrown))] {
+						parts = append(parts, fmt.Sprintf("%s +%s", g.Label, formatPrettyBytes(g.Delta)))
+					}
+					topGrown = strings.Join(parts, ", ")
+				}
+			}
+			src := pt.Source
+			if src == "" {
+				src = "-"
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", time.UnixMilli(pt.At).Format("2006-01-02 15:04"), formatPrettyBytes(pt.Available), formatPrettyBytes(pt.Total), deltaStr, src, topGrown)
+		}
+		return true
+	case FileLockReport:
+		kind := "file"
+		if r.IsDir {
+			kind = "dir"
+		}
+		fmt.Fprintf(tw, "DiskKite File Locks (%s · %s · %d holders)\n", kind, r.Target, r.Count)
+		if r.Note != "" && r.Count == 0 {
+			fmt.Fprintln(tw, r.Note)
+		}
+		for _, w := range r.Warnings {
+			fmt.Fprintf(tw, "Warning: %s\n", w)
+		}
+		if r.Count > 0 {
+			fmt.Fprintln(tw, "PID\tPROCESS\tMODE\tFD\tFILE\tCOMMAND")
+			for _, h := range r.Holders {
+				cmd := h.Command
+				if cmd == "" {
+					cmd = h.Executable
+				}
+				if cmd == "" {
+					cmd = "-"
+				}
+				runes := []rune(cmd)
+				if len(runes) > 72 {
+					cmd = string(runes[:71]) + "…"
+				}
+				fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\n", h.PID, h.Process, h.Mode, h.FD, h.FilePath, cmd)
+			}
+		}
+		return true
 	case AppVersionReport:
 		fmt.Fprintf(tw, "Applications checked %d · Findings %d · Warnings %d\n", r.Scanned, len(r.Items), r.Warnings)
 		fmt.Fprintln(tw, "GRADE\tSOURCE\tNAME\tVERSION\tSIZE\tPATH\tREASON\tKEEP")
@@ -116,10 +180,35 @@ func printPretty(w io.Writer, report any) bool {
 		if r.Volume.Total > 0 {
 			fmt.Fprintf(tw, "Disk Free:\t%s / %s\n", formatPrettyBytes(int64(r.Volume.Available)), formatPrettyBytes(int64(r.Volume.Total)))
 		}
+		if r.Disk.Available {
+			wear := ""
+			if r.Disk.WearPercent >= 0 {
+				wear = fmt.Sprintf(", wear %d%%", r.Disk.WearPercent)
+			}
+			tbw := ""
+			if r.Disk.DataWrittenTB > 0 {
+				tbw = fmt.Sprintf(", %.1f TB written", r.Disk.DataWrittenTB)
+			}
+			temp := ""
+			if r.Disk.TemperatureC > 0 {
+				temp = fmt.Sprintf(", %d°C", r.Disk.TemperatureC)
+			}
+			fmt.Fprintf(tw, "Disk SMART:\t%s (%s%s%s%s)\n", r.Disk.Model, r.Disk.SmartStatus, wear, tbw, temp)
+		}
 		if r.Battery.Present {
 			fmt.Fprintf(tw, "Battery:\t%d%% (%s, health %d%%, %d cycles)\n", r.Battery.Percent, r.Battery.State, r.Battery.MaxCapacity, r.Battery.Cycles)
 		}
-		fmt.Fprintf(tw, "Uptime:\t%s\tUser LaunchAgents: %d\n", formatPrettyUptime(r.UptimeSeconds), len(r.LaunchAgents))
+		orphans := 0
+		for _, a := range r.LaunchAgents {
+			if a.TargetMissing || a.AppInTrash {
+				orphans++
+			}
+		}
+		if orphans > 0 {
+			fmt.Fprintf(tw, "Uptime:\t%s\tUser LaunchAgents: %d (%d missing/trash)\n", formatPrettyUptime(r.UptimeSeconds), len(r.LaunchAgents), orphans)
+		} else {
+			fmt.Fprintf(tw, "Uptime:\t%s\tUser LaunchAgents: %d\n", formatPrettyUptime(r.UptimeSeconds), len(r.LaunchAgents))
+		}
 		return true
 
 	case ToolchainReport:

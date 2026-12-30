@@ -85,6 +85,7 @@ func (a *nativeDashboard) listeners(c *ui.Context) {
 			}
 		})
 		a.search(c, nt("搜索进程、端口、地址或 PID"))
+		ui.Button(c, nt("文件占用排查")).OnClick(func() { a.openLockInspector("") })
 	})
 	q := strings.ToLower(strings.TrimSpace(a.query))
 	matches := groups[:0]

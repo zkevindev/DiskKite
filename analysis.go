@@ -29,10 +29,31 @@ func (c *folderChoice) current() string {
 
 func (d *Disk) Platform() string { return runtime.GOOS }
 
-// Only the native picker can extend the read-only scope. It does not change
-// the built-in locations used by the macOS review and removal code.
+// Only the native picker or drag-and-drop can extend the read-only scope.
+// It does not change the built-in locations used by the macOS review and removal code.
 func (d *Disk) ChooseFolder() (Location, error) {
 	return d.choice.pick()
+}
+
+func (d *Disk) SetChosenFolder(path string) (Location, error) {
+	path = filepath.Clean(strings.TrimSpace(path))
+	if !filepath.IsAbs(path) {
+		return Location{}, errors.New("请提供绝对目录路径")
+	}
+	if err := scan.CheckPath(path); err != nil {
+		return Location{}, err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return Location{}, err
+	}
+	if !info.IsDir() {
+		return Location{}, errors.New("目标不是目录")
+	}
+	d.choice.mu.Lock()
+	d.choice.path = path
+	d.choice.mu.Unlock()
+	return Location{Name: filepath.Base(path) + " · 只读", Path: path}, nil
 }
 
 func (d *Disk) ChooseLargeFolder() (Location, error) {

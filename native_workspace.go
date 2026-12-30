@@ -45,6 +45,7 @@ type nativeWorkspace struct {
 	guard                                                                    GuardConfig
 	update                                                                   UpdateInfo
 	timelineDiff                                                             *TimelineDiffReport
+	historyPickAt                                                            int64
 }
 type pageData struct {
 	versions              AppVersionReport
@@ -312,6 +313,7 @@ func (a *nativeDashboard) inspectRow(c *ui.Context) {
 			if filepath.IsAbs(r.path) {
 				inline(c, func() {
 					ui.Button(c, nt("定位")).OnClick(func() { a.alert(a.disk.Reveal(r.path)) })
+					ui.Button(c, nt("查看占用进程")).OnClick(func() { a.openLockInspector(r.path) })
 					if a.disk.Platform() == "darwin" {
 						ui.Button(c, nt("快速查看")).OnClick(func() { a.alert(a.disk.QuickLook(r.path)) })
 					}

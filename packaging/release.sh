@@ -53,4 +53,82 @@ cask "diskkite" do
   ]
 end
 EOF
+  win_x64_sha=$(awk "/$prefix-windows-amd64\.zip/{print \$1}" "build/$tag/SHA256SUMS.txt")
+  win_arm_sha=$(awk "/$prefix-windows-arm64\.zip/{print \$1}" "build/$tag/SHA256SUMS.txt")
+  cat > "build/$tag/diskkite.json" <<EOF
+{
+  "version": "$version",
+  "description": "Local-first disk space analyzer and safe cleanup tool",
+  "homepage": "https://github.com/zkevindev/DiskKite",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/zkevindev/DiskKite/releases/download/v$version/$prefix-windows-amd64.zip",
+      "hash": "$win_x64_sha"
+    },
+    "arm64": {
+      "url": "https://github.com/zkevindev/DiskKite/releases/download/v$version/$prefix-windows-arm64.zip",
+      "hash": "$win_arm_sha"
+    }
+  },
+  "bin": [
+    ["DiskKite-cli.exe", "diskkite"]
+  ],
+  "shortcuts": [
+    ["DiskKite.exe", "DiskKite"]
+  ],
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/zkevindev/DiskKite/releases/download/v\$version/DiskKite-\$version-windows-amd64.zip"
+      },
+      "arm64": {
+        "url": "https://github.com/zkevindev/DiskKite/releases/download/v\$version/DiskKite-\$version-windows-arm64.zip"
+      }
+    }
+  }
+}
+EOF
+  mkdir -p "build/$tag/winget"
+  cat > "build/$tag/winget/zkevindev.DiskKite.yaml" <<EOF
+PackageIdentifier: zkevindev.DiskKite
+PackageVersion: $version
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.6.0
+EOF
+  cat > "build/$tag/winget/zkevindev.DiskKite.installer.yaml" <<EOF
+PackageIdentifier: zkevindev.DiskKite
+PackageVersion: $version
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: DiskKite.exe
+    PortableCommandAlias: DiskKite
+  - RelativeFilePath: DiskKite-cli.exe
+    PortableCommandAlias: diskkite
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/zkevindev/DiskKite/releases/download/v$version/$prefix-windows-amd64.zip
+    InstallerSha256: $win_x64_sha
+  - Architecture: arm64
+    InstallerUrl: https://github.com/zkevindev/DiskKite/releases/download/v$version/$prefix-windows-arm64.zip
+    InstallerSha256: $win_arm_sha
+ManifestType: installer
+ManifestVersion: 1.6.0
+EOF
+  cat > "build/$tag/winget/zkevindev.DiskKite.locale.en-US.yaml" <<EOF
+PackageIdentifier: zkevindev.DiskKite
+PackageVersion: $version
+PackageLocale: en-US
+Publisher: zkevindev
+PublisherUrl: https://github.com/zkevindev/DiskKite
+PackageName: DiskKite
+PackageUrl: https://github.com/zkevindev/DiskKite
+License: MIT
+ShortDescription: Local-first disk space analyzer and safe cleanup tool
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0
+EOF
 fi

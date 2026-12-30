@@ -54,6 +54,7 @@ var nativePages = []string{"空间体检", "系统状态", "监听端口", "项�
 
 type nativeDashboard struct {
 	advisor    advisorState
+	locks      lockInspectorState
 	issuesOpen bool
 	nativeWorkspace
 	xcodeDays   int
@@ -109,6 +110,17 @@ func startNative(d *Disk) {
 		}
 	})
 	a.win.OnClosed(func() { nativeWindow = nil; a.stop() })
+	a.win.OnFileDrop(func(e *mygo.FileDropEvent) {
+		if e == nil || len(e.Paths) == 0 || a.busy {
+			return
+		}
+		target := e.Paths[0]
+		a.win.Update(func() {
+			if !a.win.IsDestroyed() && !a.busy {
+				a.openLockInspector(target)
+			}
+		})
+	})
 	a.refresh()
 	if a.cfg.AutoCheckUpdates {
 		go func() {
@@ -274,6 +286,9 @@ func (a *nativeDashboard) resetFilter() {
 }
 func (a *nativeDashboard) navigate(n int) {
 	a.issuesOpen = false
+	if a.locks.open {
+		a.locks = lockInspectorState{}
+	}
 	if a.advisor.open {
 		a.stop()
 		a.advisor.open = false
@@ -325,6 +340,10 @@ func (a *nativeDashboard) view(c *ui.Context) {
 		ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(16, 24).Gap(13).Children(func() {
 			if a.issuesOpen {
 				a.issueView(c)
+				return
+			}
+			if a.locks.open {
+				a.lockInspectorView(c)
 				return
 			}
 			if a.advisor.open {

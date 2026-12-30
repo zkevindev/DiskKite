@@ -39,12 +39,34 @@ type SystemBattery struct {
 	MaxCapacity int    `json:"maxCapacity,omitempty"`
 }
 
+type DiskHealth struct {
+	Available      bool    `json:"available"`
+	Device         string  `json:"device,omitempty"`
+	Model          string  `json:"model,omitempty"`
+	Protocol       string  `json:"protocol,omitempty"`
+	SolidState     bool    `json:"solidState,omitempty"`
+	SmartStatus    string  `json:"smartStatus,omitempty"`
+	WearPercent    int     `json:"wearPercent"` // 0..100, -1 if unknown
+	AvailableSpare int     `json:"availableSpare,omitempty"`
+	DataWrittenTB  float64 `json:"dataWrittenTB,omitempty"`
+	DataReadTB     float64 `json:"dataReadTB,omitempty"`
+	PowerOnHours   int64   `json:"powerOnHours,omitempty"`
+	TemperatureC   int     `json:"temperatureC,omitempty"`
+	MediaErrors    int64   `json:"mediaErrors,omitempty"`
+	Source         string  `json:"source,omitempty"`
+}
+
 type LaunchAgentInfo struct {
-	Label     string `json:"label"`
-	Program   string `json:"program"`
-	Path      string `json:"path"`
-	RunAtLoad bool   `json:"runAtLoad"`
-	Disabled  bool   `json:"disabled"`
+	Label         string `json:"label"`
+	Program       string `json:"program"`
+	Path          string `json:"path"`
+	RunAtLoad     bool   `json:"runAtLoad"`
+	Disabled      bool   `json:"disabled"`
+	TargetMissing bool   `json:"targetMissing,omitempty"`
+	AppInTrash    bool   `json:"appInTrash,omitempty"`
+	Signature     string `json:"signature,omitempty"` // "signed", "adhoc", "unsigned", ""
+	TeamID        string `json:"teamId,omitempty"`
+	StatusNote    string `json:"statusNote,omitempty"`
 }
 
 type MaintenanceItem struct {
@@ -66,6 +88,7 @@ type SystemHealthReport struct {
 	CPU           SystemCPU         `json:"cpu"`
 	Memory        SystemMemory      `json:"memory"`
 	Volume        Volume            `json:"volume"`
+	Disk          DiskHealth        `json:"disk"`
 	Battery       SystemBattery     `json:"battery"`
 	LaunchAgents  []LaunchAgentInfo `json:"launchAgents"`
 	Maintenance   []MaintenanceItem `json:"maintenance"`

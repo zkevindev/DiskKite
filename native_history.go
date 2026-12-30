@@ -62,12 +62,74 @@ func (a *nativeDashboard) historyView(c *ui.Context) {
 			if len(points) == 0 {
 				return
 			}
-			note(c, nt("各次记录的可用空间占比"))
-			ui.Row(c).Height(64).Gap(2).AlignItems(ui.End).Children(func() {
-				for _, pt := range points {
-					ui.Box(c).Grow(1).Basis(0).Height(max(2, 64*float32(pt.Available)/float32(max(1, pt.Total)))).Radius(2).Background(teal(t)).Tooltip(when(pt.At) + " · " + nativeSize(pt.Available))
+			note(c, nt("点击任意柱条可回溯该时刻较上次的可用空间变化；橙色表示单次突降超过 1 GiB。"))
+			selectedIdx := len(points) - 1
+			if a.historyPickAt > 0 {
+				for i, pt := range points {
+					if pt.At == a.historyPickAt {
+						selectedIdx = i
+						break
+					}
+				}
+			}
+			ui.Row(c).Height(68).Gap(2).AlignItems(ui.End).Children(func() {
+				for i, pt := range points {
+					idx := i
+					at := pt.At
+					barColor := teal(t)
+					if idx > 0 && pt.Available+1<<30 <= points[idx-1].Available {
+						barColor = t.Warning
+					}
+					if idx == selectedIdx {
+						barColor = accentBlue(t)
+					}
+					tip := when(pt.At) + " · " + nativeSize(pt.Available)
+					if idx > 0 {
+						tip += " (" + changeText(pt.Available-points[idx-1].Available) + ")"
+					}
+					ui.Box(c.Key(at)).Grow(1).Basis(0).Height(max(4, 68*float32(pt.Available)/float32(max(1, pt.Total)))).Radius(2).Background(barColor).Tooltip(tip).Label(when(pt.At)).OnClick(func() {
+						a.historyPickAt = at
+					})
 				}
 			})
+			if selectedIdx > 0 {
+				attr := CompareSpacePoints(points[selectedIdx-1], points[selectedIdx])
+				ui.Box(c).Height(1).Background(rule(t))
+				inline(c, func() {
+					ui.Text(c, nt("空间变化回溯")).FontSize(13).Bold().TextColor(ink(t))
+					note(c, when(attr.FromAt)+" → "+when(attr.ToAt))
+					ui.Spacer(c)
+					deltaColor := teal(t)
+					if attr.FreeDelta < 0 {
+						deltaColor = t.Warning
+					}
+					ui.Text(c, nt("可用空间 ")+changeText(attr.FreeDelta)).FontSize(13).Bold().TextColor(deltaColor)
+				})
+				if len(attr.TopGrown) > 0 {
+					for _, item := range attr.TopGrown[:min(5, len(attr.TopGrown))] {
+						entry := item
+						inline(c, func() {
+							ui.Text(c, nt(entry.Label)).FontSize(12).FontWeight(560).TextColor(ink(t))
+							ui.Spacer(c)
+							ui.Text(c, "+"+nativeSize(entry.Delta)).FontSize(12).Bold().TextColor(t.Warning)
+							ui.Text(c, "("+nativeSize(entry.After)+")").FontSize(11).TextColor(hint(t))
+							if entry.Kind == "category" && entry.Key != "bin" && entry.Key != "hidden" {
+								ui.Button(c.Key("jump:"+entry.Key), nt("去查看")).OnClick(func() { a.openCategory(entry.Key) })
+							}
+						})
+					}
+				} else if len(attr.TopShrunk) > 0 {
+					for _, item := range attr.TopShrunk[:min(3, len(attr.TopShrunk))] {
+						inline(c, func() {
+							ui.Text(c, nt(item.Label)).FontSize(12).TextColor(ink(t))
+							ui.Spacer(c)
+							ui.Text(c, "-"+nativeSize(-item.Delta)).FontSize(12).Bold().TextColor(teal(t))
+						})
+					}
+				} else {
+					note(c, nt("这两次记录未附带分类明细。完成空间体检或定时守护后，将自动附带分类变化归因。"))
+				}
+			}
 		}
 	})
 	scrollBody(c, a.historyTab, func() {
@@ -87,10 +149,41 @@ func (a *nativeDashboard) historyView(c *ui.Context) {
 				note(c, nt("暂无清理记录"))
 			}
 		} else {
+			selectedIdx := len(points) - 1
+			if a.historyPickAt > 0 {
+				for i, pt := range points {
+					if pt.At == a.historyPickAt {
+						selectedIdx = i
+						break
+					}
+				}
+			}
 			for i := len(points) - 1; i >= 0; i-- {
-				p := points[i]
-				inline(c, func() {
+				idx := i
+				p := points[idx]
+				row := ui.Row(c.Key(p.At)).Gap(9).Padding(7, 8).Radius(7).AlignItems(ui.Center)
+				if idx == selectedIdx {
+					row.Background(accentBlue(t).Alpha(.08))
+				} else if row.Hovered() {
+					row.Background(panelColor(t))
+				}
+				row.OnClick(func() { a.historyPickAt = p.At }).Children(func() {
 					ui.Text(c, when(p.At))
+					if p.Source == "checkup" {
+						chip(c, nt("体检"), accentBlue(t))
+					} else if p.Source == "guard" {
+						chip(c, nt("守护"), violet(t))
+					}
+					if idx > 0 {
+						delta := p.Available - points[idx-1].Available
+						if delta != 0 {
+							dc := teal(t)
+							if delta < 0 {
+								dc = t.Warning
+							}
+							ui.Text(c, changeText(delta)).FontSize(12).TextColor(dc)
+						}
+					}
 					ui.Spacer(c)
 					note(c, nt("可用 / 总容量"))
 					ui.Text(c, nativeSize(p.Available)+" / "+nativeSize(p.Total)).Bold()
