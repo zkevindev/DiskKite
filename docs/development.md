@@ -26,7 +26,15 @@ go test -count=1 ./...
 go build .
 ```
 
-默认构建当前系统的可执行文件。只有经典构建会嵌入界面脚本。使用 Node.js 可检查这些脚本的语法。
+默认构建当前系统的可执行文件。在 macOS 上运行以下命令，生成当前架构的应用包并验证临时签名：
+
+```sh
+./build.sh
+open build/DiskKite.app
+```
+
+<details>
+<summary>经典 Web 界面脚本检查（仅 <code>-tags classic</code> 构建需要）</summary>
 
 ```sh
 node --check web/app.js
@@ -40,18 +48,19 @@ node --check web/insights.js
 cat web/app.js web/files.js web/space.js web/growth.js web/i18n.js web/ports.js web/insights.js | node --check
 ```
 
-在 macOS 上运行以下命令，生成当前架构的应用包并验证临时签名。
-
-```sh
-./build.sh
-open build/DiskKite.app
-```
+</details>
 
 ## 代码入口
 
 | 位置 | 负责的功能 |
 | --- | --- |
-| [main.go](../main.go) · [native.go](../native.go) · [native_workspace.go](../native_workspace.go) | 命令行、原生窗口、页面状态和异步扫描 |
+| [main.go](../main.go) · [native.go](../native.go) · [native_workspace.go](../native_workspace.go) | 命令行、原生窗口、文件拖放、页面状态与异步扫描 |
+| [locks.go](../locks.go) · [native_locks.go](../native_locks.go) | 跨平台文件/目录占用句柄排查（macOS `lsof` / Linux `/proc` / Windows Restart Manager） |
+| [mcp.go](../mcp.go) | 可选只读本地 MCP Server（stdio JSON-RPC 2.0，复用只读诊断能力） |
+| [history.go](../history.go) · [native_history.go](../native_history.go) · [timeline.go](../timeline.go) | 容量历史、体检/守护分类归因、柱图突降回溯与多快照时间轴对比 |
+| [syshealth.go](../syshealth.go) · [syshealth_darwin.go](../syshealth_darwin.go) · [native_system.go](../native_system.go) | 系统健康、SSD SMART 指标解析与 macOS `LaunchAgents` 残留状态检测 |
+| [advisor.go](../advisor.go) · [advisor_client.go](../advisor_client.go) · [native_advisor.go](../native_advisor.go) | 离线清理规划与可选 AI 深入分析（严格脱敏聚合投影） |
+| [app_versions.go](../app_versions.go) · [app_versions_darwin.go](../app_versions_darwin.go) | macOS 应用版本、测试通道、隐藏备份与更新暂存核对 |
 | [internal/scan](../internal/scan) | 文件遍历、空间计量、排除规则和重复检测 |
 | [internal/rules](../internal/rules) · [internal/apps](../internal/apps) | 缓存规则和应用数据目录匹配 |
 | [worktrees.go](../worktrees.go) · [internal/scan/checkout.go](../internal/scan/checkout.go) | 本机 Git 单仓库与工作区工作树识别、忽略目录诊断、失效登记与非强制移除 |
@@ -67,16 +76,16 @@ open build/DiskKite.app
 
 ## 发行打包
 
-在 macOS 上运行 [打包脚本](../packaging/release.sh)，可以在 `build/v1.34.0/` 生成三平台、两种架构的压缩包及 SHA-256 校验清单。此命令仅写入本地文件。
+在 macOS 上运行 [打包脚本](../packaging/release.sh)，可以在 `build/<tag>/` 生成三平台、两种架构的压缩包、`SHA256SUMS.txt` 校验清单，以及正式版对应的 **Homebrew Cask**（`diskkite.rb`）、**Windows Scoop**（`diskkite.json`）和 **Winget**（`winget/*.yaml`）发布清单。此命令仅写入本地文件。
 
 ```sh
-./packaging/release.sh v1.34.0
-(cd build/v1.34.0 && shasum -a 256 -c SHA256SUMS.txt)
+./packaging/release.sh v1.35.0
+(cd build/v1.35.0 && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-发布新版本时，同步更新 [应用版本](../packaging/Info.plist)、[发布说明](../packaging/notes.md)、[Homebrew Cask](../Casks/diskkite.rb) 和 [首页下载链接](../README.md#下载安装)。推送形如 `v1.34.0` 的标签会触发 [GitHub Actions 工作流](../.github/workflows/build.yml)。三平台测试和命令行检查通过后，工作流打包并创建 GitHub Release。带预发布后缀的版本会标记为预发布。
+发布新版本时，同步更新 [应用版本](../packaging/Info.plist)、[发布说明](../packaging/notes.md) 和 [Homebrew Cask](../Casks/diskkite.rb)（[README 首页](../README.md#下载与安装) 自动指向 `releases/latest`，无需逐版修改）。推送形如 `v1.35.0` 的标签会触发 [GitHub Actions 工作流](../.github/workflows/build.yml)，三平台测试和命令行检查通过后自动打包并创建 GitHub Release；带预发布后缀的版本会标记为预发布。
 
-发布后请核对标签对应的提交、六个压缩包和 `SHA256SUMS.txt`，确认首页各平台链接指向同一版本。
+发布后请核对标签对应的提交、六个压缩包与 `SHA256SUMS.txt`。
 
 ## 原生界面与经典构建
 
@@ -93,7 +102,9 @@ macOS 可运行 `./packaging/preview.sh` 生成 `build/DiskKite Preview.app`。�
 - 在 macOS 的内置位置核对候选文件时，目录勾选不能直接提交删除。对比自选目录和磁盘卷的只读状态，测试永久保护规则、清理方案和按批次恢复。
 - 在窄窗口切换中英文、单位和外观，重启后检查设置是否保留。分别在三平台验证文件选择、系统确认对话框和回收站操作。
 
-使用示例数据生成文档截图，不读取用户目录或真实进程。先创建输出目录，再按需运行以下命令。
+### 生成文档截图
+
+使用示例数据生成文档截图，不读取用户目录或真实进程。先创建输出目录，再按需运行以下命令：
 
 ```sh
 mkdir -p build/views
@@ -101,4 +112,7 @@ DISKKITE_SHOWCASE_JPEG=docs/images/native.jpg go test -count=1 -run '^TestNative
 DISKKITE_SHOWCASE_LANG=en DISKKITE_SHOWCASE_JPEG=docs/images/native-en.jpg go test -count=1 -run '^TestNativeShowcase$' .
 DISKKITE_NATIVE_PREVIEWS=build/views go test -count=1 -run '^TestNativePagePreviews$' .
 for img in map types ports settings; do cp "build/views/$img.png" "docs/images/native-$img.png"; done
+DISKKITE_DOC_SCREENSHOTS=docs/images go test -count=1 -run '^TestNativeDocScreenshots$' .
 ```
+
+> `TestNativeDocScreenshots` 会以统一的 `1060×720` 浅色原生界面重新生成 `docs/images/` 下的文档配图（包含空间分析、大文件、回收区、应用版本、文件占用排查、容量突降回溯、SSD 健康与监听端口）。

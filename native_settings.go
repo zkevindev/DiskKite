@@ -239,6 +239,10 @@ func (a *nativeDashboard) localView(c *ui.Context) {
 			}
 		})
 	})
+	panel(c, nt("本地 AI / MCP 接入"), func() {
+		note(c, nt("默认关闭，按需在 Claude Code、Cursor 或 Codex 中配置只读 MCP Server，让 AI 直接排查空间占用、文件锁与历史突降，绝不自动删除文件。"))
+		ui.Text(c, mcpConfigSnippet()).Selectable().FontSize(11)
+	})
 	panel(c, "DiskKite  ·  "+a.disk.AppVersion(), func() {
 		field(c, nt("启动时从 GitHub 检查更新"), func() {
 			s := a.cfg

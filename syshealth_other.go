@@ -20,6 +20,7 @@ func collectSystemHealth(ctx context.Context, _ string) (SystemHealthReport, err
 		CollectedAt:  time.Now().UnixMilli(),
 		CPU:          SystemCPU{Model: runtime.GOARCH, Cores: runtime.NumCPU()},
 		Memory:       SystemMemory{Pressure: "normal"},
+		Disk:         collectOtherDiskHealth(ctx),
 		LaunchAgents: []LaunchAgentInfo{},
 		Maintenance:  defaultMaintenanceItems(),
 	}
@@ -74,4 +75,41 @@ func collectSystemHealth(ctx context.Context, _ string) (SystemHealthReport, err
 		}
 	}
 	return report, ctx.Err()
+}
+
+func collectOtherDiskHealth(_ context.Context) DiskHealth {
+	h := DiskHealth{WearPercent: -1}
+	if runtime.GOOS != "linux" {
+		return h
+	}
+	entries, err := os.ReadDir("/sys/block")
+	if err != nil {
+		return h
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if strings.HasPrefix(name, "loop") || strings.HasPrefix(name, "ram") || strings.HasPrefix(name, "dm-") {
+			continue
+		}
+		modelRaw, err := os.ReadFile("/sys/block/" + name + "/device/model")
+		if err != nil {
+			continue
+		}
+		model := strings.TrimSpace(string(modelRaw))
+		if model == "" {
+			continue
+		}
+		h.Available = true
+		h.Device = name
+		h.Model = model
+		h.Source = "sysfs"
+		if rot, err := os.ReadFile("/sys/block/" + name + "/queue/rotational"); err == nil && strings.TrimSpace(string(rot)) == "0" {
+			h.SolidState = true
+		}
+		if strings.HasPrefix(name, "nvme") {
+			h.Protocol = "NVMe"
+		}
+		break
+	}
+	return h
 }

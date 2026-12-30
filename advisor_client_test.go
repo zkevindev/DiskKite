@@ -54,9 +54,9 @@ func TestAdvisorPlan(t *testing.T) {
 func TestAdvisorHistory(t *testing.T) {
 	a := advisorFixture(t)
 	now, total := a.report.ScannedAt, a.report.Volume.Total
-	pts := []SpacePoint{{now, total, 0}, {now - 1, total - 1, 10}, {now - 5, total, -1}}
+	pts := []SpacePoint{{At: now, Total: total, Available: 0}, {At: now - 1, Total: total - 1, Available: 10}, {At: now - 5, Total: total, Available: -1}}
 	for i := 1; i <= 17; i++ {
-		pts = append(pts, SpacePoint{now - int64(i)*time.Hour.Milliseconds(), total, int64(130+i) << 30})
+		pts = append(pts, SpacePoint{At: now - int64(i)*time.Hour.Milliseconds(), Total: total, Available: int64(130+i) << 30})
 	}
 	f := projectAdvisor(a.report, &a.details, pts, "appcaches")
 	trend := trendFor(f)

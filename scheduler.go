@@ -174,8 +174,8 @@ func (d *Disk) RunGuardCheck(ctx context.Context, lowGiB, spikeGiB int, notify b
 	if err != nil {
 		return st, err
 	}
-	_, _ = d.RecordSpace()
-	_, _ = d.TakeTimelineSnapshot(ctx, "定时守护快照")
+	snap, _ := d.TakeTimelineSnapshot(ctx, "定时守护快照")
+	_, _ = d.recordGuardSpace(vol, snap.Folders)
 	var delta int64
 	if prevAvail > 0 {
 		delta = prevAvail - int64(vol.Available) // positive means disk space consumed

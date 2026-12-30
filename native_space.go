@@ -234,7 +234,7 @@ func (a *nativeDashboard) space(c *ui.Context) {
 	a.rowList(c, rows, nt("搜索名称、路径或类型"))
 }
 func fileKindName(kind string) string {
-	names := map[string]string{"video": nt("视频"), "images": nt("图片"), "audio": nt("音频"), "documents": nt("文档"), "archives": nt("压缩包"), "models": nt("模型文件"), "code": nt("代码与配置"), "other": nt("其他"), "apps": nt("应用与安装包"), "databases": nt("数据库"), "noExtension": nt("无扩展名")}
+	names := map[string]string{"video": nt("视频"), "images": nt("图片"), "audio": nt("音频"), "documents": nt("文档"), "archives": nt("压缩包"), "models": nt("模型文件"), "code": nt("代码与配置"), "other": nt("其他"), "apps": nt("应用与安装包"), "databases": nt("数据库"), "logs": nt("日志"), "noExtension": nt("无扩展名")}
 	if name := names[kind]; name != "" {
 		return name
 	}

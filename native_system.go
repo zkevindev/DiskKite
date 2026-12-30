@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -54,6 +55,68 @@ func (a *nativeDashboard) system(c *ui.Context) {
 					meter("pulse", nt("剩余电量"), fmt.Sprintf(nt("电池循环 %d 次"), h.Battery.Cycles), float64(h.Battery.Percent), accentBlue(t))
 				}
 			})
+			if h.Disk.Available {
+				panel(c, nt("SSD / 磁盘健康"), func() {
+					inline(c, func() {
+						tileIcon(c, "drive", teal(t))
+						ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+							title := h.Disk.Model
+							if title == "" {
+								title = h.Disk.Device
+							}
+							if title == "" {
+								title = nt("内置存储")
+							}
+							if h.Disk.Protocol != "" {
+								title += "  ·  " + h.Disk.Protocol
+							}
+							line(c, title, 14, ink(t), 600)
+							var stats []string
+							if h.Disk.WearPercent >= 0 {
+								stats = append(stats, fmt.Sprintf(nt("已损耗 %d%%（剩余寿命 %d%%）"), h.Disk.WearPercent, max(0, 100-h.Disk.WearPercent)))
+							}
+							if h.Disk.DataWrittenTB > 0 {
+								stats = append(stats, fmt.Sprintf(nt("累计写入 %.1f TB"), h.Disk.DataWrittenTB))
+							}
+							if h.Disk.DataReadTB > 0 {
+								stats = append(stats, fmt.Sprintf(nt("累计读取 %.1f TB"), h.Disk.DataReadTB))
+							}
+							if h.Disk.PowerOnHours > 0 {
+								stats = append(stats, fmt.Sprintf(nt("通电 %d 小时"), h.Disk.PowerOnHours))
+							}
+							if h.Disk.TemperatureC > 0 {
+								stats = append(stats, fmt.Sprintf("%d°C", h.Disk.TemperatureC))
+							}
+							if len(stats) > 0 {
+								line(c, strings.Join(stats, "  ·  "), 12, hint(t), 500)
+							}
+						})
+						if h.Disk.SmartStatus != "" {
+							sc := teal(t)
+							label := nt("SMART 健康")
+							if strings.EqualFold(h.Disk.SmartStatus, "Failing") {
+								sc = t.Warning
+								label = nt("SMART 异常")
+							} else if !strings.EqualFold(h.Disk.SmartStatus, "Verified") {
+								sc = hint(t)
+								label = h.Disk.SmartStatus
+							}
+							chip(c, label, sc)
+						}
+					})
+					if h.Disk.WearPercent >= 0 {
+						ui.Row(c).Height(6).Radius(3).Background(rule(t)).Children(func() {
+							pct := float32(max(1, min(100, h.Disk.WearPercent)))
+							barColor := teal(t)
+							if h.Disk.WearPercent >= 80 {
+								barColor = t.Warning
+							}
+							ui.Box(c).Basis(0).Grow(pct).Height(6).Radius(3).Background(barColor)
+							ui.Box(c).Basis(0).Grow(100 - pct)
+						})
+					}
+				})
+			}
 			for _, item := range h.Maintenance {
 				panel(c, item.Title, func() {
 					note(c, item.Detail)
@@ -73,15 +136,51 @@ func (a *nativeDashboard) system(c *ui.Context) {
 				})
 			}
 			if len(h.LaunchAgents) > 0 {
-				ui.Textf(c, nt("启动项  ·  %d"), len(h.LaunchAgents)).FontSize(15).Bold().TextColor(ink(t))
+				orphans := 0
+				for _, item := range h.LaunchAgents {
+					if item.TargetMissing || item.AppInTrash {
+						orphans++
+					}
+				}
+				inline(c, func() {
+					ui.Textf(c, nt("启动项  ·  %d"), len(h.LaunchAgents)).FontSize(15).Bold().TextColor(ink(t))
+					if orphans > 0 {
+						chip(c, fmt.Sprintf(nt("发现 %d 项疑似残留"), orphans), t.Warning)
+					}
+				})
 				for _, item := range h.LaunchAgents[:min(a.limit, len(h.LaunchAgents))] {
-					ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-						glyph(c, "settings", 16, hint(t))
-						ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() { line(c, item.Label, 13, ink(t), 580); line(c, a.shortPath(item.Path), 12, hint(t), 450) })
-						if item.Disabled {
+					agent := item
+					ui.Row(c.Key(agent.Path)).Gap(10).AlignItems(ui.Center).Children(func() {
+						ic := hint(t)
+						if agent.TargetMissing || agent.AppInTrash {
+							ic = t.Warning
+						}
+						glyph(c, "settings", 16, ic)
+						ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+							line(c, agent.Label, 13, ink(t), 580)
+							sub := a.shortPath(agent.Path)
+							if agent.StatusNote != "" {
+								sub = nt(agent.StatusNote) + "  ·  " + sub
+							}
+							line(c, sub, 12, hint(t), 450)
+						})
+						if agent.AppInTrash {
+							chip(c, nt("应用已移至废纸篓"), t.Warning)
+						} else if agent.TargetMissing {
+							chip(c, nt("目标缺失"), t.Warning)
+						}
+						if agent.Signature == "adhoc" {
+							chip(c, nt("本地临时签名"), violet(t))
+						} else if agent.Signature == "unsigned" {
+							chip(c, nt("未签名"), hint(t))
+						}
+						if agent.Disabled {
 							chip(c, nt("已禁用"), hint(t))
-						} else if item.RunAtLoad {
+						} else if agent.RunAtLoad {
 							chip(c, nt("加载时运行"), teal(t))
+						}
+						if a.disk != nil && agent.Path != "" {
+							ui.Button(c, nt("定位")).OnClick(func() { a.alert(a.disk.Reveal(agent.Path)) })
 						}
 					})
 					divider(c)

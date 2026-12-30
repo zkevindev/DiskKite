@@ -88,7 +88,7 @@ func TestHistoryExplicitBoundedAndCorrupt(t *testing.T) {
 		t.Fatal("unselected root")
 	}
 	for i := 1; i <= maxPoints+1; i++ {
-		if _, err := spaceHistory(home, &SpacePoint{int64(i), 500, int64(i)}); err != nil {
+		if _, err := spaceHistory(home, &SpacePoint{At: int64(i), Total: 500, Available: int64(i)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -101,7 +101,7 @@ func TestHistoryExplicitBoundedAndCorrupt(t *testing.T) {
 		if err := os.WriteFile(path, []byte(bad), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := spaceHistory(home, &SpacePoint{5, 10, 5}); err == nil {
+		if _, err := spaceHistory(home, &SpacePoint{At: 5, Total: 10, Available: 5}); err == nil {
 			t.Fatal("bad history accepted")
 		}
 		if data, err := os.ReadFile(path); err != nil || string(data) != bad {
@@ -115,7 +115,7 @@ func TestHistoryRefusesLink(t *testing.T) {
 	if err := os.Symlink(other, filepath.Join(home, ".diskkite")); err != nil {
 		t.Skip(err)
 	}
-	if _, err := spaceHistory(home, &SpacePoint{1, 10, 5}); err == nil {
+	if _, err := spaceHistory(home, &SpacePoint{At: 1, Total: 10, Available: 5}); err == nil {
 		t.Fatal("wrote through link")
 	}
 	if _, err := os.Stat(filepath.Join(other, historyName)); !os.IsNotExist(err) {

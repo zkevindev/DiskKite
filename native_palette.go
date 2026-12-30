@@ -23,6 +23,8 @@ func (a *nativeDashboard) shortcuts(c *ui.Context) bool {
 			a.palette = false
 		} else if a.issuesOpen {
 			a.issuesOpen = false
+		} else if a.locks.open {
+			a.closeLockInspector()
 		} else if a.advisor.open {
 			a.leaveAdvisor()
 		} else if a.focus != nil {
@@ -56,6 +58,7 @@ func (a *nativeDashboard) shortcuts(c *ui.Context) bool {
 		}
 		add(nt(name), func() { a.navigate(page) })
 	}
+	add(nt("文件占用排查"), func() { a.openLockInspector("") })
 	for _, p := range a.disk.PresetModules() {
 		if p.MacOnly && a.disk.Platform() != "darwin" {
 			continue

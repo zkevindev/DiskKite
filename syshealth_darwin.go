@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"math"
@@ -171,6 +172,200 @@ func parseDarwinBattery(ctx context.Context) SystemBattery {
 	return batt
 }
 
+func diskutilJSON(ctx context.Context, target string) []byte {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	plistRaw, err := exec.CommandContext(ctx, "/usr/sbin/diskutil", "info", "-plist", target).Output()
+	if err != nil || len(plistRaw) == 0 {
+		return nil
+	}
+	cmd := exec.CommandContext(ctx, "/usr/bin/plutil", "-convert", "json", "-o", "-", "-")
+	cmd.Stdin = bytes.NewReader(plistRaw)
+	jsonRaw, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
+	return jsonRaw
+}
+
+type darwinDiskUtilInfo struct {
+	DeviceIdentifier   string           `json:"DeviceIdentifier"`
+	ParentWholeDisk    string           `json:"ParentWholeDisk"`
+	MediaName          string           `json:"MediaName"`
+	BusProtocol        string           `json:"BusProtocol"`
+	SolidState         bool             `json:"SolidState"`
+	SMARTStatus        string           `json:"SMARTStatus"`
+	APFSPhysicalStores []map[string]any `json:"APFSPhysicalStores"`
+	SMARTKeys          map[string]any   `json:"SMARTDeviceSpecificKeysMayVaryNotGuaranteed"`
+}
+
+func smartInt(m map[string]any, key string) (int64, bool) {
+	v, ok := m[key]
+	if !ok || v == nil {
+		return 0, false
+	}
+	switch n := v.(type) {
+	case float64:
+		return int64(n), true
+	case int64:
+		return n, true
+	case int:
+		return int64(n), true
+	}
+	return 0, false
+}
+
+func parentWholeDiskID(storeID string) string {
+	storeID = strings.TrimSpace(storeID)
+	if !strings.HasPrefix(storeID, "disk") {
+		return ""
+	}
+	rest := storeID[len("disk"):]
+	if idx := strings.IndexByte(rest, 's'); idx > 0 {
+		return "disk" + rest[:idx]
+	}
+	return storeID
+}
+
+func parseDarwinDiskUtilJSON(rootRaw, physRaw []byte) DiskHealth {
+	h := DiskHealth{WearPercent: -1}
+	var root, phys darwinDiskUtilInfo
+	hasRoot := len(rootRaw) > 0 && json.Unmarshal(rootRaw, &root) == nil
+	hasPhys := len(physRaw) > 0 && json.Unmarshal(physRaw, &phys) == nil
+	if !hasRoot && !hasPhys {
+		return h
+	}
+	pickStr := func(a, b string) string {
+		if strings.TrimSpace(a) != "" {
+			return strings.TrimSpace(a)
+		}
+		return strings.TrimSpace(b)
+	}
+	h.Device = pickStr(phys.DeviceIdentifier, root.ParentWholeDisk)
+	if h.Device == "" {
+		h.Device = root.DeviceIdentifier
+	}
+	h.Model = pickStr(phys.MediaName, root.MediaName)
+	h.Protocol = pickStr(phys.BusProtocol, root.BusProtocol)
+	h.SolidState = phys.SolidState || root.SolidState
+	h.SmartStatus = pickStr(phys.SMARTStatus, root.SMARTStatus)
+
+	smart := phys.SMARTKeys
+	if len(smart) == 0 {
+		smart = root.SMARTKeys
+	}
+	if len(smart) > 0 {
+		if v, ok := smartInt(smart, "PERCENTAGE_USED"); ok && v >= 0 && v <= 100 {
+			h.WearPercent = int(v)
+		}
+		if v, ok := smartInt(smart, "AVAILABLE_SPARE"); ok && v > 0 && v <= 100 {
+			h.AvailableSpare = int(v)
+		}
+		if v, ok := smartInt(smart, "DATA_UNITS_WRITTEN_0"); ok && v > 0 {
+			// NVMe SMART reports data units in units of 1000 * 512 bytes (512,000 bytes).
+			tb := float64(v) * 512000 / 1e12
+			h.DataWrittenTB = math.Round(tb*100) / 100
+		}
+		if v, ok := smartInt(smart, "DATA_UNITS_READ_0"); ok && v > 0 {
+			tb := float64(v) * 512000 / 1e12
+			h.DataReadTB = math.Round(tb*100) / 100
+		}
+		if v, ok := smartInt(smart, "POWER_ON_HOURS_0"); ok && v > 0 {
+			h.PowerOnHours = v
+		}
+		if v, ok := smartInt(smart, "TEMPERATURE"); ok && v > 0 {
+			if v > 200 {
+				h.TemperatureC = int(v - 273)
+			} else if v <= 150 {
+				h.TemperatureC = int(v)
+			}
+		}
+		if v, ok := smartInt(smart, "MEDIA_ERRORS_0"); ok && v >= 0 {
+			h.MediaErrors = v
+		}
+	}
+	if h.Model != "" || h.SmartStatus != "" || h.WearPercent >= 0 {
+		h.Available = true
+		h.Source = "diskutil"
+	}
+	return h
+}
+
+func parseDarwinDiskHealth(ctx context.Context) DiskHealth {
+	rootRaw := diskutilJSON(ctx, "/")
+	if len(rootRaw) == 0 {
+		return DiskHealth{WearPercent: -1}
+	}
+	var root darwinDiskUtilInfo
+	var physRaw []byte
+	if json.Unmarshal(rootRaw, &root) == nil {
+		var physID string
+		for _, store := range root.APFSPhysicalStores {
+			if s, ok := store["APFSPhysicalStore"].(string); ok && s != "" {
+				physID = parentWholeDiskID(s)
+				break
+			}
+		}
+		if physID == "" && root.ParentWholeDisk != "" {
+			physID = root.ParentWholeDisk
+		}
+		if physID != "" {
+			physRaw = diskutilJSON(ctx, physID)
+		}
+	}
+	return parseDarwinDiskUtilJSON(rootRaw, physRaw)
+}
+
+func inspectLaunchAgentTarget(ctx context.Context, home string, info *LaunchAgentInfo, checkSig bool) {
+	prog := strings.TrimSpace(info.Program)
+	if prog == "" {
+		return
+	}
+	if strings.HasPrefix(prog, "~/") && home != "" {
+		prog = filepath.Join(home, prog[2:])
+	}
+	if !filepath.IsAbs(prog) {
+		return
+	}
+	clean := filepath.Clean(prog)
+	if strings.Contains(clean, "/.Trash/") || strings.HasSuffix(clean, "/.Trash") {
+		info.AppInTrash = true
+		info.StatusNote = "应用已移至废纸篓，疑似残留启动项"
+		return
+	}
+	if _, err := os.Lstat(clean); err != nil {
+		if os.IsNotExist(err) {
+			info.TargetMissing = true
+			info.StatusNote = "目标程序已缺失，疑似卸载残留"
+		}
+		return
+	}
+	if !checkSig {
+		return
+	}
+	for _, sysPrefix := range []string{"/bin/", "/usr/bin/", "/sbin/", "/usr/sbin/", "/System/"} {
+		if strings.HasPrefix(clean, sysPrefix) {
+			return
+		}
+	}
+	target := clean
+	if idx := strings.Index(clean, ".app/Contents/"); idx > 0 {
+		target = clean[:idx+len(".app")]
+	}
+	sigCtx, cancel := context.WithTimeout(ctx, 900*time.Millisecond)
+	defer cancel()
+	team, _, adhoc := versionIdentity(sigCtx, target)
+	switch {
+	case team != "":
+		info.Signature = "signed"
+		info.TeamID = team
+	case adhoc:
+		info.Signature = "adhoc"
+	default:
+		info.Signature = "unsigned"
+	}
+}
+
 func scanUserLaunchAgents(ctx context.Context, home string) []LaunchAgentInfo {
 	dir := filepath.Join(home, "Library", "LaunchAgents")
 	entries, err := os.ReadDir(dir)
@@ -178,6 +373,7 @@ func scanUserLaunchAgents(ctx context.Context, home string) []LaunchAgentInfo {
 		return []LaunchAgentInfo{}
 	}
 	out := make([]LaunchAgentInfo, 0, len(entries))
+	sigBudget := 25
 	for _, e := range entries {
 		if ctx.Err() != nil {
 			break
@@ -212,9 +408,20 @@ func scanUserLaunchAgents(ctx context.Context, home string) []LaunchAgentInfo {
 		if b, ok := doc["Disabled"].(bool); ok {
 			info.Disabled = b
 		}
+		inspectLaunchAgentTarget(ctx, home, &info, sigBudget > 0)
+		if info.Signature != "" {
+			sigBudget--
+		}
 		out = append(out, info)
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Label < out[j].Label })
+	sort.SliceStable(out, func(i, j int) bool {
+		aWarn := out[i].TargetMissing || out[i].AppInTrash
+		bWarn := out[j].TargetMissing || out[j].AppInTrash
+		if aWarn != bWarn {
+			return aWarn
+		}
+		return out[i].Label < out[j].Label
+	})
 	return out
 }
 
@@ -257,6 +464,7 @@ func collectSystemHealth(ctx context.Context, home string) (SystemHealthReport, 
 			UsedPct: usedPct,
 		},
 		Memory:       mem,
+		Disk:         parseDarwinDiskHealth(ctx),
 		Battery:      parseDarwinBattery(ctx),
 		LaunchAgents: scanUserLaunchAgents(ctx, home),
 		Maintenance:  defaultMaintenanceItems(),
