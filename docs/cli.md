@@ -28,40 +28,57 @@ DiskKite 的命令行只读，适合在终端检查目录或把结果交给脚�
 
 ## 命令一览
 
+### 空间体检与通用分析
+
 | 主命令 | 返回内容 |
 | --- | --- |
-| `--scan` | 当前平台已识别的缓存及磁盘容量，始终返回 `readOnly: true`，省略清理 ID |
-| `--checkup` | 一键并行体检，汇总各类可释放空间、回收区与隐形空间，不含文件路径 |
+| `--checkup` | 一键并行体检，汇总各类可释放空间、回收区与隐形空间，不含文件路径（支持 `--pretty`） |
 | `--analyze <目录>` | 指定目录下各项的占用、最近修改时间和递归文件类型汇总 |
-| `--apps` | 可分析的应用名称和路径 |
+| `--apps` | 列出可分析的应用名称和路径 |
 | `--app <名称或路径>` | 单个应用及关联位置的占用 |
 | `--large <目录>` | 大文件汇总和最大 500 项，默认阈值 100 MiB |
 | `--duplicates <目录>` | 重复文件分组、建议保留项和副本逻辑大小，默认阈值 10 MiB |
+| `--hidden-space` | 只读诊断 macOS APFS 可清除空间、本地快照、iOS 备份与废纸篓占用 |
 | `--residuals` | 当前平台的疑似卸载残留，仅供核实 |
-| `--worktrees <目录>` | 只读列出单个仓库或整个工作区的 Git 工作树、忽略目录明细和保留原因 |
-| `--ai-models` | 只读列出本机 AI 模型（Ollama/HF/LM Studio/ModelScope）与本地 Agent（Codex/Claude/Cursor/OpenCode/Worktree Desk 等）占用（支持 `--pretty`） |
-| `--ide-caches` | 只读列出本机 JetBrains、Playwright/Puppeteer/Electron、编辑器与 Gradle/Android 缓存 |
-| `--toolchains` | 只读列出 nvm/fnm/Volta、pyenv/uv/Conda、rustup、rbenv、Go SDK、mise/asdf 与 Homebrew 旧版本 |
-| `--app-caches` | 只读列出浏览器缓存、通讯软件缓存、用户日志/崩溃报告与 iCloud Drive 本地大副本 |
-| `--installers` | 只读列出下载、桌面与文稿目录中的遗留 `.dmg`/`.pkg`/`.iso`/`.xip` 等安装包 |
-| `--archives` | 只读列出已存在同名解压目录的冗余压缩包与大型虚拟机磁盘镜像 |
-| `--app-versions` | macOS 应用版本、测试通道、重复安装和更新备份，支持 `--pretty` |
-| `--ports` | 只读查看本机 TCP 监听与 UDP 绑定、进程、启动时间和运行时长，支持 `--pretty` |
-| `--locks <路径>` | 只读排查占用指定文件或目录的本机进程句柄（支持 `--pretty`） |
-| `--mcp` | 以只读本地 MCP Server（stdio JSON-RPC 2.0）模式运行，供 Claude Code / Cursor / Codex 等 AI 客户端查询 |
-| `--status` | 只读输出实时系统健康状态（CPU 负载、内存压力、磁盘容量、SSD SMART 健康、电池健康与用户 LaunchAgents 残留状态） |
-| `--ledger` | 只读输出 `~/.diskkite/ledger.jsonl` 中的清理历史账单与累计释放空间 |
+| `--app-versions` | macOS 应用版本、测试通道、重复安装和更新备份（支持 `--pretty`） |
+| `--recovery` | 汇总回收区占用、来源、存放满 30 天的文件和异常，不含文件路径 |
+
+### 开发者与本地 AI 生态
+
+| 主命令 | 返回内容 |
+| --- | --- |
+| `--ai-models` | 列出本机 AI 模型（Ollama/HF/LM Studio/ModelScope）与本地 Agent（Codex/Claude/Cursor/OpenCode 等）占用（支持 `--pretty`） |
+| `--ide-caches` | 列出本机 JetBrains、Playwright/Puppeteer/Electron、编辑器与 Gradle/Android 缓存（支持 `--pretty`） |
+| `--toolchains` | 列出 nvm/fnm/Volta、pyenv/uv/Conda、rustup、rbenv、Go SDK、mise/asdf 与 Homebrew 旧版本（支持 `--pretty`） |
+| `--containers` | 列出本机容器引擎的构建缓存、容器和镜像占用 |
+| `--xcode` | 列出 macOS Xcode 衍生数据、归档、设备符号和模拟器缓存 |
+| `--projects <目录>` | 查找项目依赖和构建产物，按 30 天未修改评估，包含完整路径 |
+| `--worktrees <目录>` | 列出单个仓库或整个工作区的 Git 工作树、忽略目录明细和保留原因 |
+| `--developer` | 按开发工具汇总已识别占用和三档未修改时长下的候选文件，不含路径（支持 `--pretty`） |
+| `--scan` | 当前平台已识别的缓存及磁盘容量，始终返回 `readOnly: true`，省略清理 ID |
+
+### 日常整理、端口与系统状态
+
+| 主命令 | 返回内容 |
+| --- | --- |
+| `--app-caches` | 列出浏览器缓存、通讯软件缓存、用户日志/崩溃报告与 iCloud Drive 本地大副本（支持 `--pretty`） |
+| `--installers` | 列出下载、桌面与文稿目录中的遗留 `.dmg`/`.pkg`/`.iso`/`.xip` 等安装包（支持 `--pretty`） |
+| `--archives` | 列出已存在同名解压目录的冗余压缩包与大型虚拟机磁盘镜像（支持 `--pretty`） |
+| `--ports` | 查看本机 TCP 监听与 UDP 绑定、进程、启动时间和运行时长（支持 `--pretty`） |
+| `--locks <路径>` | 排查占用指定文件或目录的本机进程句柄（支持 `--pretty`） |
+| `--status` | 输出实时系统健康状态（CPU、内存压力、磁盘容量、SSD SMART 健康、电池健康与用户 LaunchAgents 残留状态，支持 `--pretty`） |
+
+### 历史趋势、预警与 MCP
+
+| 主命令 | 返回内容 |
+| --- | --- |
+| `--history` | 读取已有的容量记录与分类变化归因，不新增记录（支持 `--pretty`） |
+| `--growth <范围>` | 对比界面中已记录的 `folders`、`apps` 或 `projects` 基准，不更新基准 |
+| `--ledger` | 输出 `~/.diskkite/ledger.jsonl` 中的清理历史账单与累计释放空间 |
 | `--guard` | 记录一次轻量空间快照并检查低空间（`--low-gib`）与异常增长（`--spike-gib`）阈值 |
 | `--warn-below-gib <N>` | 检查主卷可用空间是否低于 `N` GiB，低于时返回退出码 `2`（可单独使用或搭配体检/状态） |
+| `--mcp` | 以只读本地 MCP Server（stdio JSON-RPC 2.0）模式运行，供 Claude Code / Cursor / Codex 等 AI 客户端查询 |
 | `--pretty` | 搭配上述命令使用，以终端友好的对齐表格输出代替 JSON |
-| `--xcode` | 只读列出 macOS Xcode 衍生数据、归档、设备符号和模拟器缓存 |
-| `--containers` | 只读列出本机容器引擎的构建缓存、容器和镜像占用 |
-| `--hidden-space` | 只读诊断 macOS APFS 可清除空间、本地快照、iOS 备份与废纸篓占用 |
-| `--projects <目录>` | 查找项目依赖和构建产物，按 30 天未修改评估，包含完整路径 |
-| `--developer` | 按开发工具汇总已识别占用和三档未修改时长下的候选文件，不含路径 |
-| `--recovery` | 汇总回收区占用、来源、存放满 30 天的文件和异常，不含文件路径 |
-| `--growth <范围>` | 对比界面中已记录的目录、应用或项目产物基准，不更新基准 |
-| `--history` | 读取已有的容量记录与分类变化归因，不新增记录（支持 `--pretty`） |
 
 `--min-mib` 和 `--exclude` 只能搭配 `--large` 或 `--duplicates`。前者取正整数，后者可以重复传入。命令行只应用本次传入的自定义规则，不读取图形界面里保存的排除列表。
 

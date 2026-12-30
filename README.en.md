@@ -54,15 +54,48 @@
 
 ## Screenshots
 
-Native views with sample data (shown in Chinese). Click any image to enlarge.
+Unified light-theme native UI previews with sample data (shown in Chinese). Click any image to enlarge.
 
-| Space map | AI insights |
-| --- | --- |
-| ![Directory sizes](docs/images/native-map.png) | ![Cleanup goals, guidance and trends](docs/images/native-advisor.png) |
-| **Capacity drop attribution** | **File lock inspector** |
-| ![Click capacity bars to trace growing categories](docs/images/native-history.png) | ![Drop locked files or folders to find holding processes](docs/images/native-locks.png) |
-| **SSD SMART & LaunchAgents** | **Listening ports** |
-| ![SMART metrics and leftover LaunchAgent badges](docs/images/native-health.png) | ![Port owners and uptime](docs/images/native-ports.png) |
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/native-map.png" alt="Directory sizes" width="100%" /><br />
+      <sub><strong>Space map</strong> · Spot large directories at a glance</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/native-advisor.png" alt="Cleanup goals, guidance and trends" width="100%" /><br />
+      <sub><strong>AI insights</strong> · Offline plans & optional model Q&amp;A</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/native-history.png" alt="Click capacity bars to trace growing categories" width="100%" /><br />
+      <sub><strong>Capacity drop attribution</strong> · Click any bar to see what grew</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/native-locks.png" alt="Drop locked files or folders to find holding processes" width="100%" /><br />
+      <sub><strong>File lock inspector</strong> · Drop a path to see holding processes</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary>More screenshots (SSD SMART &amp; LaunchAgents · Listening ports)</summary>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/native-health.png" alt="SMART metrics and leftover LaunchAgent badges" width="100%" /><br />
+      <sub><strong>SSD SMART &amp; LaunchAgents</strong> · Drive health &amp; leftover badges</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/native-ports.png" alt="Port owners and uptime" width="100%" /><br />
+      <sub><strong>Listening ports</strong> · Grouped IPv4/IPv6 &amp; residual services</sub>
+    </td>
+  </tr>
+</table>
+
+</details>
 
 ---
 

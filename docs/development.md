@@ -26,7 +26,15 @@ go test -count=1 ./...
 go build .
 ```
 
-默认构建当前系统的可执行文件。只有经典构建会嵌入界面脚本。使用 Node.js 可检查这些脚本的语法。
+默认构建当前系统的可执行文件。在 macOS 上运行以下命令，生成当前架构的应用包并验证临时签名：
+
+```sh
+./build.sh
+open build/DiskKite.app
+```
+
+<details>
+<summary>经典 Web 界面脚本检查（仅 <code>-tags classic</code> 构建需要）</summary>
 
 ```sh
 node --check web/app.js
@@ -40,12 +48,7 @@ node --check web/insights.js
 cat web/app.js web/files.js web/space.js web/growth.js web/i18n.js web/ports.js web/insights.js | node --check
 ```
 
-在 macOS 上运行以下命令，生成当前架构的应用包并验证临时签名。
-
-```sh
-./build.sh
-open build/DiskKite.app
-```
+</details>
 
 ## 代码入口
 
@@ -99,7 +102,9 @@ macOS 可运行 `./packaging/preview.sh` 生成 `build/DiskKite Preview.app`。�
 - 在 macOS 的内置位置核对候选文件时，目录勾选不能直接提交删除。对比自选目录和磁盘卷的只读状态，测试永久保护规则、清理方案和按批次恢复。
 - 在窄窗口切换中英文、单位和外观，重启后检查设置是否保留。分别在三平台验证文件选择、系统确认对话框和回收站操作。
 
-使用示例数据生成文档截图，不读取用户目录或真实进程。先创建输出目录，再按需运行以下命令。
+### 生成文档截图
+
+使用示例数据生成文档截图，不读取用户目录或真实进程。先创建输出目录，再按需运行以下命令：
 
 ```sh
 mkdir -p build/views

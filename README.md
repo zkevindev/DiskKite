@@ -54,15 +54,48 @@
 
 ## 界面预览
 
-以下为原生界面示例截图，点击可查看大图。
+以下为统一浅色原生界面示例截图，点击任意图片可查看大图。
 
-| 空间图 | AI 深入分析 |
-| --- | --- |
-| ![按目录比较占用](docs/images/native-map.png) | ![清理目标、建议与容量趋势](docs/images/native-advisor.png) |
-| **容量突降回溯** | **文件占用排查** |
-| ![点击容量柱图定位增长分类](docs/images/native-history.png) | ![拖入文件或目录查出占用进程](docs/images/native-locks.png) |
-| **SSD 健康与启动项** | **监听端口** |
-| ![SMART 指标与疑似残留启动项](docs/images/native-health.png) | ![进程、地址及运行时间](docs/images/native-ports.png) |
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/native-map.png" alt="按目录比较占用" width="100%" /><br />
+      <sub><strong>空间图</strong> · 按目录直观定位大占用</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/native-advisor.png" alt="清理目标、建议与容量趋势" width="100%" /><br />
+      <sub><strong>AI 深入分析</strong> · 离线核对清单与可选模型解读</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/native-history.png" alt="点击容量柱图定位增长分类" width="100%" /><br />
+      <sub><strong>容量突降回溯</strong> · 点击柱条追查增长来源</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/native-locks.png" alt="拖入文件或目录查出占用进程" width="100%" /><br />
+      <sub><strong>文件占用排查</strong> · 拖入路径即查持有句柄进程</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary>展开查看更多界面（SSD 健康与启动项 · 监听端口）</summary>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/native-health.png" alt="SMART 指标与疑似残留启动项" width="100%" /><br />
+      <sub><strong>SSD 健康与启动项</strong> · SMART 状态与残留启动项徽章</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/native-ports.png" alt="进程、地址及运行时间" width="100%" /><br />
+      <sub><strong>监听端口</strong> · 合并 IPv4/IPv6 与残留后台进程</sub>
+    </td>
+  </tr>
+</table>
+
+</details>
 
 ---
 
