@@ -163,6 +163,14 @@ func (d *Disk) isAllowedPath(path string) bool {
 	d.ports.mu.Unlock()
 	allowed := growthPath || worktreePath || aiPath || xcodePath || hiddenPath || residualPath || idePath || toolchainPath || appCachePath || installerPath || archivePath || agentPath || portPath || d.volumeAllowed(path) || contains(d.projects.root.current(), path) || contains(d.choice.current(), path) || contains(d.largeChoice.current(), path) || contains(d.duplicateChoice.current(), path)
 	if !allowed {
+		for _, root := range d.DuplicateFolders() {
+			if contains(root, path) {
+				allowed = true
+				break
+			}
+		}
+	}
+	if !allowed {
 		for _, loc := range d.Locations() {
 			if contains(loc.Path, path) {
 				allowed = true

@@ -23,6 +23,7 @@ type scanOptions struct {
 	source                                 sourceChoice
 	reviewMode, devKind, presetID          string
 	cacheAge, projectAge, largeMin, dupMin int
+	dupMinBytes                            int64
 	settingsTab, historyTab                int
 }
 type nativeWorkspace struct {
@@ -37,7 +38,9 @@ type nativeWorkspace struct {
 	extra                                                                    pageData
 	cfg                                                                      Settings
 	loaded, fileTypes, onlyEligible, creating                                bool
-	largeType, sortBy                                                        int
+	largeType, sortBy, dupGroupLimit                                         int
+	dupTypeFilter                                                            string
+	dupCollapsed                                                             map[int]bool
 	manifest                                                                 []nativeRow
 	conflicts                                                                map[string]string
 	focus                                                                    *nativeRow
@@ -90,6 +93,9 @@ func (a *nativeDashboard) options() scanOptions {
 	}
 	if o.dupMin == 0 {
 		o.dupMin = 10
+	}
+	if o.dupMinBytes == 0 {
+		o.dupMinBytes = int64(o.dupMin) << 20
 	}
 	return o
 }

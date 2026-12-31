@@ -73,7 +73,14 @@ func duplicateRows(report scan.DuplicateReport) []nativeRow {
 			}
 		}
 		for _, file := range g.Copies {
-			r := nativeRow{modified: file.ModifiedAt, title: filepath.Base(file.Path), path: file.Path, size: g.Size}
+			r := nativeRow{
+				groupIdx:  i,
+				modified:  file.ModifiedAt,
+				title:     filepath.Base(file.Path),
+				path:      file.Path,
+				size:      g.Size,
+				trashOnly: file.TrashOnly,
+			}
 			status := nt("只读")
 			if file.Recommended {
 				status = nt("保留文件")
@@ -81,6 +88,9 @@ func duplicateRows(report scan.DuplicateReport) []nativeRow {
 				r.id = file.ID
 				r.keeper = keeper.ID
 				status = nt("保留 ") + keeper.Path
+				if file.TrashOnly {
+					status += nt(" · 仅系统回收站/CoW")
+				}
 			}
 			r.detail = fmt.Sprintf(nt("第 %d 组 · %d 份 · %s"), i+1, g.Count, status)
 			rows = append(rows, r)

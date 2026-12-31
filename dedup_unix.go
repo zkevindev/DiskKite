@@ -59,26 +59,13 @@ func (d *Disk) CloneDuplicates(ctx context.Context, picks []CopySelection) (Dedu
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out DedupResult
-	if len(picks) == 0 || len(picks) > maxFiles {
-		return out, staleFiles
+	sources, keepers, err := d.validateCopyPicksLocked(picks, false)
+	if err != nil {
+		return out, err
 	}
-	seen := map[string]bool{}
-	chosen := map[int]string{}
-	var files []cacheTicket
-	var keepers []copyTicket
-	for _, pick := range picks {
-		a, ok := s.copies[pick.ID]
-		b, found := s.copies[pick.Keep]
-		if !ok || !found || seen[pick.ID] || pick.ID == pick.Keep || a.group != b.group || a.digest != b.digest || a.file.record.File.Inode == b.file.record.File.Inode {
-			return out, staleFiles
-		}
-		if prev, ok := chosen[a.group]; ok && prev != pick.Keep {
-			return out, staleFiles
-		}
-		seen[pick.ID] = true
-		chosen[a.group] = pick.Keep
-		files = append(files, a.file)
-		keepers = append(keepers, b)
+	files := make([]cacheTicket, len(sources))
+	for i, src := range sources {
+		files[i] = src.file
 	}
 	confirm := d.dedupConfirm
 	if confirm == nil {
@@ -104,13 +91,14 @@ func (d *Disk) CloneDuplicates(ctx context.Context, picks []CopySelection) (Dedu
 	protected := d.protectedChecker()
 	out.Cloned = []string{}
 	out.Skipped = []string{}
-	for i, src := range files {
+	for i, srcTicket := range sources {
+		src := srcTicket.file
 		keeper := keepers[i]
 		if ctx.Err() != nil || (protected != nil && protected(src.row.Path)) {
 			out.Skipped = append(out.Skipped, src.row.Path)
 			continue
 		}
-		if !d.verifyPair(ctx, src, keeper, busy) {
+		if !d.verifyCopyPair(ctx, srcTicket, keeper, busy) {
 			out.Skipped = append(out.Skipped, src.row.Path)
 			continue
 		}

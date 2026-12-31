@@ -32,12 +32,14 @@ type checkupDetails struct {
 
 type nativeRow struct {
 	typeIndex           int
+	groupIdx            int
 	modified, stored    int64
 	group               string
 	match               string
 	candidate           int64
 	keeper              string
 	prune               bool
+	trashOnly           bool
 	title, detail, path string
 	size                int64
 	id                  string

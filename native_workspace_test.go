@@ -185,3 +185,107 @@ func TestNativeChartAndRecoveryFilters(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestNativeDuplicateGroupedUIAndBatchActions(t *testing.T) {
+	d, _ := copiesFixture(t)
+	if err := os.MkdirAll(filepath.Join(d.home, "Desktop"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	// 1. Empty state displays quick scan buttons.
+	d.duplicateChoice.path = ""
+	emptyDash := nativeDashboard{disk: d, page: duplicatePage, limit: 60}
+	wEmpty := ui.NewTester(emptyDash.view, 1060, 720)
+	for _, label := range []string{"选择要查重的目录", "全部个人目录", "下载目录", "桌面"} {
+		if !wEmpty.HasText(label) {
+			t.Fatalf("missing empty-state label %q in %v", label, wEmpty.Texts())
+		}
+	}
+
+	// 2. Active grouped view supports batch select, per-group toggle, type filter, inline keeper switch, and 3 destinations.
+	if _, err := d.SetDuplicateFolder(filepath.Join(d.home, "Downloads")); err != nil {
+		t.Fatal(err)
+	}
+	report, err := d.DuplicateFilesNative(t.Context(), 100<<10)
+	if err != nil || report.Count != 2 {
+		t.Fatal(report, err)
+	}
+	a := nativeDashboard{disk: d, page: duplicatePage, limit: 60, dupGroupLimit: 40, loaded: true}
+	a.extra.copies = report
+	a.entries = duplicateRows(report)
+	w := ui.NewTester(a.view, 1060, 720)
+	for _, label := range []string{"重复组数", "多余副本", "可释放空间", "勾选全部推荐副本", "添加对比目录…"} {
+		if !w.HasText(label) {
+			t.Fatalf("missing grouped-view text %q in %v", label, w.Texts())
+		}
+	}
+	// Batch select all recommended copies (3 copies across 2 groups).
+	if err := w.Click("勾选全部推荐副本"); err != nil {
+		t.Fatal(err, w.Texts())
+	}
+	w.Frame()
+	if len(a.selected) != 3 {
+		t.Fatalf("expected 3 selected copies, got %v", a.selected)
+	}
+	if !w.HasText("核对移入回收区…") || !w.HasText("移到系统回收站…") {
+		t.Fatalf("expected both recovery and trash buttons: %v", w.Texts())
+	}
+	// Switch type filter to Images -> clears selection and hides .txt groups.
+	if err := w.Click("图片"); err != nil {
+		t.Fatal(err, w.Texts())
+	}
+	w.Frame()
+	if len(a.selected) != 0 || !w.HasText("暂无匹配的重复文件") {
+		t.Fatalf("type filter did not filter/clear selection: sel=%v texts=%v", a.selected, w.Texts())
+	}
+	// Switch back to All and toggle group 1 copies.
+	if err := w.Click("全部"); err != nil {
+		t.Fatal(err, w.Texts())
+	}
+	w.Frame()
+	if err := w.Click("勾选本组副本 1"); err != nil {
+		t.Fatal(err, w.Texts())
+	}
+	w.Frame()
+	if len(a.selected) != 2 {
+		t.Fatalf("expected 2 copies selected in group 1, got %v", a.selected)
+	}
+	// Inline "设为保留" switches keeper inside group and clears selection.
+	if err := w.Click("设为保留 a copy.txt"); err != nil {
+		t.Fatal(err, w.Texts())
+	}
+	w.Frame()
+	if len(a.selected) != 0 {
+		t.Fatalf("inline keeper switch must clear selection, got %v", a.selected)
+	}
+
+	// 3. TrashOnly custom-folder copies hide recovery button and promote System Trash.
+	custom := filepath.Join(d.home, "CustomMedia")
+	if err := os.MkdirAll(custom, 0700); err != nil {
+		t.Fatal(err)
+	}
+	blob := make([]byte, 150<<10)
+	blob[0] = 7
+	for _, name := range []string{"clip.mp4", "clip (1).mp4"} {
+		if err := os.WriteFile(filepath.Join(custom, name), blob, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := d.SetDuplicateFolder(custom); err != nil {
+		t.Fatal(err)
+	}
+	customReport, err := d.DuplicateFilesNative(t.Context(), 100<<10)
+	if err != nil || customReport.Count != 1 {
+		t.Fatal(customReport, err)
+	}
+	a2 := nativeDashboard{disk: d, page: duplicatePage, limit: 60, dupGroupLimit: 40, loaded: true}
+	a2.extra.copies = customReport
+	a2.entries = duplicateRows(customReport)
+	w2 := ui.NewTester(a2.view, 1060, 720)
+	if err := w2.Click("勾选全部推荐副本"); err != nil {
+		t.Fatal(err, w2.Texts())
+	}
+	w2.Frame()
+	if w2.HasText("核对移入回收区…") || !w2.HasText("移到系统回收站…") || !w2.HasText("仅回收站") {
+		t.Fatalf("expected trash-only action bar for custom folder: %v", w2.Texts())
+	}
+}

@@ -66,7 +66,7 @@ func TestDigestRejectsReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := candidate{name, m.identity, info.Size(), info.ModTime()}
+	c := candidate{name: name, id: m.identity, size: info.Size(), modified: info.ModTime()}
 	if err := os.Rename(path, path+".old"); err != nil {
 		t.Fatal(err)
 	}
@@ -94,5 +94,88 @@ func TestPreferredCopy(t *testing.T) {
 		if got := Preferred(tc.copies); got != tc.want {
 			t.Fatal(got, tc)
 		}
+	}
+}
+
+func TestDuplicatesPreHashAndSmallFiles(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Create 32 KiB files (> preHashThreshold): two identical, one differing only in the middle,
+	// one differing at head, one differing at tail.
+	base := make([]byte, 32<<10)
+	for i := range base {
+		base[i] = byte(i % 251)
+	}
+	diffMid := append([]byte(nil), base...)
+	diffMid[len(diffMid)/2] ^= 0xff
+	diffHead := append([]byte(nil), base...)
+	diffHead[10] ^= 0xff
+	diffTail := append([]byte(nil), base...)
+	diffTail[len(diffTail)-10] ^= 0xff
+
+	for name, content := range map[string][]byte{
+		"a.jpg":      base,
+		"a copy.jpg": base,
+		"mid.jpg":    diffMid,
+		"head.jpg":   diffHead,
+		"tail.jpg":   diffTail,
+		"small1.txt": make([]byte, 120<<10),
+		"small2.txt": make([]byte, 120<<10),
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), content, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := DuplicatesMinBytes(t.Context(), []string{dir}, 16<<10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Count != 2 || got.Warnings != 0 {
+		t.Fatalf("expected 2 groups (small + base), got %+v", got)
+	}
+	// Largest extra bytes group first: 120 KiB, then 32 KiB.
+	if got.Groups[0].Size != 120<<10 || got.Groups[0].Count != 2 {
+		t.Fatalf("unexpected group 0: %+v", got.Groups[0])
+	}
+	if got.Groups[1].Size != 32<<10 || got.Groups[1].Count != 2 {
+		t.Fatalf("unexpected group 1 (pre-hash false positive or miss): %+v", got.Groups[1])
+	}
+}
+
+func TestDuplicatesMultiRootAndOverlap(t *testing.T) {
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirA := filepath.Join(parent, "a")
+	dirB := filepath.Join(parent, "b")
+	subA := filepath.Join(dirA, "nested")
+	if err := os.MkdirAll(subA, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dirB, 0700); err != nil {
+		t.Fatal(err)
+	}
+	payload := make([]byte, 200<<10)
+	payload[0] = 42
+	if err := os.WriteFile(filepath.Join(subA, "doc.pdf"), payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dirB, "doc (1).pdf"), payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	// Hardlink across roots must not be counted as an extra copy.
+	if err := os.Link(filepath.Join(subA, "doc.pdf"), filepath.Join(dirB, "hardlink.pdf")); err != nil {
+		t.Fatal(err)
+	}
+	// Passing dirA, overlapping subA, and dirB should deduplicate overlapping root and find 1 group of 2 copies.
+	got, err := DuplicatesMinBytes(t.Context(), []string{dirA, subA, dirB}, 100<<10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Count != 1 || got.Groups[0].Count != 2 || got.ExtraBytes != 200<<10 {
+		t.Fatalf("unexpected multi-root result: %+v", got)
 	}
 }

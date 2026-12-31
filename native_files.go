@@ -15,7 +15,10 @@ import (
 func (d *Disk) nativeRoot(page int) string {
 	switch page {
 	case duplicatePage:
-		return d.duplicateChoice.current()
+		if folders := d.DuplicateFolders(); len(folders) > 0 {
+			return folders[0]
+		}
+		return ""
 	case worktreePage:
 		return d.worktrees.root.current()
 	case spacePage:
@@ -134,7 +137,7 @@ func (d *Disk) scanNativeFiles(ctx context.Context, page int, relative string, o
 	}
 	switch page {
 	case duplicatePage:
-		r, err := d.DuplicateFiles(ctx, o.dupMin)
+		r, err := d.DuplicateFilesNative(ctx, o.dupMinBytes)
 		if err != nil {
 			return nil, "", err
 		}
