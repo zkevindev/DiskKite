@@ -196,3 +196,121 @@ func TestOutsidePersonalRootsIsReadOnly(t *testing.T) {
 		t.Fatal("stale ticket survived scan")
 	}
 }
+
+func TestDuplicateMultiFolderAndQuickFolders(t *testing.T) {
+	d := testDisk(t)
+	dl := filepath.Join(d.home, "Downloads")
+	dt := filepath.Join(d.home, "Desktop")
+	for _, dir := range []string{dl, dt} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	payload := bytes.Repeat([]byte{9}, 200<<10)
+	if err := os.WriteFile(filepath.Join(dl, "report.pdf"), payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dt, "report 副本.pdf"), payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	quick := d.DuplicateQuickFolders()
+	if len(quick) < 2 {
+		t.Fatalf("expected quick folders, got %+v", quick)
+	}
+	if _, err := d.SetDuplicateFolder(dl); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.AddDuplicateFolderPath(dt); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.DuplicateFolders(); len(got) != 2 {
+		t.Fatalf("expected 2 folders, got %v", got)
+	}
+	if !d.isAllowedPath(filepath.Join(dt, "report 副本.pdf")) {
+		t.Fatal("extra duplicate root path should be allowed for Reveal")
+	}
+	r, err := d.DuplicateFilesNative(t.Context(), 100<<10)
+	if err != nil || r.Count != 1 || r.ReadOnly || len(r.Groups[0].Copies) != 2 {
+		t.Fatalf("unexpected cross-folder report: %+v, err=%v", r, err)
+	}
+	d.RemoveDuplicateFolder(dl)
+	if got := d.DuplicateFolders(); len(got) != 1 || got[0] != dt {
+		t.Fatalf("removing primary should promote extra, got %v", got)
+	}
+}
+
+func TestTrashDuplicatesPersonalAndCustomRoot(t *testing.T) {
+	d := testDisk(t)
+	custom := filepath.Join(d.home, "ExternalArchive")
+	if err := os.MkdirAll(filepath.Join(custom, "repo", ".git"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(custom, ".hidden"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(custom, "Tool.app"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	payload := bytes.Repeat([]byte{5}, 150<<10)
+	for _, rel := range []string{"photo.jpg", "photo (1).jpg", "repo/photo.jpg", ".hidden/photo.jpg", "Tool.app/photo.jpg"} {
+		if err := os.WriteFile(filepath.Join(custom, rel), payload, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := d.SetDuplicateFolder(custom); err != nil {
+		t.Fatal(err)
+	}
+	r, err := d.DuplicateFilesNative(t.Context(), 100<<10)
+	if err != nil || r.ReadOnly || r.Count != 1 {
+		t.Fatalf("expected actionable custom-folder duplicates, got %+v, err=%v", r, err)
+	}
+	byRel := map[string]scan.Copy{}
+	for _, c := range r.Groups[0].Copies {
+		rel, _ := filepath.Rel(custom, c.Path)
+		byRel[filepath.ToSlash(rel)] = c
+	}
+	// Protected paths inside custom folder must remain read-only.
+	for _, locked := range []string{"repo/photo.jpg", ".hidden/photo.jpg", "Tool.app/photo.jpg"} {
+		if byRel[locked].ID != "" {
+			t.Fatalf("expected %s to stay locked, got %+v", locked, byRel[locked])
+		}
+	}
+	keep := byRel["photo.jpg"]
+	dup := byRel["photo (1).jpg"]
+	if !keep.Recommended || !keep.TrashOnly || dup.ID == "" || !dup.TrashOnly {
+		t.Fatalf("unexpected custom copy flags: keep=%+v dup=%+v", keep, dup)
+	}
+	// StoreDuplicates (DiskKite recovery zone) must reject TrashOnly custom-folder tickets.
+	if _, err := d.StoreDuplicates(t.Context(), []CopySelection{{dup.ID, keep.ID}}); err == nil {
+		t.Fatal("StoreDuplicates accepted non-recoverable custom folder copy")
+	}
+	// Cancelled TrashDuplicates must leave files untouched.
+	var trashed []string
+	d.files.recycle = func(path string) error {
+		trashed = append(trashed, path)
+		return os.Remove(path)
+	}
+	d.files.confirm = func(_ context.Context, action string, rows []FileRow) (bool, error) {
+		return false, nil
+	}
+	if out, err := d.TrashDuplicates(t.Context(), []CopySelection{{dup.ID, keep.ID}}); err != nil || !out.Cancelled || len(trashed) != 0 {
+		t.Fatalf("cancel failed: %+v %v %v", out, err, trashed)
+	}
+	// Confirmed TrashDuplicates moves only the selected duplicate and invalidates tickets.
+	d.files.confirm = func(_ context.Context, action string, rows []FileRow) (bool, error) {
+		return action == "duplicate-trash" && len(rows) == 1, nil
+	}
+	out, err := d.TrashDuplicates(t.Context(), []CopySelection{{dup.ID, keep.ID}})
+	if err != nil || out.Cancelled || out.Completed != 1 || out.Skipped != 0 {
+		t.Fatalf("TrashDuplicates failed: %+v %v", out, err)
+	}
+	if len(trashed) != 1 || trashed[0] != dup.Path {
+		t.Fatalf("unexpected trashed paths: %v", trashed)
+	}
+	if _, err := os.Stat(keep.Path); err != nil {
+		t.Fatalf("keeper missing: %v", err)
+	}
+	if _, err := d.TrashDuplicates(t.Context(), []CopySelection{{dup.ID, keep.ID}}); err == nil {
+		t.Fatal("reused expired ticket after TrashDuplicates")
+	}
+}

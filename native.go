@@ -50,7 +50,7 @@ func prepareGUI(d *Disk) { mygo.App.WhenReady(func() { startNative(d) }) }
 
 var nativeLevels = []string{recommended, review, keep, "actionable"}
 var nativeLabels = []string{"推荐清理", "需人工确认", "建议保留", "全部可核对"}
-var nativePages = []string{"空间体检", "系统状态", "监听端口", "项目引用目录", "空间分析", "大文件", "安全清理", "回收区", "项目清理", "深度分析", "深度分析", "深度分析", "工具缓存", "偏好设置", "记录与快照", "清理方案", "隐形空间", "应用版本与重复安装"}
+var nativePages = []string{"空间体检", "系统状态", "监听端口", "项目引用目录", "空间分析", "大文件", "安全清理", "回收区", "项目清理", "重复与深度", "深度分析", "深度分析", "工具缓存", "偏好设置", "记录与快照", "清理方案", "隐形空间", "应用版本与重复安装"}
 
 type nativeDashboard struct {
 	advisor    advisorState
@@ -176,6 +176,8 @@ func (a *nativeDashboard) refresh() {
 	}
 
 	a.limit = 60
+	a.dupGroupLimit = 40
+	a.dupCollapsed = nil
 	a.notice = ""
 	if a.page == referencePage {
 		list, err := a.disk.ReferenceRoots()
@@ -283,6 +285,7 @@ func (a *nativeDashboard) resetFilter() {
 	a.category = ""
 	a.query = ""
 	a.limit = 60
+	a.dupGroupLimit = 40
 }
 func (a *nativeDashboard) navigate(n int) {
 	a.issuesOpen = false
@@ -307,6 +310,9 @@ func (a *nativeDashboard) navigate(n int) {
 
 		a.groupFilter = ""
 		a.dupMin = 10
+		a.dupMinBytes = 10 << 20
+		a.dupTypeFilter = ""
+		a.dupCollapsed = nil
 		a.cacheAge = a.cfg.DeveloperDays
 		a.projectAge = a.cfg.ProjectDays
 		a.largeMin = a.cfg.LargeMinMiB
@@ -355,6 +361,9 @@ func (a *nativeDashboard) view(c *ui.Context) {
 					ui.Button(c, nt("返回")).OnClick(a.resetFilter)
 				}
 				title := nt(nativePages[a.page])
+				if a.page == duplicatePage {
+					title = nt("重复文件")
+				}
 				for _, cat := range a.report.Categories {
 					if a.category != "" && cat.Key == a.category {
 						title = nt(cat.Title)
@@ -413,6 +422,8 @@ func (a *nativeDashboard) view(c *ui.Context) {
 				a.versionView(c)
 			case growthPage:
 				a.trends(c)
+			case duplicatePage:
+				a.duplicateView(c)
 			case checkupPage:
 				a.checkup(c)
 			case healthPage:

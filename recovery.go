@@ -25,6 +25,7 @@ var staleFiles = errors.New("文件选择已失效，请重新扫描")
 
 type fileState struct {
 	copies     map[string]copyTicket
+	dupExtras  []string
 	mu         sync.Mutex
 	generation uint64
 	tickets    map[string]cacheTicket
